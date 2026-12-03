@@ -4,7 +4,7 @@
   "item.elections_mod.election_urn": "Election ballot box",
   "item.elections_mod.new_life": "New Life",
   "itemGroup.elections_mod.main": "DiplomateCraft: Elections",
-  "block.elections_mod.voting_booth": "Voting Booth",
+  "block.elections_mod.voting_booth": "Voting",
   "screen.elections_mod.start": "DiplomateCraft: Elections",
   "screen.elections_mod.subtitle": "A political simulation begins",
   "screen.elections_mod.creator": "Character and Nation Setup",

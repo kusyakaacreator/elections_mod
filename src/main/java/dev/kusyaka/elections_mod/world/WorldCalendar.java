@@ -30,6 +30,7 @@ import org.slf4j.Logger;
 public class WorldCalendar extends SavedData {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String DATA_NAME = "elections_mod_calendar";
+    private static final int ELECTION_DURATION_TICKS = 20 * 60 * 3;
     private LocalDate date = LocalDate.of(2000, 1, 1);
     private int speed = 1;
     private int dayTicks;
@@ -180,7 +181,7 @@ public class WorldCalendar extends SavedData {
             officeRole = "parliamentary_presidential".equals(player.getPersistentData()
                     .getCompound("elections_mod_profile").getString("governmentSystem")) ? "prime_minister" : "president";
         }
-        electionTicks = 20 * 60 * 3;
+        electionTicks = ELECTION_DURATION_TICKS;
         electionActive = true;
         setDirty();
         MinecraftServer server = player.getServer();
@@ -214,8 +215,6 @@ public class WorldCalendar extends SavedData {
         setDirty();
         if (secondRoundPending && !server.getPlayerList().getPlayers().isEmpty()) {
             beginElection(server.getPlayerList().getPlayers().get(0));
-        } else if (!electionActive && !date.isBefore(nextElection) && !server.getPlayerList().getPlayers().isEmpty()) {
-            beginElection(server.getPlayerList().getPlayers().get(0));
         }
     }
 
@@ -247,12 +246,14 @@ public class WorldCalendar extends SavedData {
     private void evolvePolling() {
         Random random = new Random(date.toEpochDay() * 31 + electionTicks + candidates.size());
         candidates.forEach(candidate -> candidate.setAppeal(Math.max(0.35,
-                Math.min(2.55, candidate.appeal() + random.nextDouble() * 0.2 - 0.1))));
+                Math.min(2.55, candidate.appeal() + random.nextDouble() * 0.06 - 0.03))));
         double totalAppeal = candidates.stream().mapToDouble(Candidate::appeal).sum();
-        double totalVotes = candidates.stream().mapToDouble(Candidate::votes).sum() + 100.0;
+        double progress = Math.min(1.0, Math.max(0.0,
+                (ELECTION_DURATION_TICKS - electionTicks) / (double) ELECTION_DURATION_TICKS));
         for (Candidate candidate : candidates) {
-            candidate.setVotes(candidate.votes() + 100.0 * candidate.appeal() / totalAppeal);
-            candidate.setSupport(candidate.votes() / totalVotes);
+            double support = progress * candidate.appeal() / totalAppeal;
+            candidate.setSupport(support);
+            candidate.setVotes(support * 100_000.0);
         }
         candidates.sort(Comparator.comparingDouble(Candidate::support).reversed());
         setDirty();

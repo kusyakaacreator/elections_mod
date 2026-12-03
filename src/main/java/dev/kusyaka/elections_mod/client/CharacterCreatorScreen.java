@@ -33,6 +33,16 @@ public class CharacterCreatorScreen extends Screen {
     private Button ideologyButton;
     private String generatedPartyToken = "";
     private String generatedPartyText = "";
+    private int contentTop;
+    private int rowHeight;
+    private int rowStep;
+    private int left;
+    private int leftWidth;
+    private int right;
+    private int campaignWidth;
+    private int campaignControlWidth;
+    private int confirmY;
+    private int confirmHeight;
 
     public CharacterCreatorScreen() {
         this(true);
@@ -45,55 +55,69 @@ public class CharacterCreatorScreen extends Screen {
 
     @Override
     protected void init() {
-        int left = Math.max(28, width / 2 - 330);
-        int right = width / 2 + 5;
-        int columnWidth = Math.min(300, width - right - 145);
+        int panelLeft = 24;
+        int panelRight = width - 24;
+        int innerWidth = panelRight - panelLeft;
+        int columnGap = 14;
+        leftWidth = (innerWidth - columnGap) * 52 / 100;
+        left = panelLeft;
+        right = left + leftWidth + columnGap;
+        campaignWidth = panelRight - right;
+
+        contentTop = Math.min(96, Math.max(82, height / 3));
+        confirmHeight = Math.min(28, Math.max(18, height / 12));
+        confirmY = height - confirmHeight - 10;
+        rowHeight = Math.min(25, Math.max(14, (confirmY - contentTop - 33) / 6));
+        rowStep = rowHeight + 5;
+        int portraitWidth = Math.min(72, Math.max(54, campaignWidth / 4));
+        campaignControlWidth = Math.max(90, campaignWidth - portraitWidth - 12);
         nationButton = addRenderableWidget(Button.builder(nationLabel(), b -> {
             nation = nation == PoliticalData.Nation.RUSSIA ? PoliticalData.Nation.USA : PoliticalData.Nation.RUSSIA;
             nameIndex = surnameIndex = ideologyIndex = 0;
             setGeneratedParty();
             refreshButtons();
-        }).bounds(left, 99, 300, 25).build());
+        }).bounds(left, contentTop, leftWidth, rowHeight).build());
         genderButton = addRenderableWidget(Button.builder(genderLabel(), b -> {
             gender = gender == PoliticalData.Gender.MALE ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
             nameIndex = surnameIndex = 0;
             refreshButtons();
-        }).bounds(left, 130, 300, 25).build());
+        }).bounds(left, contentTop + rowStep, leftWidth, rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("−"), b -> {
             age = Math.max(18, age - 1);
-        }).bounds(left, 164, 34, 24).build());
+        }).bounds(left, contentTop + rowStep * 2, 38, rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("+"), b -> {
             age = Math.min(100, age + 1);
-        }).bounds(left + 266, 164, 34, 24).build());
+        }).bounds(left + leftWidth - 38, contentTop + rowStep * 2, 38, rowHeight).build());
         nameButton = addRenderableWidget(Button.builder(nameLabel(), b -> {
             nameIndex = (nameIndex + 1) % PoliticalData.names(nation, gender).size();
             refreshButtons();
-        }).bounds(left, 200, 242, 25).build());
+        }).bounds(left, contentTop + rowStep * 3, Math.max(50, leftWidth - 63), rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("↻"), b -> {
             nameIndex = new Random().nextInt(PoliticalData.names(nation, gender).size()); refreshButtons();
-        }).bounds(left + 248, 200, 52, 25).build());
+        }).bounds(left + leftWidth - 57, contentTop + rowStep * 3, 57, rowHeight).build());
         surnameButton = addRenderableWidget(Button.builder(surnameLabel(), b -> {
             surnameIndex = (surnameIndex + 1) % PoliticalData.surnames(nation, gender).size();
             refreshButtons();
-        }).bounds(left, 231, 242, 25).build());
+        }).bounds(left, contentTop + rowStep * 4, Math.max(50, leftWidth - 63), rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("↻"), b -> {
             surnameIndex = new Random().nextInt(PoliticalData.surnames(nation, gender).size()); refreshButtons();
-        }).bounds(left + 248, 231, 52, 25).build());
+        }).bounds(left + leftWidth - 57, contentTop + rowStep * 4, 57, rowHeight).build());
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.randomize_all"), b -> {
             Random random = new Random();
             nameIndex = random.nextInt(PoliticalData.names(nation, gender).size());
             surnameIndex = random.nextInt(PoliticalData.surnames(nation, gender).size());
             ideologyIndex = random.nextInt(PoliticalData.ideologies(nation).size());
             setGeneratedParty(); refreshButtons();
-        }).bounds(left, 264, 300, 24).build());
+        }).bounds(left, contentTop + rowStep * 5, leftWidth, rowHeight).build());
 
         ideologyButton = addRenderableWidget(Button.builder(ideologyLabel(), b -> {
             ideologyIndex = (ideologyIndex + 1) % PoliticalData.ideologies(nation).size();
             setGeneratedParty(); refreshButtons();
-        }).bounds(right, 99, columnWidth, 25).build());
+        }).bounds(right, contentTop, campaignControlWidth, rowHeight).build());
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.random_party"), b -> setGeneratedParty())
-                .bounds(right, 130, columnWidth, 25).build());
-        partyName = new EditBox(font, right, 164, columnWidth, 25, Component.translatable("label.elections_mod.party"));
+                .bounds(right, contentTop + rowStep, campaignControlWidth, rowHeight).build());
+        partyName = new EditBox(font, right, contentTop + rowStep * 2, campaignControlWidth, rowHeight,
+                Component.translatable("label.elections_mod.party"));
         partyName.setMaxLength(64);
         partyName.setResponder(value -> {
             if (!value.equals(generatedPartyText)) generatedPartyToken = "";
@@ -104,9 +128,10 @@ public class CharacterCreatorScreen extends Screen {
             governmentSystem = governmentSystem.equals("presidential_parliamentary")
                     ? "parliamentary_presidential" : "presidential_parliamentary";
             b.setMessage(governmentSystemLabel());
-        }).bounds(right, 200, columnWidth, 25).build());
+        }).bounds(right, contentTop + rowStep * 3, campaignControlWidth, rowHeight).build());
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.confirm"), b -> submit())
-                .bounds(width / 2 - 125, height - 47, 250, 28).build());
+                .bounds(width / 2 - Math.min(150, innerWidth / 2), confirmY,
+                        Math.min(300, innerWidth), confirmHeight).build());
         refreshButtons();
     }
 
@@ -165,25 +190,28 @@ public class CharacterCreatorScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         StartMenuScreen.renderDashboard(graphics);
-        graphics.drawCenteredString(font, Component.translatable("screen.elections_mod.creator"), width / 2, 61, 0xFFE8F4F7);
         int panelLeft = 24;
         int panelRight = width - 24;
-        int panelTop = 52;
+        int panelTop = 48;
         int panelBottom = height - 31;
         graphics.fill(panelLeft, panelTop, panelRight, panelBottom, 0xAA182633);
-        graphics.fill(panelLeft, panelTop, panelRight, panelTop + 3, 0xFF2E5263);
-        graphics.drawString(font, Component.translatable("label.elections_mod.identity"), Math.max(28, width / 2 - 330), 78, 0xFF7ECADB, false);
-        graphics.drawString(font, Component.translatable("label.elections_mod.campaign"), width / 2 + 5, 78, 0xFF7ECADB, false);
+        graphics.fill(panelLeft, panelTop, panelRight, panelTop + 3, 0xFF67C6D9);
+        graphics.fill(panelLeft, panelBottom - 2, panelRight, panelBottom, 0xFF2E5263);
+        graphics.drawCenteredString(font, Component.translatable("screen.elections_mod.creator"), width / 2, panelTop + 7, 0xFFE8F4F7);
+        graphics.drawString(font, Component.translatable("label.elections_mod.identity"), left, contentTop - 16, 0xFF7ECADB, false);
+        graphics.drawString(font, Component.translatable("label.elections_mod.campaign"), right, contentTop - 16, 0xFF7ECADB, false);
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, Component.translatable("label.elections_mod.age_value", age),
-                Math.max(28, width / 2 - 330) + 150, 170, 0xFFE9F0F3);
-        int portraitX = width - 105;
-        int portraitY = 98;
-        graphics.fill(portraitX - 4, portraitY - 5, portraitX + 80, portraitY + 150, 0xFF101A24);
-        graphics.fill(portraitX - 4, portraitY - 5, portraitX + 80, portraitY - 3, 0xFF67C6D9);
-        drawPortrait(graphics, portraitX + 7, portraitY, gender);
-        int flagX = Math.max(28, width / 2 - 330) + 12;
-        int flagY = 105;
+                left + leftWidth / 2, contentTop + rowStep * 2 + (rowHeight - 9) / 2, 0xFFE9F0F3);
+        int portraitY = contentTop + rowStep * 2;
+        int portraitHeight = Math.min(136, Math.max(48, panelBottom - 8 - portraitY));
+        int portraitWidth = portraitHeight * 66 / 136;
+        int portraitDrawX = right + campaignWidth - portraitWidth - 4;
+        graphics.fill(portraitDrawX - 4, portraitY - 4, portraitDrawX + portraitWidth + 4, portraitY + portraitHeight + 4, 0xFF101A24);
+        graphics.fill(portraitDrawX - 4, portraitY - 4, portraitDrawX + portraitWidth + 4, portraitY - 2, 0xFF67C6D9);
+        drawPortrait(graphics, portraitDrawX, portraitY, gender, portraitWidth, portraitHeight);
+        int flagX = left + 10;
+        int flagY = contentTop + Math.max(2, (rowHeight - 12) / 2);
         if (nation == PoliticalData.Nation.RUSSIA) {
             graphics.fill(flagX, flagY, flagX + 16, flagY + 4, 0xFFFFFFFF);
             graphics.fill(flagX, flagY + 4, flagX + 16, flagY + 8, 0xFF2458A6);
@@ -197,9 +225,9 @@ public class CharacterCreatorScreen extends Screen {
         }
     }
 
-    private void drawPortrait(GuiGraphics g, int x, int y, PoliticalData.Gender selectedGender) {
+    private void drawPortrait(GuiGraphics g, int x, int y, PoliticalData.Gender selectedGender, int portraitWidth, int portraitHeight) {
         ResourceLocation portrait = selectedGender == PoliticalData.Gender.MALE ? STEVE_PORTRAIT : ALEX_PORTRAIT;
-        g.blit(portrait, x, y, 66, 136, 0, 0, 256, 512, 256, 512);
+        g.blit(portrait, x, y, portraitWidth, portraitHeight, 0, 0, 256, 512, 256, 512);
     }
 
     @Override
