@@ -2,6 +2,7 @@
   "item.elections_mod.time_controller": "Time Speed Controller",
   "item.elections_mod.voting_ballot": "Ballot",
   "item.elections_mod.election_urn": "Election ballot box",
+  "item.elections_mod.new_life": "New Life",
   "itemGroup.elections_mod.main": "DiplomateCraft: Elections",
   "block.elections_mod.voting_booth": "Voting Booth",
   "screen.elections_mod.start": "DiplomateCraft: Elections",

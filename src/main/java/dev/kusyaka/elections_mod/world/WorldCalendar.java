@@ -23,6 +23,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
+import java.util.HashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 
 public class WorldCalendar extends SavedData {
@@ -38,7 +40,9 @@ public class WorldCalendar extends SavedData {
     private int electionTicks;
     private LocalDate nextElection = date.plusYears(4);
     private boolean playerHoldsOffice;
+    private String officeHolderUuid = "";
     private final List<Candidate> candidates = new ArrayList<>();
+    private final Map<UUID, CompoundTag> playerProfiles = new HashMap<>();
 
     public static WorldCalendar get(Level level) {
         if (!(level instanceof ServerLevel serverLevel)) throw new IllegalStateException("Calendar is only available on the server");
@@ -58,9 +62,18 @@ public class WorldCalendar extends SavedData {
         calendar.secondRound = tag.getBoolean("secondRound");
         calendar.electionTicks = tag.getInt("electionTicks");
         calendar.playerHoldsOffice = tag.getBoolean("playerHoldsOffice");
+        calendar.officeHolderUuid = tag.getString("officeHolderUuid");
         if (tag.contains("nextElection")) calendar.nextElection = LocalDate.parse(tag.getString("nextElection"));
         ListTag list = tag.getList("candidates", 10);
         for (int i = 0; i < list.size(); i++) calendar.candidates.add(Candidate.load(list.getCompound(i)));
+        CompoundTag profiles = tag.getCompound("playerProfiles");
+        for (String id : profiles.getAllKeys()) {
+            try {
+                calendar.playerProfiles.put(UUID.fromString(id), profiles.getCompound(id).copy());
+            } catch (IllegalArgumentException exception) {
+                LOGGER.warn("Skipping invalid player profile UUID in election world data: {}", id);
+            }
+        }
         return calendar;
     }
 
@@ -75,10 +88,14 @@ public class WorldCalendar extends SavedData {
         tag.putBoolean("secondRound", secondRound);
         tag.putInt("electionTicks", electionTicks);
         tag.putBoolean("playerHoldsOffice", playerHoldsOffice);
+        tag.putString("officeHolderUuid", officeHolderUuid);
         tag.putString("nextElection", nextElection.toString());
         ListTag list = new ListTag();
         candidates.forEach(candidate -> list.add(candidate.save()));
         tag.put("candidates", list);
+        CompoundTag profiles = new CompoundTag();
+        playerProfiles.forEach((uuid, profile) -> profiles.put(uuid.toString(), profile.copy()));
+        tag.put("playerProfiles", profiles);
         return tag;
     }
 
@@ -93,7 +110,22 @@ public class WorldCalendar extends SavedData {
     public String nextElectionDate() { return "%02d.%02d.%04d".formatted(nextElection.getDayOfMonth(), nextElection.getMonthValue(), nextElection.getYear()); }
     public long daysUntilElection() { return Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(date, nextElection)); }
     public boolean playerHoldsOffice() { return playerHoldsOffice; }
+    public boolean playerHoldsOffice(UUID playerId) { return !officeHolderUuid.isEmpty() && officeHolderUuid.equals(playerId.toString()); }
     public List<Candidate> candidates() { return List.copyOf(candidates); }
+
+    public CompoundTag playerProfile(UUID playerId) {
+        CompoundTag profile = playerProfiles.get(playerId);
+        return profile == null ? new CompoundTag() : profile.copy();
+    }
+
+    public boolean hasPlayerProfile(UUID playerId) {
+        return playerProfiles.containsKey(playerId);
+    }
+
+    public void setPlayerProfile(UUID playerId, CompoundTag profile) {
+        playerProfiles.put(playerId, profile.copy());
+        setDirty();
+    }
 
     public void setSpeed(int speed) {
         this.speed = Math.max(1, Math.min(3, speed));
@@ -199,7 +231,8 @@ public class WorldCalendar extends SavedData {
                     Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%")).withStyle(ChatFormatting.GOLD), false);
             celebratePlayerWinner(server, winner);
             nextElection = date.plusYears(4);
-            playerHoldsOffice = winner.player();
+            officeHolderUuid = winner.player() ? winner.playerUuid() : "";
+            playerHoldsOffice = !officeHolderUuid.isEmpty();
             candidates.clear();
             secondRound = false;
         } else if (!secondRound) {
@@ -209,7 +242,8 @@ public class WorldCalendar extends SavedData {
             if (winner != null) server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.winner",
                     Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%")).withStyle(ChatFormatting.GOLD), false);
             celebratePlayerWinner(server, winner);
-            playerHoldsOffice = winner != null && winner.player();
+            officeHolderUuid = winner != null && winner.player() ? winner.playerUuid() : "";
+            playerHoldsOffice = !officeHolderUuid.isEmpty();
             nextElection = date.plusYears(4);
             candidates.clear();
             secondRound = false;
@@ -242,9 +276,10 @@ public class WorldCalendar extends SavedData {
     }
 
     private void sync(MinecraftServer server) {
-        ModNetwork.sendToAll(server, new WorldSyncS2CPacket(formattedDate(), speed,
-                electionActive, secondRound, electionTicks, candidates, nextElectionDate(),
-                daysUntilElection(), playerHoldsOffice));
+        server.getPlayerList().getPlayers().forEach(player ->
+                ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(formattedDate(), speed,
+                        electionActive, secondRound, electionTicks, candidates, nextElectionDate(),
+                        daysUntilElection(), playerHoldsOffice(player.getUUID()))));
     }
 
     public static final class Candidate {

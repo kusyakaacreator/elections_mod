@@ -14,9 +14,18 @@ public class CommonEvents {
     public void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         WorldCalendar calendar = WorldCalendar.get(player.level());
+        var storedProfile = calendar.playerProfile(player.getUUID());
+        if (storedProfile.getBoolean("complete")) {
+            player.getPersistentData().put("elections_mod_profile", storedProfile);
+        } else {
+            var legacyProfile = player.getPersistentData().getCompound("elections_mod_profile");
+            if (legacyProfile.getBoolean("complete")) {
+                calendar.setPlayerProfile(player.getUUID(), legacyProfile);
+            }
+        }
         ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(calendar.formattedDate(), calendar.speed(),
                 calendar.electionActive(), calendar.secondRound(), calendar.electionTicks(), calendar.candidates(),
-                calendar.nextElectionDate(), calendar.daysUntilElection(), calendar.playerHoldsOffice()));
+                calendar.nextElectionDate(), calendar.daysUntilElection(), calendar.playerHoldsOffice(player.getUUID())));
         if (!player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
             ModNetwork.sendToPlayer(player, new OpenSetupS2CPacket());
         }

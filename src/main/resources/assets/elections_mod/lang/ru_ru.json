@@ -2,6 +2,7 @@
   "item.elections_mod.time_controller": "Контроллер скорости времени",
   "item.elections_mod.voting_ballot": "Бюллетень",
   "item.elections_mod.election_urn": "Урна для голосования",
+  "item.elections_mod.new_life": "Новая жизнь",
   "itemGroup.elections_mod.main": "DiplomateCraft: Выборы",
   "block.elections_mod.voting_booth": "Кабинка для голосования",
   "screen.elections_mod.start": "DiplomateCraft: Выборы",

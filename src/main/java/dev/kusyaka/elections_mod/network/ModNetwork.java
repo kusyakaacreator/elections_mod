@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -31,7 +31,7 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(SetSpeedC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(SetSpeedC2SPacket::encode).decoder(SetSpeedC2SPacket::new).consumerMainThread(SetSpeedC2SPacket::handle).add();
         CHANNEL.messageBuilder(OpenSetupS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((m, b) -> {}).decoder(b -> new OpenSetupS2CPacket()).consumerMainThread(OpenSetupS2CPacket::handle).add();
+                .encoder(OpenSetupS2CPacket::encode).decoder(OpenSetupS2CPacket::new).consumerMainThread(OpenSetupS2CPacket::handle).add();
         CHANNEL.messageBuilder(OpenElectionS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {}).decoder(b -> new OpenElectionS2CPacket()).consumerMainThread(OpenElectionS2CPacket::handle).add();
         CHANNEL.messageBuilder(OpenTimePanelS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
@@ -86,7 +86,7 @@ public final class ModNetwork {
             profile.putString("party", safeParty);
             profile.putBoolean("complete", true);
             player.getPersistentData().put("elections_mod_profile", profile);
-            WorldCalendar.get(player.level()).setDirty();
+            WorldCalendar.get(player.level()).setPlayerProfile(player.getUUID(), profile);
         }
     }
 
@@ -103,9 +103,12 @@ public final class ModNetwork {
         CHANNEL.sendToServer(new SetSpeedC2SPacket(speed));
     }
 
-    public record OpenSetupS2CPacket() {
+    public record OpenSetupS2CPacket(boolean showStart) {
+        public OpenSetupS2CPacket() { this(true); }
+        public OpenSetupS2CPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean()); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(showStart); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
-            dev.kusyaka.elections_mod.client.ClientEvents.requestScreen("setup");
+            dev.kusyaka.elections_mod.client.ClientEvents.requestScreen(showStart ? "setup" : "creator");
         }
     }
     public record OpenElectionS2CPacket() {
@@ -120,20 +123,21 @@ public final class ModNetwork {
     }
 
     public record WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
-                                     List<CandidateState> candidates, String nextElectionDate,
-                                     long daysUntilElection, boolean playerHoldsOffice) {
+                                     String nextElectionDate, long daysUntilElection, boolean playerHoldsOffice,
+                                     List<CandidateState> candidates) {
         public WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
                                   Iterable<WorldCalendar.Candidate> candidates, String nextElectionDate,
                                   long daysUntilElection, boolean playerHoldsOffice) {
-            this(date, speed, active, secondRound, ticks, convertCandidates(candidates), nextElectionDate,
-                    daysUntilElection, playerHoldsOffice);
+            this(date, speed, active, secondRound, ticks, nextElectionDate, daysUntilElection,
+                    playerHoldsOffice, convertCandidates(candidates));
         }
         public WorldSyncS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(16), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(),
-                    readCandidates(buffer), buffer.readUtf(16), buffer.readVarLong(), buffer.readBoolean());
+                    buffer.readUtf(16), buffer.readVarLong(), buffer.readBoolean(), readCandidates(buffer));
         }
         private static List<CandidateState> readCandidates(FriendlyByteBuf buffer) {
             int count = buffer.readVarInt();
+            if (count < 0 || count > 32) throw new IllegalArgumentException("Invalid candidate count: " + count);
             List<CandidateState> result = new ArrayList<>();
             for (int i = 0; i < count; i++) result.add(new CandidateState(buffer.readUtf(64), buffer.readUtf(64),
                     buffer.readUtf(64), buffer.readBoolean(), buffer.readFloat(), buffer.readBoolean()));

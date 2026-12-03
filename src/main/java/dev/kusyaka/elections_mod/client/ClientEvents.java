@@ -49,6 +49,7 @@ public class ClientEvents {
         pendingScreen = "";
         switch (screen) {
             case "setup" -> minecraft.setScreen(new StartMenuScreen());
+            case "creator" -> minecraft.setScreen(new CharacterCreatorScreen(false));
             case "election" -> minecraft.setScreen(new ElectionScreen());
             case "time" -> minecraft.setScreen(new TimeSpeedOverlay());
         }

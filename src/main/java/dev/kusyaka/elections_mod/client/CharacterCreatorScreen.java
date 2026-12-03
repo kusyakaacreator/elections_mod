@@ -22,6 +22,7 @@ public class CharacterCreatorScreen extends Screen {
     private int nameIndex;
     private int surnameIndex;
     private int ideologyIndex;
+    private final boolean returnToStart;
     private EditBox partyName;
     private Button nationButton;
     private Button genderButton;
@@ -30,7 +31,12 @@ public class CharacterCreatorScreen extends Screen {
     private Button ideologyButton;
 
     public CharacterCreatorScreen() {
+        this(true);
+    }
+
+    public CharacterCreatorScreen(boolean returnToStart) {
         super(Component.translatable("screen.elections_mod.creator"));
+        this.returnToStart = returnToStart;
     }
 
     @Override
@@ -154,6 +160,6 @@ public class CharacterCreatorScreen extends Screen {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(new StartMenuScreen());
+        minecraft.setScreen(returnToStart ? new StartMenuScreen() : null);
     }
 }
