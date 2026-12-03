@@ -16,16 +16,25 @@ public class CommonEvents {
         WorldCalendar calendar = WorldCalendar.get(player.level());
         var storedProfile = calendar.playerProfile(player.getUUID());
         if (storedProfile.getBoolean("complete")) {
+            if (!storedProfile.contains("age")) storedProfile.putInt("age", 35);
+            if (!storedProfile.contains("governmentSystem")) storedProfile.putString("governmentSystem", "presidential_parliamentary");
             player.getPersistentData().put("elections_mod_profile", storedProfile);
+            calendar.setPlayerProfile(player.getUUID(), storedProfile);
         } else {
             var legacyProfile = player.getPersistentData().getCompound("elections_mod_profile");
             if (legacyProfile.getBoolean("complete")) {
+                if (!legacyProfile.contains("age")) legacyProfile.putInt("age", 35);
+                if (!legacyProfile.contains("governmentSystem")) legacyProfile.putString("governmentSystem", "presidential_parliamentary");
                 calendar.setPlayerProfile(player.getUUID(), legacyProfile);
+                player.getPersistentData().put("elections_mod_profile", legacyProfile);
             }
         }
         ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(calendar.formattedDate(), calendar.speed(),
                 calendar.electionActive(), calendar.secondRound(), calendar.electionTicks(), calendar.candidates(),
-                calendar.nextElectionDate(), calendar.daysUntilElection(), calendar.playerHoldsOffice(player.getUUID())));
+                calendar.nextElectionDate(), calendar.daysUntilElection(), calendar.playerHoldsOffice(player.getUUID()),
+                calendar.officeRole(), player.getPersistentData().getCompound("elections_mod_profile").getString("name"),
+                player.getPersistentData().getCompound("elections_mod_profile").getInt("age"),
+                player.getPersistentData().getCompound("elections_mod_profile").getBoolean("female")));
         if (!player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
             ModNetwork.sendToPlayer(player, new OpenSetupS2CPacket());
         }

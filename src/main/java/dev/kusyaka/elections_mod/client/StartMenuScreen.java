@@ -39,7 +39,6 @@ public class StartMenuScreen extends Screen {
         graphics.fill(0, h - 26, w, h, 0xF0142230);
         graphics.fill(20, 54, w - 20, h - 38, 0xAA182633);
         graphics.fill(20, 54, w - 20, 56, 0xFF2E5263);
-        graphics.drawString(net.minecraft.client.Minecraft.getInstance().font, "DC // GOVERNANCE", 32, 18, 0xFFA8D4DE, false);
     }
 
     @Override

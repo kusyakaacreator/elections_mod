@@ -5,6 +5,7 @@ import dev.kusyaka.elections_mod.data.PoliticalData;
 import dev.kusyaka.elections_mod.world.WorldCalendar;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkDirection;
@@ -17,7 +18,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "2";
+    private static final String PROTOCOL = "3";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -52,13 +53,16 @@ public final class ModNetwork {
         CHANNEL.sendToServer(message);
     }
 
-    public record SetupC2SPacket(String nation, String gender, String given, String family, String ideology, String party) {
+    public record SetupC2SPacket(String nation, String gender, String given, String family, int age,
+                                 String ideology, String party, String governmentSystem, boolean newLife) {
         public SetupC2SPacket(FriendlyByteBuf buffer) {
-            this(buffer.readUtf(8), buffer.readUtf(8), buffer.readUtf(64), buffer.readUtf(64), buffer.readUtf(64), buffer.readUtf(64));
+            this(buffer.readUtf(8), buffer.readUtf(8), buffer.readUtf(64), buffer.readUtf(64), buffer.readVarInt(),
+                    buffer.readUtf(64), buffer.readUtf(64), buffer.readUtf(32), buffer.readBoolean());
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeUtf(nation, 8); buffer.writeUtf(gender, 8); buffer.writeUtf(given, 64);
-            buffer.writeUtf(family, 64); buffer.writeUtf(ideology, 64); buffer.writeUtf(party, 64);
+            buffer.writeUtf(family, 64); buffer.writeVarInt(age); buffer.writeUtf(ideology, 64);
+            buffer.writeUtf(party, 64); buffer.writeUtf(governmentSystem, 32); buffer.writeBoolean(newLife);
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
@@ -71,22 +75,37 @@ public final class ModNetwork {
             boolean usa = nation.equals("USA");
             PoliticalData.Nation parsedNation = usa ? PoliticalData.Nation.USA : PoliticalData.Nation.RUSSIA;
             PoliticalData.Gender parsedGender = gender.equals("FEMALE") ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
-            if (!PoliticalData.ideologies(parsedNation).contains(ideology) || given.isBlank() || family.isBlank() || party.isBlank()) {
+            boolean validPartyToken = true;
+            if (party.startsWith("partyset:")) {
+                String[] parts = party.split(":");
+                validPartyToken = parts.length == 3 && parts[1].equals(ideology)
+                        && parts[2].matches("[0-9]") && PoliticalData.ideologies(parsedNation).contains(parts[1]);
+            }
+            if (!PoliticalData.ideologies(parsedNation).contains(ideology) || given.isBlank() || family.isBlank()
+                    || party.isBlank() || !validPartyToken || age < 18 || age > 100
+                    || (!governmentSystem.equals("presidential_parliamentary")
+                    && !governmentSystem.equals("parliamentary_presidential"))) {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("message.elections_mod.invalid_setup"));
                 return;
             }
             String safeGiven = given.substring(0, Math.min(given.length(), 32));
             String safeFamily = family.substring(0, Math.min(family.length(), 32));
-            String safeParty = party.substring(0, Math.min(party.length(), 32));
+            String safeParty = party.startsWith("partyset:")
+                    ? party : party.substring(0, Math.min(party.length(), 32));
             CompoundTag profile = new CompoundTag();
             profile.putString("nation", parsedNation.name());
             profile.putBoolean("female", parsedGender == PoliticalData.Gender.FEMALE);
             profile.putString("name", safeGiven + " " + safeFamily);
+            profile.putInt("age", age);
             profile.putString("ideology", ideology);
             profile.putString("party", safeParty);
+            profile.putString("governmentSystem", governmentSystem);
             profile.putBoolean("complete", true);
             player.getPersistentData().put("elections_mod_profile", profile);
-            WorldCalendar.get(player.level()).setPlayerProfile(player.getUUID(), profile);
+            WorldCalendar.get(player.level()).setPlayerProfile(player.getUUID(), profile, newLife);
+            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("message.elections_mod.new_character",
+                    Component.literal(safeGiven + " " + safeFamily), age,
+                    Component.translatable("ideology.elections_mod." + ideology)));
         }
     }
 
@@ -124,38 +143,43 @@ public final class ModNetwork {
 
     public record WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
                                      String nextElectionDate, long daysUntilElection, boolean playerHoldsOffice,
+                                     String officeRole, String playerName, int playerAge, boolean playerFemale,
                                      List<CandidateState> candidates) {
         public WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
                                   Iterable<WorldCalendar.Candidate> candidates, String nextElectionDate,
-                                  long daysUntilElection, boolean playerHoldsOffice) {
+                                  long daysUntilElection, boolean playerHoldsOffice, String officeRole,
+                                  String playerName, int playerAge, boolean playerFemale) {
             this(date, speed, active, secondRound, ticks, nextElectionDate, daysUntilElection,
-                    playerHoldsOffice, convertCandidates(candidates));
+                    playerHoldsOffice, officeRole, playerName, playerAge, playerFemale, convertCandidates(candidates));
         }
         public WorldSyncS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(16), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(),
-                    buffer.readUtf(16), buffer.readVarLong(), buffer.readBoolean(), readCandidates(buffer));
+                    buffer.readUtf(16), buffer.readVarLong(), buffer.readBoolean(), buffer.readUtf(32),
+                    buffer.readUtf(64), buffer.readVarInt(), buffer.readBoolean(), readCandidates(buffer));
         }
         private static List<CandidateState> readCandidates(FriendlyByteBuf buffer) {
             int count = buffer.readVarInt();
             if (count < 0 || count > 32) throw new IllegalArgumentException("Invalid candidate count: " + count);
             List<CandidateState> result = new ArrayList<>();
             for (int i = 0; i < count; i++) result.add(new CandidateState(buffer.readUtf(64), buffer.readUtf(64),
-                    buffer.readUtf(64), buffer.readBoolean(), buffer.readFloat(), buffer.readBoolean()));
+                    buffer.readUtf(64), buffer.readBoolean(), buffer.readVarInt(), buffer.readFloat(), buffer.readBoolean()));
             return result;
         }
         private static List<CandidateState> convertCandidates(Iterable<WorldCalendar.Candidate> candidates) {
             List<CandidateState> result = new ArrayList<>();
             candidates.forEach(candidate -> result.add(new CandidateState(candidate.name(), candidate.ideology(), candidate.party(),
-                    candidate.female(), candidate.support(), candidate.player())));
+                    candidate.female(), candidate.age(), candidate.support(), candidate.player())));
             return result;
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeUtf(date, 16); buffer.writeVarInt(speed); buffer.writeBoolean(active);
             buffer.writeBoolean(secondRound); buffer.writeVarInt(ticks); buffer.writeUtf(nextElectionDate, 16);
-            buffer.writeVarLong(daysUntilElection); buffer.writeBoolean(playerHoldsOffice); buffer.writeVarInt(candidates.size());
+            buffer.writeVarLong(daysUntilElection); buffer.writeBoolean(playerHoldsOffice); buffer.writeUtf(officeRole, 32);
+            buffer.writeUtf(playerName, 64); buffer.writeVarInt(playerAge); buffer.writeBoolean(playerFemale);
+            buffer.writeVarInt(candidates.size());
             candidates.forEach(c -> {
                 buffer.writeUtf(c.name(), 64); buffer.writeUtf(c.ideology(), 64); buffer.writeUtf(c.party(), 64);
-                buffer.writeBoolean(c.female()); buffer.writeFloat((float)c.support()); buffer.writeBoolean(c.player());
+                buffer.writeBoolean(c.female()); buffer.writeVarInt(c.age()); buffer.writeFloat((float)c.support()); buffer.writeBoolean(c.player());
             });
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
@@ -163,5 +187,6 @@ public final class ModNetwork {
         }
     }
 
-    public record CandidateState(String name, String ideology, String party, boolean female, double support, boolean player) {}
+    public record CandidateState(String name, String ideology, String party, boolean female, int age,
+                                 double support, boolean player) {}
 }

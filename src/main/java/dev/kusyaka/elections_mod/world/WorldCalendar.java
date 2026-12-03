@@ -41,6 +41,8 @@ public class WorldCalendar extends SavedData {
     private LocalDate nextElection = date.plusYears(4);
     private boolean playerHoldsOffice;
     private String officeHolderUuid = "";
+    private String officeRole = "president";
+    private LocalDate electionStartDate = date;
     private final List<Candidate> candidates = new ArrayList<>();
     private final Map<UUID, CompoundTag> playerProfiles = new HashMap<>();
 
@@ -52,6 +54,8 @@ public class WorldCalendar extends SavedData {
     public static WorldCalendar load(CompoundTag tag) {
         WorldCalendar calendar = new WorldCalendar();
         calendar.date = LocalDate.parse(tag.getString("date"));
+        calendar.electionStartDate = calendar.date;
+        calendar.nextElection = calendar.date.plusYears(4);
         calendar.speed = Math.max(1, Math.min(3, tag.getInt("speed")));
         calendar.dayTicks = tag.getInt("dayTicks");
         if (tag.getInt("calendarVersion") < 2) {
@@ -63,6 +67,8 @@ public class WorldCalendar extends SavedData {
         calendar.electionTicks = tag.getInt("electionTicks");
         calendar.playerHoldsOffice = tag.getBoolean("playerHoldsOffice");
         calendar.officeHolderUuid = tag.getString("officeHolderUuid");
+        if (tag.contains("officeRole")) calendar.officeRole = tag.getString("officeRole");
+        if (tag.contains("electionStartDate")) calendar.electionStartDate = LocalDate.parse(tag.getString("electionStartDate"));
         if (tag.contains("nextElection")) calendar.nextElection = LocalDate.parse(tag.getString("nextElection"));
         ListTag list = tag.getList("candidates", 10);
         for (int i = 0; i < list.size(); i++) calendar.candidates.add(Candidate.load(list.getCompound(i)));
@@ -79,7 +85,7 @@ public class WorldCalendar extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag) {
-        tag.putInt("calendarVersion", 2);
+        tag.putInt("calendarVersion", 3);
         tag.putString("date", date.toString());
         tag.putInt("speed", speed);
         tag.putInt("dayTicks", dayTicks);
@@ -89,6 +95,8 @@ public class WorldCalendar extends SavedData {
         tag.putInt("electionTicks", electionTicks);
         tag.putBoolean("playerHoldsOffice", playerHoldsOffice);
         tag.putString("officeHolderUuid", officeHolderUuid);
+        tag.putString("officeRole", officeRole);
+        tag.putString("electionStartDate", electionStartDate.toString());
         tag.putString("nextElection", nextElection.toString());
         ListTag list = new ListTag();
         candidates.forEach(candidate -> list.add(candidate.save()));
@@ -111,6 +119,7 @@ public class WorldCalendar extends SavedData {
     public long daysUntilElection() { return Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(date, nextElection)); }
     public boolean playerHoldsOffice() { return playerHoldsOffice; }
     public boolean playerHoldsOffice(UUID playerId) { return !officeHolderUuid.isEmpty() && officeHolderUuid.equals(playerId.toString()); }
+    public String officeRole() { return officeRole; }
     public List<Candidate> candidates() { return List.copyOf(candidates); }
 
     public CompoundTag playerProfile(UUID playerId) {
@@ -123,8 +132,29 @@ public class WorldCalendar extends SavedData {
     }
 
     public void setPlayerProfile(UUID playerId, CompoundTag profile) {
-        playerProfiles.put(playerId, profile.copy());
+        setPlayerProfile(playerId, profile, false);
+    }
+
+    public void setPlayerProfile(UUID playerId, CompoundTag profile, boolean newLife) {
+        CompoundTag previous = playerProfiles.put(playerId, profile.copy());
+        if (previous != null && previous.getBoolean("complete") && newLife) {
+            resetPreviousLife(playerId);
+        }
         setDirty();
+    }
+
+    private void resetPreviousLife(UUID playerId) {
+        electionActive = false;
+        secondRoundPending = false;
+        secondRound = false;
+        electionTicks = 0;
+        electionStartDate = date;
+        candidates.clear();
+        if (playerHoldsOffice(playerId)) {
+            playerHoldsOffice = false;
+            officeHolderUuid = "";
+        }
+        nextElection = date;
     }
 
     public void setSpeed(int speed) {
@@ -137,11 +167,18 @@ public class WorldCalendar extends SavedData {
         if (secondRoundPending) {
             candidates.sort(Comparator.comparingDouble(Candidate::support).reversed());
             while (candidates.size() > 2) candidates.remove(candidates.size() - 1);
+            candidates.forEach(candidate -> {
+                candidate.setVotes(0);
+                candidate.setSupport(0);
+            });
             secondRound = true;
             secondRoundPending = false;
         } else {
             createCandidates(player);
             secondRound = false;
+            electionStartDate = date;
+            officeRole = "parliamentary_presidential".equals(player.getPersistentData()
+                    .getCompound("elections_mod_profile").getString("governmentSystem")) ? "prime_minister" : "president";
         }
         electionTicks = 20 * 60 * 3;
         electionActive = true;
@@ -158,23 +195,18 @@ public class WorldCalendar extends SavedData {
         String playerName = profile.contains("name") ? profile.getString("name") : player.getGameProfile().getName();
         String playerIdeology = profile.contains("ideology") ? profile.getString("ideology") : PoliticalData.ideologies(nation).get(0);
         String playerParty = profile.contains("party") ? profile.getString("party") : "party.elections_mod.independent";
-        candidates.add(new Candidate(playerName, playerIdeology, playerParty, profile.getBoolean("female"),
-                0.3 + Math.random() * 0.18, true, player.getUUID().toString()));
         Random random = new Random(date.toEpochDay() ^ player.getUUID().getLeastSignificantBits());
+        candidates.add(new Candidate(playerName, playerIdeology, playerParty, profile.getBoolean("female"),
+                profile.contains("age") ? profile.getInt("age") : 35, 0, 0.35 + random.nextDouble() * 2.2,
+                true, player.getUUID().toString()));
         List<String> ideologies = PoliticalData.ideologies(nation);
         for (int i = 0; i < 5; i++) {
             PoliticalData.Gender gender = random.nextBoolean() ? PoliticalData.Gender.MALE : PoliticalData.Gender.FEMALE;
             String ideology = ideologies.get(random.nextInt(ideologies.size()));
             candidates.add(new Candidate(PoliticalData.randomName(nation, gender, random), ideology,
                     PoliticalData.randomParty(ideology, random), gender == PoliticalData.Gender.FEMALE,
-                    0.12 + random.nextDouble() * 0.18, false, ""));
+                    35 + random.nextInt(31), 0, 0.35 + random.nextDouble() * 2.2, false, ""));
         }
-        normalizeSupport();
-    }
-
-    private void normalizeSupport() {
-        double total = candidates.stream().mapToDouble(Candidate::support).sum();
-        candidates.forEach(candidate -> candidate.setSupport(candidate.support() / total));
     }
 
     private void advanceDay(MinecraftServer server) {
@@ -189,7 +221,7 @@ public class WorldCalendar extends SavedData {
 
     public void tick(ServerLevel level) {
         if (!level.dimension().equals(Level.OVERWORLD)) return;
-        dayTicks += speed * 20;
+        dayTicks += speed == 1 ? 20 : speed == 2 ? 60 : 120;
         while (dayTicks >= 1_200) {
             dayTicks -= 1_200;
             advanceDay(level.getServer());
@@ -213,12 +245,16 @@ public class WorldCalendar extends SavedData {
     }
 
     private void evolvePolling() {
-        Random random = new Random(date.toEpochDay() * 31 + electionTicks);
+        Random random = new Random(date.toEpochDay() * 31 + electionTicks + candidates.size());
+        candidates.forEach(candidate -> candidate.setAppeal(Math.max(0.35,
+                Math.min(2.55, candidate.appeal() + random.nextDouble() * 0.2 - 0.1))));
+        double totalAppeal = candidates.stream().mapToDouble(Candidate::appeal).sum();
+        double totalVotes = candidates.stream().mapToDouble(Candidate::votes).sum() + 100.0;
         for (Candidate candidate : candidates) {
-            double change = (random.nextDouble() - 0.49) * 0.012;
-            candidate.setSupport(Math.max(0.01, candidate.support() + change));
+            candidate.setVotes(candidate.votes() + 100.0 * candidate.appeal() / totalAppeal);
+            candidate.setSupport(candidate.votes() / totalVotes);
         }
-        normalizeSupport();
+        candidates.sort(Comparator.comparingDouble(Candidate::support).reversed());
         setDirty();
     }
 
@@ -228,9 +264,10 @@ public class WorldCalendar extends SavedData {
         Candidate winner = candidates.isEmpty() ? null : candidates.get(0);
         if (winner != null && winner.support() >= 0.45) {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.winner",
-                    Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%")).withStyle(ChatFormatting.GOLD), false);
+                    Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%"),
+                    Component.translatable("office.elections_mod." + officeRole)).withStyle(ChatFormatting.GOLD), false);
             celebratePlayerWinner(server, winner);
-            nextElection = date.plusYears(4);
+            nextElection = electionStartDate.plusYears(4);
             officeHolderUuid = winner.player() ? winner.playerUuid() : "";
             playerHoldsOffice = !officeHolderUuid.isEmpty();
             candidates.clear();
@@ -240,11 +277,12 @@ public class WorldCalendar extends SavedData {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.second_round").withStyle(ChatFormatting.YELLOW), false);
         } else {
             if (winner != null) server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.winner",
-                    Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%")).withStyle(ChatFormatting.GOLD), false);
+                    Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%"),
+                    Component.translatable("office.elections_mod." + officeRole)).withStyle(ChatFormatting.GOLD), false);
             celebratePlayerWinner(server, winner);
             officeHolderUuid = winner != null && winner.player() ? winner.playerUuid() : "";
             playerHoldsOffice = !officeHolderUuid.isEmpty();
-            nextElection = date.plusYears(4);
+            nextElection = electionStartDate.plusYears(4);
             candidates.clear();
             secondRound = false;
         }
@@ -279,7 +317,10 @@ public class WorldCalendar extends SavedData {
         server.getPlayerList().getPlayers().forEach(player ->
                 ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(formattedDate(), speed,
                         electionActive, secondRound, electionTicks, candidates, nextElectionDate(),
-                        daysUntilElection(), playerHoldsOffice(player.getUUID()))));
+                        daysUntilElection(), playerHoldsOffice(player.getUUID()), officeRole,
+                        player.getPersistentData().getCompound("elections_mod_profile").getString("name"),
+                        player.getPersistentData().getCompound("elections_mod_profile").getInt("age"),
+                        player.getPersistentData().getCompound("elections_mod_profile").getBoolean("female"))));
     }
 
     public static final class Candidate {
@@ -287,16 +328,22 @@ public class WorldCalendar extends SavedData {
         private final String ideology;
         private final String party;
         private final boolean female;
+        private final int age;
         private double support;
+        private double votes;
+        private double appeal;
         private final boolean player;
         private final String playerUuid;
 
-        public Candidate(String name, String ideology, String party, boolean female, double support, boolean player, String playerUuid) {
+        public Candidate(String name, String ideology, String party, boolean female, int age, double support,
+                         double appeal, boolean player, String playerUuid) {
             this.name = name;
             this.ideology = ideology;
             this.party = party;
             this.female = female;
+            this.age = age;
             this.support = support;
+            this.appeal = appeal;
             this.player = player;
             this.playerUuid = playerUuid;
         }
@@ -304,17 +351,25 @@ public class WorldCalendar extends SavedData {
         public String ideology() { return ideology; }
         public String party() { return party; }
         public boolean female() { return female; }
+        public int age() { return age; }
         public double support() { return support; }
+        public double votes() { return votes; }
+        public double appeal() { return appeal; }
         public boolean player() { return player; }
         public String playerUuid() { return playerUuid; }
         private void setSupport(double support) { this.support = support; }
+        private void setVotes(double votes) { this.votes = votes; }
+        private void setAppeal(double appeal) { this.appeal = appeal; }
         private CompoundTag save() {
             CompoundTag tag = new CompoundTag();
             tag.putString("name", name);
             tag.putString("ideology", ideology);
             tag.putString("party", party);
             tag.putBoolean("female", female);
+            tag.putInt("age", age);
             tag.putDouble("support", support);
+            tag.putDouble("votes", votes);
+            tag.putDouble("appeal", appeal);
             tag.putBoolean("player", player);
             tag.putString("playerUuid", playerUuid);
             return tag;
@@ -322,8 +377,12 @@ public class WorldCalendar extends SavedData {
         private static Candidate load(CompoundTag tag) {
             String party = tag.contains("party") && !tag.getString("party").isBlank()
                     ? tag.getString("party") : "party.elections_mod.independent";
-            return new Candidate(tag.getString("name"), tag.getString("ideology"), party,
-                    tag.getBoolean("female"), tag.getDouble("support"), tag.getBoolean("player"), tag.getString("playerUuid"));
+            Candidate candidate = new Candidate(tag.getString("name"), tag.getString("ideology"), party,
+                    tag.getBoolean("female"), tag.contains("age") ? tag.getInt("age") : 35,
+                    tag.getDouble("support"), tag.contains("appeal") ? tag.getDouble("appeal") : 1.0,
+                    tag.getBoolean("player"), tag.getString("playerUuid"));
+            candidate.setVotes(tag.getDouble("votes"));
+            return candidate;
         }
     }
 }

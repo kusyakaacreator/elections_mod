@@ -36,6 +36,9 @@ public class ElectionScreen extends Screen {
         g.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + 2, 0xFF2E5263);
         g.drawString(font, Component.translatable("election.elections_mod.round",
                 Component.literal(ClientEvents.secondRound ? "2" : "1")), panelLeft + 12, panelTop + 11, 0xFF78CCDD, false);
+        g.drawString(font, Component.translatable("election.elections_mod.office",
+                Component.translatable("office.elections_mod." + ClientEvents.officeRole)),
+                panelLeft + 74, panelTop + 11, 0xFFE0E9ED, false);
         int seconds = Math.max(0, ClientEvents.electionTicks / 20);
         g.drawString(font, Component.translatable("election.elections_mod.time",
                 Component.literal("%02d:%02d".formatted(seconds / 60, seconds % 60))),
@@ -47,15 +50,17 @@ public class ElectionScreen extends Screen {
             CandidateState candidate = ClientEvents.candidates.get(i);
             int y = rowY + i * 39;
             drawPortrait(g, panelLeft + 10, y, candidate.female());
-            g.drawString(font, candidate.name() + (candidate.player() ? " ★" : ""), panelLeft + 43, y + 1, 0xFFE9F0F3, false);
+            g.drawString(font, Component.translatable("election.elections_mod.candidate_age",
+                    Component.literal(candidate.name() + (candidate.player() ? " ★" : "")), candidate.age()),
+                    panelLeft + 43, y + 1, 0xFFE9F0F3, false);
             g.drawString(font, Component.translatable("ideology.elections_mod." + candidate.ideology()),
                     panelLeft + 43, y + 12, 0xFF9FB5C0, false);
-            Component party = candidate.player() ? Component.literal(candidate.party()) : Component.translatable(candidate.party());
+            Component party = partyComponent(candidate.party());
             g.drawString(font, Component.translatable("election.elections_mod.party", party),
                     panelLeft + 43, y + 23, 0xFF78A9B7, false);
             int percent = (int)Math.round(candidate.support() * 100);
             g.fill(graphX, y + 7, graphX + barWidth, y + 15, 0xFF2A3A48);
-            g.fill(graphX, y + 7, graphX + Math.max(2, (int)(barWidth * candidate.support())), y + 15,
+            g.fill(graphX, y + 7, graphX + Math.max(0, (int)(barWidth * candidate.support())), y + 15,
                     candidate.player() ? 0xFF57B9CD : 0xFF7C8D9A);
             g.drawString(font, percent + "%", graphX + barWidth + 5, y + 6, 0xFFEAF1F3, false);
             if (i < ClientEvents.candidates.size() - 1) {
@@ -63,6 +68,15 @@ public class ElectionScreen extends Screen {
             }
         }
         g.drawCenteredString(font, Component.literal(ClientEvents.date), width / 2, panelTop + 270, 0xFF97ADB8);
+    }
+
+    private Component partyComponent(String party) {
+        if (party.startsWith("party.elections_mod.")) return Component.translatable(party);
+        if (!party.startsWith("partyset:")) return Component.literal(party);
+        String[] parts = party.split(":");
+        if (parts.length != 3 || !parts[2].matches("[0-9]")) return Component.literal(party);
+        return Component.translatable("party.elections_mod.prefix." + parts[1]).append(" ")
+                .append(Component.translatable("party.elections_mod.suffix." + parts[2]));
     }
 
     private void drawPortrait(GuiGraphics g, int x, int y, boolean female) {
