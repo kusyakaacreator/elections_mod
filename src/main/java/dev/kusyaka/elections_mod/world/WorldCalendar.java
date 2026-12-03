@@ -262,7 +262,7 @@ public class WorldCalendar extends SavedData {
             playerHoldsOffice = false;
             officeHolderUuid = "";
         }
-        nextElection = date;
+        nextElection = date.plusYears(4);
     }
 
     public void setSpeed(int speed) {
@@ -355,7 +355,11 @@ public class WorldCalendar extends SavedData {
         electionActive = true;
         setDirty();
         MinecraftServer server = player.getServer();
-        ModNetwork.sendToAll(server, new OpenElectionS2CPacket());
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+            if (online.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
+                ModNetwork.sendToPlayer(online, new OpenElectionS2CPacket());
+            }
+        }
         broadcastElectionState(server);
         for (ServerPlayer retired : retiredPlayers) {
             ModNetwork.sendToPlayer(retired, new ModNetwork.OpenSetupS2CPacket(false));
@@ -612,7 +616,7 @@ public class WorldCalendar extends SavedData {
                     Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%"),
                     Component.translatable("office.elections_mod." + officeRole)).withStyle(ChatFormatting.GOLD), false);
             celebratePlayerWinner(server, winner);
-            nextElection = electionStartDate.plusYears(4);
+            nextElection = date.plusYears(4);
             hasElectionCompleted = true;
             electionInvitationIssued = false;
             electionInviteTicks = 0;
@@ -630,7 +634,7 @@ public class WorldCalendar extends SavedData {
             celebratePlayerWinner(server, winner);
             officeHolderUuid = winner != null && winner.player() ? winner.playerUuid() : "";
             playerHoldsOffice = !officeHolderUuid.isEmpty();
-            nextElection = electionStartDate.plusYears(4);
+            nextElection = date.plusYears(4);
             hasElectionCompleted = true;
             electionInvitationIssued = false;
             electionInviteTicks = 0;
