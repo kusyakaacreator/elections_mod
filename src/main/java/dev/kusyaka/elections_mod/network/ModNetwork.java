@@ -48,6 +48,10 @@ public final class ModNetwork {
         server.getPlayerList().getPlayers().forEach(player -> sendToPlayer(player, message));
     }
 
+    public static void sendToServer(Object message) {
+        CHANNEL.sendToServer(message);
+    }
+
     public record SetupC2SPacket(String nation, String gender, String given, String family, String ideology, String party) {
         public SetupC2SPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(8), buffer.readUtf(8), buffer.readUtf(64), buffer.readUtf(64), buffer.readUtf(64), buffer.readUtf(64));
