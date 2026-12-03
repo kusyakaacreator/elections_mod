@@ -1,6 +1,6 @@
 # DiplomateCraft: Elections
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.1.0`.
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.2.0`.
 
 ## Build
 
