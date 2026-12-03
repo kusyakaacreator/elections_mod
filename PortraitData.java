@@ -1,0 +1,65 @@
+package dev.kusyaka.elections_mod.data;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/** Portrait pools from the supplied skins pack, filtered by gender, age and cultural group. */
+public final class PortraitData {
+    private PortraitData() {}
+
+    private static final List<String> MALE_30_40 = List.of(
+            "man30_40", "man30_40_2", "man30_40_3", "man30_40_4", "man30_40_5",
+            "man30_40_6", "man30_40_7", "man30_40_8", "man30_40_9", "man30_40_10",
+            "man30_40_11", "man30_40_12", "man30_40_13", "man30_40_14", "man30_40_15",
+            "man30_40_16", "man30_40_17", "man30_40_18", "man30_40_19", "man30_40_20",
+            "man30_40_21", "man30_40_22");
+    private static final List<String> MALE_50_70 = List.of(
+            "man50_70", "man50_70_1", "man50_70_2", "man50_70_3", "man50_70_4",
+            "comand", "comand_1", "comand_2", "comand_3", "comand_4", "comand_5", "comand_6", "comand_7", "comand_8");
+    private static final List<String> FEMALE_30_40 = List.of(
+            "woman30_40", "woman30_40_1", "woman30_40_2", "woman30_40_3", "woman30_40_4");
+    private static final List<String> FEMALE_50_70 = List.of(
+            "woman50_70", "woman50_70_1", "woman50_70_2");
+    private static final List<String> ANGLO_MALE_30_40 = List.of(
+            "man30_40_us", "man30_40_us1", "man30_40_us2");
+    private static final List<String> ANGLO_MALE_50_70 = List.of("man50_70_us");
+    private static final List<String> ANGLO_FEMALE_30_40 = List.of("woman30_40_us");
+    private static final List<String> USA_MALE = List.of("man_usa", "man_usa_1");
+    private static final List<String> RUSSIA_MALE = List.of("man_ru");
+
+    public static List<String> available(PoliticalData.Nation nation, PoliticalData.Gender gender, int age) {
+        List<String> result = new ArrayList<>();
+        boolean older = age >= 50;
+        if (gender == PoliticalData.Gender.MALE) {
+            result.addAll(older ? MALE_50_70 : MALE_30_40);
+            if (isAnglo(nation)) result.addAll(older ? ANGLO_MALE_50_70 : ANGLO_MALE_30_40);
+            if (nation == PoliticalData.Nation.USA) result.addAll(USA_MALE);
+            if (nation == PoliticalData.Nation.RUSSIA) result.addAll(RUSSIA_MALE);
+        } else {
+            result.addAll(older ? FEMALE_50_70 : FEMALE_30_40);
+            if (isAnglo(nation) && !older) result.addAll(ANGLO_FEMALE_30_40);
+        }
+        return List.copyOf(result);
+    }
+
+    public static String random(PoliticalData.Nation nation, PoliticalData.Gender gender, int age, Random random) {
+        List<String> pool = available(nation, gender, age);
+        return pool.get(random.nextInt(pool.size()));
+    }
+
+    public static boolean isAllowed(PoliticalData.Nation nation, PoliticalData.Gender gender, int age, String id) {
+        return id != null && available(nation, gender, age).contains(id);
+    }
+
+    public static String fallback(PoliticalData.Nation nation, boolean female, int age) {
+        return random(nation, female ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE,
+                age, new Random((nation.name() + female + age).hashCode()));
+    }
+
+    private static boolean isAnglo(PoliticalData.Nation nation) {
+        return nation == PoliticalData.Nation.USA || nation == PoliticalData.Nation.AUSTRALIA
+                || nation == PoliticalData.Nation.CANADA || nation == PoliticalData.Nation.NEW_ZEALAND
+                || nation == PoliticalData.Nation.UNITED_KINGDOM;
+    }
+}

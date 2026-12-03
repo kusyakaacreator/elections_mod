@@ -1,0 +1,193 @@
+package dev.kusyaka.elections_mod.client;
+
+import dev.kusyaka.elections_mod.network.ModNetwork.CandidateState;
+import dev.kusyaka.elections_mod.network.ModNetwork.WorldSyncS2CPacket;
+import dev.kusyaka.elections_mod.network.ModNetwork.ParliamentSyncS2CPacket;
+import dev.kusyaka.elections_mod.network.ModNetwork.ParliamentPartyState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+public class ClientEvents {
+    private static volatile String pendingScreen = "";
+    private static final Queue<DecisionRequest> pendingDecisions = new ConcurrentLinkedQueue<>();
+    public static volatile String date = "01.01.2000";
+    public static volatile int speed = 1;
+    public static volatile String playerName = "";
+    public static volatile int playerAge = 35;
+    public static volatile int rating = 50;
+    public static volatile int parliamentSeats = 180;
+    public static volatile boolean parliamentaryElectionActive;
+    public static volatile int parliamentaryElectionTicks;
+    public static volatile String parliamentaryElectionDate = "01.01.2000";
+    public static volatile List<ParliamentPartyState> parliamentParties = List.of();
+    public static volatile String challengeOpponent = "";
+    public static volatile int challengeOpponentSupport;
+    public static volatile int challengePlayerSupport;
+    public static volatile boolean playerFemale;
+    public static volatile String playerPortrait = "";
+    public static volatile String officeRole = "president";
+    public static volatile String nextElectionDate = "01.01.2004";
+    public static volatile long daysUntilElection = 1461;
+    public static volatile int electionInviteTicks;
+    public static volatile boolean playerHoldsOffice;
+    public static volatile boolean hasVoted;
+    public static volatile boolean electionActive;
+    public static volatile boolean secondRound;
+    public static volatile int electionTicks;
+    public static volatile List<CandidateState> candidates = List.of();
+    public static volatile CompoundTag partyDirectory = new CompoundTag();
+
+    public static void requestScreen(String screen) {
+        if (screen.equals("setup") || screen.equals("creator")) pendingDecisions.clear();
+        pendingScreen = screen;
+    }
+    public static void requestDecision(boolean campaign, int publicityChoice) {
+        if (Minecraft.getInstance().screen instanceof DecisionScreen screen && screen.isCampaign() == campaign) return;
+        if (pendingDecisions.stream().noneMatch(request -> request.campaign() == campaign)) {
+            pendingDecisions.add(new DecisionRequest(campaign, publicityChoice));
+        }
+    }
+
+    public static void updatePartyDirectory(CompoundTag directory) {
+        partyDirectory = directory == null ? new CompoundTag() : directory.copy();
+        pendingScreen = "parties";
+    }
+
+    public static void refreshPartyDirectory(CompoundTag directory) {
+        partyDirectory = directory == null ? new CompoundTag() : directory.copy();
+    }
+
+    private record DecisionRequest(boolean campaign, int publicityChoice) {}
+
+    public static void updateWorld(WorldSyncS2CPacket packet) {
+        date = packet.date();
+        speed = packet.speed();
+        playerName = packet.playerName();
+        playerAge = packet.playerAge();
+        rating = packet.rating();
+        parliamentSeats = packet.parliamentSeats();
+        playerFemale = packet.playerFemale();
+        playerPortrait = packet.playerPortrait();
+        officeRole = packet.officeRole();
+        nextElectionDate = packet.nextElectionDate();
+        daysUntilElection = packet.daysUntilElection();
+        if (daysUntilElection == 0) pendingDecisions.removeIf(DecisionRequest::campaign);
+        electionInviteTicks = packet.electionInviteTicks();
+        playerHoldsOffice = packet.playerHoldsOffice();
+        hasVoted = packet.hasVoted();
+        electionActive = packet.active();
+        secondRound = packet.secondRound();
+        electionTicks = packet.ticks();
+        candidates = packet.candidates();
+    }
+
+    public static void setElectionChallenge(String opponent, int opponentSupport, int playerSupport) {
+        challengeOpponent = opponent == null ? "" : opponent;
+        challengeOpponentSupport = Math.max(0, Math.min(100, opponentSupport));
+        challengePlayerSupport = Math.max(0, Math.min(100, playerSupport));
+    }
+
+    public static void updateParliament(ParliamentSyncS2CPacket packet) {
+        parliamentaryElectionActive = packet.active();
+        parliamentaryElectionTicks = packet.ticks();
+        parliamentSeats = packet.seats();
+        parliamentaryElectionDate = packet.date();
+        parliamentParties = List.copyOf(packet.parties());
+    }
+
+    @SubscribeEvent
+    public void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        pendingScreen = "";
+        pendingDecisions.clear();
+        playerName = "";
+        playerPortrait = "";
+        electionActive = false;
+        candidates = List.of();
+        partyDirectory = new CompoundTag();
+        parliamentaryElectionActive = false;
+        parliamentaryElectionTicks = 0;
+        parliamentParties = List.of();
+    }
+
+    @SubscribeEvent
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) return;
+        if (pendingScreen.isEmpty()) {
+            if (minecraft.screen == null && !pendingDecisions.isEmpty()) {
+                DecisionRequest request = pendingDecisions.remove();
+                minecraft.setScreen(new DecisionScreen(request.campaign(), request.publicityChoice()));
+            }
+            return;
+        }
+        String screen = pendingScreen;
+        pendingScreen = "";
+        switch (screen) {
+            case "setup" -> minecraft.setScreen(new StartMenuScreen());
+            case "creator" -> minecraft.setScreen(new CharacterCreatorScreen(false));
+            case "election" -> minecraft.setScreen(new ElectionScreen());
+            case "parliament" -> minecraft.setScreen(new ParliamentElectionScreen());
+            case "challenge" -> minecraft.setScreen(new ElectionChallengeScreen());
+            case "time" -> minecraft.setScreen(new TimeSpeedOverlay());
+            case "rating" -> minecraft.setScreen(new RatingOverlay());
+            case "parties" -> minecraft.setScreen(new PartiesScreen());
+        }
+    }
+
+    @SubscribeEvent
+    public void onHud(RenderGuiOverlayEvent.Post event) {
+        if (!event.getOverlay().id().equals(VanillaGuiOverlay.HOTBAR.id())) return;
+        GuiGraphics graphics = event.getGuiGraphics();
+        int right = event.getWindow().getGuiScaledWidth() - 10;
+        int width = 205;
+        if (!playerName.isBlank()) {
+            int cardWidth = Math.min(230, event.getWindow().getGuiScaledWidth() / 2 - 12);
+            graphics.fill(8, 8, 8 + cardWidth, 52, 0xD91B2635);
+            graphics.fill(8, 8, 10, 52, 0xFF67C6D9);
+            ResourceLocation face = PortraitTextures.location(playerPortrait, playerFemale);
+            graphics.blit(face, 16, 13, 30, 30, 0, 0, 210, 210, 210, 210);
+            graphics.drawString(Minecraft.getInstance().font, playerName, 45, 12, 0xFFEAF2F5, false);
+            graphics.drawString(Minecraft.getInstance().font,
+                    Component.translatable("hud.elections_mod.age", playerAge), 45, 25, 0xFF9FB5C0, false);
+            if (playerHoldsOffice) {
+                graphics.drawString(Minecraft.getInstance().font,
+                        Component.translatable("hud.elections_mod.office",
+                                Component.translatable("office.elections_mod." + officeRole)),
+                        45, 38, 0xFFFFD66E, false);
+            }
+        }
+        graphics.fill(right - width, 8, right, 36, 0xD91B2635);
+        graphics.fill(right - width, 8, right - width + 2, 36, 0xFF67C6D9);
+        graphics.drawString(Minecraft.getInstance().font, date, right - width + 9, 10, 0xFFEAF2F5, false);
+        graphics.drawString(Minecraft.getInstance().font,
+                Component.translatable("hud.elections_mod.next_election", nextElectionDate, daysUntilElection),
+                right - width + 9, 22, 0xFF9FB5C0, false);
+        if (electionInviteTicks > 0) {
+            Component invitation = Component.translatable("hud.elections_mod.election_invitation");
+            int screenWidth = event.getWindow().getGuiScaledWidth();
+            int panelWidth = Math.min(screenWidth - 16, Math.max(260, Minecraft.getInstance().font.width(invitation) + 24));
+            int left = (screenWidth - panelWidth) / 2;
+            int top = event.getWindow().getGuiScaledHeight() - 78;
+            graphics.fill(left, top, left + panelWidth, top + 39, 0xF01B2C3B);
+            graphics.fill(left, top + 37, left + panelWidth, top + 39, 0xFF70C6D8);
+            graphics.drawCenteredString(Minecraft.getInstance().font, invitation, screenWidth / 2, top + 6, 0xFFF3F7F9);
+            int seconds = (electionInviteTicks + 19) / 20;
+            graphics.drawCenteredString(Minecraft.getInstance().font,
+                    Component.translatable("hud.elections_mod.election_invitation_timer", seconds),
+                    screenWidth / 2, top + 21, 0xFF9FB5C0);
+        }
+    }
+}

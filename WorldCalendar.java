@@ -1,0 +1,1539 @@
+package dev.kusyaka.elections_mod.world;
+
+import com.mojang.logging.LogUtils;
+import dev.kusyaka.elections_mod.data.PoliticalData;
+import dev.kusyaka.elections_mod.data.PortraitData;
+import dev.kusyaka.elections_mod.network.ModNetwork;
+import dev.kusyaka.elections_mod.network.ModNetwork.OpenElectionS2CPacket;
+import dev.kusyaka.elections_mod.network.ModNetwork.WorldSyncS2CPacket;
+import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.saveddata.SavedData;
+import org.joml.Vector3f;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.LinkedHashMap;
+import org.slf4j.Logger;
+
+public class WorldCalendar extends SavedData {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String DATA_NAME = "elections_mod_calendar";
+    private static final int ELECTION_DURATION_TICKS = 20 * 60 * 3;
+    private LocalDate date = LocalDate.of(2000, 1, 1);
+    private int speed = 1;
+    private int dayTicks;
+    private int syncTicks;
+    private boolean electionActive;
+    private boolean secondRoundPending;
+    private boolean secondRound;
+    private boolean hasElectionCompleted;
+    private boolean electionInvitationIssued;
+    private int electionTicks;
+    private int electionInviteTicks;
+    private LocalDate nextElection = date.plusYears(4);
+    private boolean playerHoldsOffice;
+    private String officeHolderUuid = "";
+    private String officeRole = "president";
+    private LocalDate electionStartDate = date;
+    private final List<Candidate> candidates = new ArrayList<>();
+    private final Map<UUID, CompoundTag> playerProfiles = new HashMap<>();
+    private final Set<UUID> registeredCandidates = new LinkedHashSet<>();
+    // Tracks everyone who entered this election, including candidates removed by an incident.
+    // A candidate may never cast a voter ballot in the same election or its runoff.
+    private final Set<UUID> electionParticipants = new LinkedHashSet<>();
+    private final Map<UUID, UUID> playerVotes = new LinkedHashMap<>();
+    private final List<CompoundTag> botLeaders = new ArrayList<>();
+    // The political roster belongs to the current in-game life and persists with the world save.
+    private final List<CompoundTag> politicalParties = new ArrayList<>();
+    private String politicalRosterNation = "";
+    private String politicalGenerationId = "";
+    private String currentRulingPartyId = "";
+    private final List<CompoundTag> politicalNews = new ArrayList<>();
+    private int parliamentSeatCount = 180;
+    private boolean parliamentaryElectionPending;
+    private LocalDate parliamentaryElectionDate = date;
+    private boolean parliamentaryElectionActive;
+    private int parliamentaryElectionTicks;
+    private final List<CompoundTag> parliamentaryResults = new ArrayList<>();
+
+    public static WorldCalendar get(Level level) {
+        if (!(level instanceof ServerLevel serverLevel)) throw new IllegalStateException("Calendar is only available on the server");
+        return serverLevel.getServer().overworld().getDataStorage().computeIfAbsent(WorldCalendar::load, WorldCalendar::new, DATA_NAME);
+    }
+
+    public static WorldCalendar load(CompoundTag tag) {
+        WorldCalendar calendar = new WorldCalendar();
+        calendar.date = LocalDate.parse(tag.getString("date"));
+        calendar.electionStartDate = calendar.date;
+        calendar.nextElection = calendar.date.plusYears(4);
+        // Older worlds only stored speeds 1..3. Missing speed defaults to x1;
+        // speed 0 is the new pause state and 4..5 are the new faster modes.
+        calendar.speed = tag.contains("speed")
+                ? Math.max(0, Math.min(5, tag.getInt("speed"))) : 1;
+        calendar.dayTicks = tag.getInt("dayTicks");
+        if (tag.getInt("calendarVersion") < 2) {
+            calendar.dayTicks = (int)((long)calendar.dayTicks * 1_200 / 24_000);
+        }
+        calendar.electionActive = tag.getBoolean("electionActive");
+        calendar.secondRoundPending = tag.getBoolean("secondRoundPending");
+        calendar.secondRound = tag.getBoolean("secondRound");
+        calendar.hasElectionCompleted = tag.getBoolean("hasElectionCompleted");
+        calendar.electionInvitationIssued = tag.getBoolean("electionInvitationIssued");
+        calendar.electionTicks = tag.getInt("electionTicks");
+        calendar.electionInviteTicks = Math.max(0, tag.getInt("electionInviteTicks"));
+        ListTag registered = tag.getList("registeredCandidates", 8);
+        for (int i = 0; i < registered.size(); i++) {
+            try {
+                calendar.registeredCandidates.add(UUID.fromString(registered.getString(i)));
+            } catch (IllegalArgumentException exception) {
+                LOGGER.warn("Skipping invalid registered candidate UUID: {}", registered.getString(i));
+            }
+        }
+        ListTag participants = tag.getList("electionParticipants", 8);
+        for (int i = 0; i < participants.size(); i++) {
+            try {
+                calendar.electionParticipants.add(UUID.fromString(participants.getString(i)));
+            } catch (IllegalArgumentException exception) {
+                LOGGER.warn("Skipping invalid election participant UUID: {}", participants.getString(i));
+            }
+        }
+        // Backward compatibility for worlds saved while candidates were still registered.
+        calendar.electionParticipants.addAll(calendar.registeredCandidates);
+        CompoundTag storedVotes = tag.getCompound("playerVotes");
+        for (String id : storedVotes.getAllKeys()) {
+            try {
+                calendar.playerVotes.put(UUID.fromString(id), UUID.fromString(storedVotes.getString(id)));
+            } catch (IllegalArgumentException exception) {
+                LOGGER.warn("Skipping invalid saved vote for {}", id);
+            }
+        }
+        calendar.playerHoldsOffice = tag.getBoolean("playerHoldsOffice");
+        calendar.officeHolderUuid = tag.getString("officeHolderUuid");
+        if (tag.contains("officeRole")) calendar.officeRole = tag.getString("officeRole");
+        if (tag.contains("electionStartDate")) calendar.electionStartDate = LocalDate.parse(tag.getString("electionStartDate"));
+        if (tag.contains("nextElection")) calendar.nextElection = LocalDate.parse(tag.getString("nextElection"));
+        ListTag list = tag.getList("candidates", 10);
+        for (int i = 0; i < list.size(); i++) calendar.candidates.add(Candidate.load(list.getCompound(i)));
+        ListTag leaders = tag.getList("botLeaders", 10);
+        for (int i = 0; i < leaders.size(); i++) calendar.botLeaders.add(leaders.getCompound(i).copy());
+        ListTag parties = tag.getList("politicalParties", 10);
+        for (int i = 0; i < parties.size(); i++) calendar.politicalParties.add(parties.getCompound(i).copy());
+        calendar.politicalRosterNation = tag.getString("politicalRosterNation");
+        calendar.politicalGenerationId = tag.getString("politicalGenerationId");
+        calendar.currentRulingPartyId = tag.getString("currentRulingPartyId");
+        if (calendar.currentRulingPartyId.isBlank() && !calendar.politicalParties.isEmpty()) {
+            calendar.currentRulingPartyId = calendar.politicalParties.stream()
+                    .filter(party -> !party.getBoolean("playerParty"))
+                    .max(Comparator.comparingInt(party -> party.getInt("rating")))
+                    .map(party -> party.getString("id")).orElse("");
+        }
+        for (CompoundTag party : calendar.politicalParties) {
+            if (!party.contains("coalitionId")) party.putString("coalitionId", "");
+            if (party.getBoolean("opposition") && !calendar.currentRulingPartyId.isBlank()
+                    && !party.getString("id").equals(calendar.currentRulingPartyId)) {
+                party.putString("oppositionTarget", calendar.currentRulingPartyId);
+            }
+        }
+        ListTag news = tag.getList("politicalNews", 10);
+        for (int i = 0; i < news.size(); i++) calendar.politicalNews.add(news.getCompound(i).copy());
+        calendar.parliamentSeatCount = tag.contains("parliamentSeatCount")
+                ? Math.max(120, Math.min(350, tag.getInt("parliamentSeatCount"))) : 180;
+        calendar.parliamentaryElectionPending = tag.getBoolean("parliamentaryElectionPending");
+        calendar.parliamentaryElectionDate = calendar.date;
+        if (tag.contains("parliamentaryElectionDate")) {
+            calendar.parliamentaryElectionDate = LocalDate.parse(tag.getString("parliamentaryElectionDate"));
+        }
+        calendar.parliamentaryElectionActive = tag.getBoolean("parliamentaryElectionActive");
+        calendar.parliamentaryElectionTicks = Math.max(0, tag.getInt("parliamentaryElectionTicks"));
+        ListTag parliament = tag.getList("parliamentaryResults", 10);
+        for (int i = 0; i < parliament.size(); i++) calendar.parliamentaryResults.add(parliament.getCompound(i).copy());
+        CompoundTag profiles = tag.getCompound("playerProfiles");
+        for (String id : profiles.getAllKeys()) {
+            try {
+                calendar.playerProfiles.put(UUID.fromString(id), profiles.getCompound(id).copy());
+            } catch (IllegalArgumentException exception) {
+                LOGGER.warn("Skipping invalid player profile UUID in election world data: {}", id);
+            }
+        }
+        calendar.ensureSavedPortraits();
+        return calendar;
+    }
+
+
+    private void ensureSavedPortraits() {
+        for (CompoundTag profile : playerProfiles.values()) {
+            PoliticalData.Nation nation = parseNation(profile.getString("nation"));
+            PoliticalData.Gender gender = profile.getBoolean("female") ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
+            if (!PortraitData.isAllowed(nation, gender, profile.getInt("age"), profile.getString("portrait"))) {
+                profile.putString("portrait", PortraitData.fallback(nation, profile.getBoolean("female"), profile.getInt("age")));
+            }
+        }
+        for (CompoundTag leader : botLeaders) {
+            PoliticalData.Nation nation = parseNation(leader.getString("nation"));
+            PoliticalData.Gender gender = leader.getBoolean("female") ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
+            if (!PortraitData.isAllowed(nation, gender, leader.getInt("age"), leader.getString("portrait"))) {
+                leader.putString("portrait", PortraitData.fallback(nation, leader.getBoolean("female"), leader.getInt("age")));
+            }
+        }
+        for (CompoundTag party : politicalParties) {
+            if (party.getBoolean("playerParty")) {
+                playerProfiles.values().stream()
+                        .filter(profile -> profile.getString("party").equals(party.getString("id")))
+                        .findFirst().ifPresent(profile -> party.putString("leaderPortrait", profile.getString("portrait")));
+            }
+            PoliticalData.Nation nation = parseNation(politicalRosterNation);
+            PoliticalData.Gender gender = party.getBoolean("leaderFemale") ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
+            if (!PortraitData.isAllowed(nation, gender, party.getInt("leaderAge"), party.getString("leaderPortrait"))) {
+                party.putString("leaderPortrait", PortraitData.fallback(nation, party.getBoolean("leaderFemale"), party.getInt("leaderAge")));
+            }
+        }
+        for (Candidate candidate : candidates) {
+            PoliticalData.Nation nation = parseNation(politicalRosterNation);
+            PoliticalData.Gender gender = candidate.female() ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
+            if (!PortraitData.isAllowed(nation, gender, candidate.age(), candidate.portrait())) {
+                candidate.setPortrait(PortraitData.fallback(nation, candidate.female(), candidate.age()));
+            }
+        }
+    }
+
+    private static PoliticalData.Nation parseNation(String value) {
+        try { return PoliticalData.Nation.valueOf(value); }
+        catch (IllegalArgumentException exception) { return PoliticalData.Nation.RUSSIA; }
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag) {
+        tag.putInt("calendarVersion", 8);
+        tag.putString("date", date.toString());
+        tag.putInt("speed", speed);
+        tag.putInt("dayTicks", dayTicks);
+        tag.putBoolean("electionActive", electionActive);
+        tag.putBoolean("secondRoundPending", secondRoundPending);
+        tag.putBoolean("secondRound", secondRound);
+        tag.putBoolean("hasElectionCompleted", hasElectionCompleted);
+        tag.putBoolean("electionInvitationIssued", electionInvitationIssued);
+        tag.putInt("electionTicks", electionTicks);
+        tag.putInt("electionInviteTicks", electionInviteTicks);
+        ListTag registered = new ListTag();
+        registeredCandidates.forEach(id -> registered.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));
+        tag.put("registeredCandidates", registered);
+        ListTag participants = new ListTag();
+        electionParticipants.forEach(id -> participants.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));
+        tag.put("electionParticipants", participants);
+        CompoundTag storedVotes = new CompoundTag();
+        playerVotes.forEach((voter, candidate) -> storedVotes.putString(voter.toString(), candidate.toString()));
+        tag.put("playerVotes", storedVotes);
+        tag.putBoolean("playerHoldsOffice", playerHoldsOffice);
+        tag.putString("officeHolderUuid", officeHolderUuid);
+        tag.putString("officeRole", officeRole);
+        tag.putString("electionStartDate", electionStartDate.toString());
+        tag.putString("nextElection", nextElection.toString());
+        ListTag list = new ListTag();
+        candidates.forEach(candidate -> list.add(candidate.save()));
+        tag.put("candidates", list);
+        ListTag leaders = new ListTag();
+        botLeaders.forEach(leader -> leaders.add(leader.copy()));
+        tag.put("botLeaders", leaders);
+        ListTag parties = new ListTag();
+        politicalParties.forEach(party -> parties.add(party.copy()));
+        tag.put("politicalParties", parties);
+        tag.putString("politicalRosterNation", politicalRosterNation);
+        tag.putString("politicalGenerationId", politicalGenerationId);
+        tag.putString("currentRulingPartyId", currentRulingPartyId);
+        ListTag news = new ListTag();
+        politicalNews.forEach(entry -> news.add(entry.copy()));
+        tag.put("politicalNews", news);
+        tag.putInt("parliamentSeatCount", parliamentSeatCount);
+        tag.putBoolean("parliamentaryElectionPending", parliamentaryElectionPending);
+        tag.putString("parliamentaryElectionDate", parliamentaryElectionDate.toString());
+        tag.putBoolean("parliamentaryElectionActive", parliamentaryElectionActive);
+        tag.putInt("parliamentaryElectionTicks", parliamentaryElectionTicks);
+        ListTag parliament = new ListTag();
+        parliamentaryResults.forEach(entry -> parliament.add(entry.copy()));
+        tag.put("parliamentaryResults", parliament);
+        CompoundTag profiles = new CompoundTag();
+        playerProfiles.forEach((uuid, profile) -> profiles.put(uuid.toString(), profile.copy()));
+        tag.put("playerProfiles", profiles);
+        return tag;
+    }
+
+    public String formattedDate() {
+        return "%02d.%02d.%04d".formatted(date.getDayOfMonth(), date.getMonthValue(), date.getYear());
+    }
+
+    public int speed() { return speed; }
+    public boolean electionActive() { return electionActive; }
+    public boolean secondRound() { return secondRound; }
+    public int electionTicks() { return electionTicks; }
+    public int electionInviteTicks() { return electionInviteTicks; }
+    public String nextElectionDate() { return "%02d.%02d.%04d".formatted(nextElection.getDayOfMonth(), nextElection.getMonthValue(), nextElection.getYear()); }
+    public long daysUntilElection() { return Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(date, nextElection)); }
+    public boolean playerHoldsOffice() { return playerHoldsOffice; }
+    public boolean playerHoldsOffice(UUID playerId) { return !officeHolderUuid.isEmpty() && officeHolderUuid.equals(playerId.toString()); }
+    public String officeRole() { return officeRole; }
+    public int parliamentSeatCount() { return parliamentSeatCount; }
+    public boolean parliamentaryElectionActive() { return parliamentaryElectionActive; }
+    public int parliamentaryElectionTicks() { return parliamentaryElectionTicks; }
+    public String parliamentaryElectionDate() {
+        return "%02d.%02d.%04d".formatted(parliamentaryElectionDate.getDayOfMonth(),
+                parliamentaryElectionDate.getMonthValue(), parliamentaryElectionDate.getYear());
+    }
+    public List<CompoundTag> parliamentaryResults() {
+        return parliamentaryResults.stream().map(CompoundTag::copy).toList();
+    }
+    public void setParliamentSeats(int seats, MinecraftServer server) {
+        parliamentSeatCount = Math.max(120, Math.min(350, seats));
+        setDirty();
+        sync(server);
+    }
+    public List<Candidate> candidates() { return List.copyOf(candidates); }
+
+    public CompoundTag playerProfile(UUID playerId) {
+        CompoundTag profile = playerProfiles.get(playerId);
+        return profile == null ? new CompoundTag() : profile.copy();
+    }
+    public int rating(UUID playerId) {
+        CompoundTag profile = playerProfile(playerId);
+        return profile.contains("rating") ? profile.getInt("rating") : 50;
+    }
+
+    public void sendPendingDecisions(ServerPlayer player) {
+        CompoundTag profile = playerProfiles.get(player.getUUID());
+        if (profile == null || !profile.getBoolean("complete")) return;
+        if (profile.getBoolean("campaignPending")) {
+            ModNetwork.sendToPlayer(player, new ModNetwork.OpenDecisionS2CPacket(true, -1));
+        }
+        // Mark the PR proposal before sending it. This prevents multiple world ticks
+        // or duplicate login callbacks from opening the same proposal twice.
+        if (profile.getInt("prPendingCount") > 0 && !profile.getBoolean("prPromptSent")) {
+            if (!profile.contains("prProposal")) {
+                profile.putInt("prProposal", player.getRandom().nextInt(50));
+            }
+            profile.putBoolean("prPromptSent", true);
+            setDirty();
+            ModNetwork.sendToPlayer(player, new ModNetwork.OpenDecisionS2CPacket(false, profile.getInt("prProposal")));
+        }
+        if (profile.getBoolean("electionChallengePending")) {
+            ModNetwork.sendToPlayer(player, new ModNetwork.OpenElectionChallengeS2CPacket(
+                    profile.getString("electionChallengeWinner"), profile.getInt("electionChallengeWinnerSupport"),
+                    profile.getInt("electionChallengePlayerSupport")));
+        }
+    }
+
+    public void submitDecision(ServerPlayer player, boolean campaign, int selection) {
+        CompoundTag profile = playerProfiles.get(player.getUUID());
+        if (profile == null || !profile.getBoolean("complete")) return;
+        if (campaign) {
+            if (!profile.getBoolean("campaignPending") || selection < 0 || (selection >>> 20) != 0
+                    || Integer.bitCount(selection) != 5 || !date.isBefore(nextElection)) {
+                player.sendSystemMessage(Component.translatable("message.elections_mod.invalid_decision"));
+                return;
+            }
+            profile.putInt("campaignChoices", selection);
+            profile.putBoolean("campaignPending", false);
+            profile.putString("campaignFor", nextElection.toString());
+            player.sendSystemMessage(Component.translatable("message.elections_mod.campaign_saved"));
+        } else {
+            // -1 means the player explicitly declined. Valid PR proposals are 0..49.
+            if (profile.getInt("prPendingCount") <= 0 || selection < -1 || selection >= 50
+                    || (selection >= 0 && selection != profile.getInt("prProposal"))) {
+                player.sendSystemMessage(Component.translatable("message.elections_mod.invalid_decision"));
+                return;
+            }
+            int change = selection == -1 ? 0 : (player.getRandom().nextBoolean() ? 3 : -3);
+            int newRating = Math.max(0, Math.min(100, rating(player.getUUID()) + change));
+            profile.putInt("rating", newRating);
+            profile.putInt("prPendingCount", 0);
+            profile.putBoolean("prPromptSent", false);
+            profile.remove("prProposal");
+            player.sendSystemMessage(selection == -1
+                    ? Component.translatable("message.elections_mod.pr_declined")
+                    : Component.translatable("message.elections_mod.rating_changed", change, newRating));
+        }
+        player.getPersistentData().put("elections_mod_profile", profile.copy());
+        syncPlayerParty(profile);
+        setDirty();
+        sync(player.getServer());
+    }
+
+    public void resolveElectionChallenge(ServerPlayer player, boolean accept) {
+        CompoundTag profile = playerProfiles.get(player.getUUID());
+        if (profile == null || !profile.getBoolean("electionChallengePending")) return;
+        profile.putBoolean("electionChallengePending", false);
+        if (!accept) {
+            player.sendSystemMessage(Component.translatable("message.elections_mod.challenge_declined"));
+        } else if (player.getRandom().nextDouble() < 0.002) {
+            String partyId = profile.getString("party");
+            setCurrentRulingParty(partyId);
+            officeHolderUuid = player.getUUID().toString();
+            playerHoldsOffice = true;
+            player.sendSystemMessage(Component.translatable("message.elections_mod.challenge_success"));
+            player.getServer().getPlayerList().broadcastSystemMessage(Component.translatable(
+                    "message.elections_mod.challenge_result_reversed", Component.literal(profile.getString("name")))
+                    .withStyle(ChatFormatting.GOLD), false);
+            addPoliticalNews("news.politics.challenge_success", profile.getString("name"), "");
+        } else {
+            player.sendSystemMessage(Component.translatable("message.elections_mod.challenge_failed"));
+            addPoliticalNews("news.politics.challenge_failed", profile.getString("name"), "");
+        }
+        player.getPersistentData().put("elections_mod_profile", profile.copy());
+        setDirty();
+        sync(player.getServer());
+        refreshPoliticalDirectory(player.getServer());
+    }
+
+    private void offerLandslideChallenge(Candidate winner, MinecraftServer server) {
+        if (!secondRound || winner == null || winner.support() < 0.42) return;
+        for (Candidate candidate : candidates) {
+            if (!candidate.player() || candidate.playerUuid().isBlank()
+                    || candidate.id().equals(winner.id()) || candidate.support() > 0.36) continue;
+            try {
+                UUID playerId = UUID.fromString(candidate.playerUuid());
+                CompoundTag profile = playerProfiles.get(playerId);
+                if (profile == null || profile.getBoolean("electionChallengePending")) continue;
+                profile.putBoolean("electionChallengePending", true);
+                profile.putString("electionChallengeWinner", winner.name());
+                profile.putInt("electionChallengeWinnerSupport", (int)Math.round(winner.support() * 100));
+                profile.putInt("electionChallengePlayerSupport", (int)Math.round(candidate.support() * 100));
+                ServerPlayer online = server.getPlayerList().getPlayer(playerId);
+                if (online != null) ModNetwork.sendToPlayer(online, new ModNetwork.OpenElectionChallengeS2CPacket(
+                        winner.name(), (int)Math.round(winner.support() * 100),
+                        (int)Math.round(candidate.support() * 100)));
+                setDirty();
+            } catch (IllegalArgumentException exception) {
+                LOGGER.warn("Invalid player UUID while offering election challenge: {}", candidate.playerUuid());
+            }
+        }
+    }
+
+    public boolean hasPlayerProfile(UUID playerId) {
+        return playerProfiles.containsKey(playerId);
+    }
+
+    public void setPlayerProfile(UUID playerId, CompoundTag profile) {
+        setPlayerProfile(playerId, profile, false);
+    }
+
+    public void setPlayerProfile(UUID playerId, CompoundTag profile, boolean newLife) {
+        if (!profile.contains("nextBirthday")) profile.putString("nextBirthday", date.plusYears(1).toString());
+        if (!profile.contains("retirementAge")) profile.putInt("retirementAge", 68 + new Random().nextInt(10));
+        if (!profile.contains("rating")) profile.putInt("rating", 50);
+        PoliticalData.Nation profileNation = parseNation(profile.getString("nation"));
+        PoliticalData.Gender profileGender = profile.getBoolean("female") ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
+        if (!PortraitData.isAllowed(profileNation, profileGender, profile.getInt("age"), profile.getString("portrait"))) {
+            profile.putString("portrait", PortraitData.fallback(profileNation, profile.getBoolean("female"), profile.getInt("age")));
+        }
+        playerProfiles.put(playerId, profile.copy());
+        if (newLife) {
+            resetPreviousLife(playerId);
+            generatePoliticalRoster(profile, new Random());
+        } else if (politicalParties.isEmpty() || !politicalRosterNation.equals(profile.getString("nation"))) {
+            generatePoliticalRoster(profile, new Random());
+        } else {
+            syncPlayerParty(profile);
+        }
+        setDirty();
+    }
+
+    private void resetPreviousLife(UUID playerId) {
+        if (playerProfiles.size() > 1) {
+            registeredCandidates.remove(playerId);
+            electionParticipants.remove(playerId);
+            playerVotes.remove(playerId);
+            candidates.removeIf(candidate -> candidate.playerUuid().equals(playerId.toString()));
+            if (playerHoldsOffice(playerId)) {
+                playerHoldsOffice = false;
+                officeHolderUuid = "";
+            }
+            // A new life starts a new political generation for this world.
+            electionActive = false;
+            secondRoundPending = false;
+            secondRound = false;
+            hasElectionCompleted = false;
+            electionInvitationIssued = false;
+            electionInviteTicks = 0;
+            electionTicks = 0;
+            registeredCandidates.clear();
+            electionParticipants.clear();
+            playerVotes.clear();
+            candidates.clear();
+            botLeaders.clear();
+            politicalParties.clear();
+            politicalRosterNation = "";
+            politicalGenerationId = "";
+            currentRulingPartyId = "";
+            politicalNews.clear();
+            electionStartDate = date;
+            nextElection = date.plusYears(4);
+            playerHoldsOffice = false;
+            officeHolderUuid = "";
+            officeRole = "president";
+            parliamentaryElectionPending = false;
+            parliamentaryElectionActive = false;
+            parliamentaryElectionTicks = 0;
+            parliamentaryElectionDate = date;
+            parliamentaryResults.clear();
+            return;
+        }
+        electionActive = false;
+        secondRoundPending = false;
+        secondRound = false;
+        hasElectionCompleted = false;
+        electionInvitationIssued = false;
+        electionInviteTicks = 0;
+        electionTicks = 0;
+        registeredCandidates.clear();
+        electionParticipants.clear();
+        playerVotes.clear();
+        electionStartDate = date;
+        candidates.clear();
+        botLeaders.clear();
+        politicalParties.clear();
+        politicalRosterNation = "";
+        politicalGenerationId = "";
+        currentRulingPartyId = "";
+        politicalNews.clear();
+        playerHoldsOffice = false;
+        officeHolderUuid = "";
+        officeRole = "president";
+        nextElection = date.plusYears(4);
+        parliamentaryElectionPending = false;
+        parliamentaryElectionActive = false;
+        parliamentaryElectionTicks = 0;
+        parliamentaryElectionDate = date;
+        parliamentaryResults.clear();
+    }
+
+    private void generatePoliticalRoster(CompoundTag playerProfile, Random random) {
+        politicalParties.clear();
+        botLeaders.clear();
+        politicalRosterNation = playerProfile.getString("nation");
+        politicalGenerationId = UUID.randomUUID().toString();
+        PoliticalData.Nation nation;
+        try {
+            nation = PoliticalData.Nation.valueOf(politicalRosterNation);
+        } catch (IllegalArgumentException exception) {
+            nation = PoliticalData.Nation.RUSSIA;
+            politicalRosterNation = nation.name();
+        }
+
+        String playerPartyId = playerProfile.getString("party");
+        String playerIdeology = playerProfile.getString("ideology");
+        if (playerPartyId.isBlank()) playerPartyId = PoliticalData.randomParty(playerIdeology, random);
+        CompoundTag playerParty = createPartyRecord(playerPartyId, playerIdeology, playerProfile.getString("name"),
+                playerProfile.getBoolean("female"), playerProfile.getInt("age"), true, playerProfile.getString("portrait"), random, nation);
+        playerParty.putInt("rating", Math.max(0, Math.min(100, playerProfile.getInt("rating"))));
+        playerParty.putInt("relation", 0);
+        playerParty.putBoolean("opposition", false);
+        playerParty.putString("oppositionTarget", "");
+        politicalParties.add(playerParty);
+
+        List<String> ideologies = PoliticalData.ideologies(nation);
+        List<String> usedPartyIds = new ArrayList<>();
+        usedPartyIds.add(playerPartyId);
+        for (int i = 0; i < 7; i++) {
+            String ideology = ideologies.get(random.nextInt(ideologies.size()));
+            String partyId = PoliticalData.randomParty(ideology, random);
+            int retries = 0;
+            while (usedPartyIds.contains(partyId) && retries++ < 30) partyId = PoliticalData.randomParty(ideology, random);
+            usedPartyIds.add(partyId);
+            PoliticalData.Gender gender = random.nextBoolean() ? PoliticalData.Gender.MALE : PoliticalData.Gender.FEMALE;
+            String leaderName = PoliticalData.randomName(nation, gender, random);
+            int age = 35 + random.nextInt(31);
+            String portrait = PortraitData.random(nation, gender, age, random);
+            CompoundTag party = createPartyRecord(partyId, ideology, leaderName,
+                    gender == PoliticalData.Gender.FEMALE, age, false, portrait, random, nation);
+            party.putInt("rating", 18 + random.nextInt(65));
+            int relation = ideology.equals(playerIdeology) ? 25 + random.nextInt(56) : -55 + random.nextInt(91);
+            party.putInt("relation", Math.max(-100, Math.min(100, relation)));
+            boolean opposition = random.nextInt(100) < 58;
+            party.putBoolean("opposition", opposition);
+            party.putString("oppositionTarget", opposition && random.nextInt(100) < 65
+                    ? "player" : politicalParties.get(random.nextInt(politicalParties.size())).getString("id"));
+            politicalParties.add(party);
+
+            CompoundTag botLeader = new CompoundTag();
+            botLeader.putUUID("id", UUID.randomUUID());
+            botLeader.putString("nation", nation.name());
+            botLeader.putString("ideology", ideology);
+            botLeader.putString("party", partyId);
+            botLeader.putString("name", leaderName);
+            botLeader.putBoolean("female", gender == PoliticalData.Gender.FEMALE);
+            botLeader.putInt("age", age);
+            botLeader.putString("portrait", portrait);
+            botLeader.putInt("retirementAge", 68 + random.nextInt(10));
+            botLeader.putString("nextBirthday", date.plusYears(1).toString());
+            botLeaders.add(botLeader);
+        }
+        // Establish the initial incumbent and make opposition targets consistent.
+        currentRulingPartyId = politicalParties.stream()
+                .filter(party -> !party.getBoolean("playerParty"))
+                .max(Comparator.comparingInt(party -> party.getInt("rating")))
+                .map(party -> party.getString("id")).orElse(playerPartyId);
+        for (CompoundTag party : politicalParties) {
+            if (party.getBoolean("playerParty")) continue;
+            if (party.getBoolean("opposition")) party.putString("oppositionTarget", currentRulingPartyId);
+            else party.putString("oppositionTarget", "");
+        }
+        politicalNews.clear();
+        addPoliticalNews("news.politics.government_announcement", currentRulingPartyId, "");
+        addPoliticalNews("news.world.diplomacy", "", "");
+        setDirty();
+    }
+
+    private CompoundTag createPartyRecord(String partyId, String ideology, String leaderName, boolean leaderFemale,
+                                          int leaderAge, boolean playerParty, String leaderPortrait,
+                                          Random random, PoliticalData.Nation nation) {
+        CompoundTag party = new CompoundTag();
+        party.putString("id", partyId);
+        party.putString("coalitionId", "");
+        party.putString("ideology", ideology);
+        party.putString("leader", leaderName);
+        party.putBoolean("leaderFemale", leaderFemale);
+        party.putInt("leaderAge", leaderAge);
+        party.putString("leaderPortrait", leaderPortrait);
+        party.putBoolean("playerParty", playerParty);
+        PoliticalData.Gender deputyGender = random.nextBoolean() ? PoliticalData.Gender.MALE : PoliticalData.Gender.FEMALE;
+        party.putString("deputy", PoliticalData.randomName(nation, deputyGender, random));
+        party.putBoolean("deputyFemale", deputyGender == PoliticalData.Gender.FEMALE);
+        party.putInt("deputyAge", 32 + random.nextInt(26));
+        party.putString("deputyPortrait", PortraitData.random(nation, deputyGender, party.getInt("deputyAge"), random));
+        ListTag successors = new ListTag();
+        ListTag successorPortraits = new ListTag();
+        for (int i = 0; i < 2; i++) {
+            PoliticalData.Gender successorGender = random.nextBoolean() ? PoliticalData.Gender.MALE : PoliticalData.Gender.FEMALE;
+            int successorAge = 35 + random.nextInt(31);
+            successors.add(net.minecraft.nbt.StringTag.valueOf(PoliticalData.randomName(nation, successorGender, random)));
+            successorPortraits.add(net.minecraft.nbt.StringTag.valueOf(PortraitData.random(nation, successorGender, successorAge, random)));
+        }
+        party.put("successors", successors);
+        party.put("successorPortraits", successorPortraits);
+        return party;
+    }
+
+    private void syncPlayerParty(CompoundTag profile) {
+        String partyId = profile.getString("party");
+        for (CompoundTag party : politicalParties) {
+            if (!party.getString("id").equals(partyId) || !party.getBoolean("playerParty")) continue;
+            party.putString("leader", profile.getString("name"));
+            party.putBoolean("leaderFemale", profile.getBoolean("female"));
+            party.putInt("leaderAge", profile.getInt("age"));
+            party.putString("leaderPortrait", profile.getString("portrait"));
+            party.putInt("rating", Math.max(0, Math.min(100, profile.getInt("rating"))));
+            party.putString("ideology", profile.getString("ideology"));
+            setDirty();
+            return;
+        }
+    }
+
+    public void ensurePoliticalRoster(ServerPlayer player) {
+        CompoundTag profile = playerProfiles.get(player.getUUID());
+        if (profile == null || !profile.getBoolean("complete")) return;
+        if (politicalParties.isEmpty() || !politicalRosterNation.equals(profile.getString("nation"))) {
+            generatePoliticalRoster(profile, player.getRandom());
+        } else {
+            syncPlayerParty(profile);
+        }
+    }
+
+    public CompoundTag partyDirectory() {
+        CompoundTag result = new CompoundTag();
+        result.putString("nation", politicalRosterNation);
+        result.putString("generation", politicalGenerationId);
+        result.putString("currentRulingPartyId", currentRulingPartyId);
+        CompoundTag playerParty = politicalParties.stream().filter(party -> party.getBoolean("playerParty")).findFirst().orElse(null);
+        result.putString("playerPartyId", playerParty == null ? "" : playerParty.getString("id"));
+        result.putBoolean("playerOpposition", playerParty != null && playerParty.getBoolean("opposition"));
+        result.putString("playerCoalition", playerParty == null ? "" : playerParty.getString("coalitionId"));
+        ListTag list = new ListTag();
+        politicalParties.forEach(party -> list.add(party.copy()));
+        result.put("parties", list);
+        ListTag news = new ListTag();
+        politicalNews.forEach(entry -> news.add(entry.copy()));
+        result.put("news", news);
+        return result;
+    }
+
+    private void addPoliticalNews(String key, String arg1, String arg2) {
+        CompoundTag entry = new CompoundTag();
+        entry.putString("date", formattedDate());
+        entry.putString("key", key);
+        entry.putString("arg1", arg1 == null ? "" : arg1);
+        entry.putString("arg2", arg2 == null ? "" : arg2);
+        if (!politicalNews.isEmpty()) {
+            CompoundTag latest = politicalNews.get(politicalNews.size() - 1);
+            if (latest.getString("key").equals(key)
+                    && latest.getString("arg1").equals(entry.getString("arg1"))) return;
+        }
+        politicalNews.add(entry);
+        while (politicalNews.size() > 40) politicalNews.remove(0);
+        setDirty();
+    }
+
+    private void setCurrentRulingParty(String partyId) {
+        if (partyId == null || partyId.isBlank()) return;
+        currentRulingPartyId = partyId;
+        for (CompoundTag party : politicalParties) {
+            if (party.getString("id").equals(partyId)) {
+                removeFromCoalition(party);
+                party.putBoolean("opposition", false);
+                party.putString("oppositionTarget", "");
+            } else if (party.getBoolean("opposition")) {
+                party.putString("oppositionTarget", partyId);
+            }
+        }
+        setDirty();
+    }
+
+    private void removeFromCoalition(CompoundTag party) {
+        String coalitionId = party.getString("coalitionId");
+        if (coalitionId.isBlank()) return;
+        party.putString("coalitionId", "");
+        long remaining = politicalParties.stream().filter(other -> other.getString("coalitionId").equals(coalitionId)).count();
+        if (remaining < 2) {
+            politicalParties.stream().filter(other -> other.getString("coalitionId").equals(coalitionId))
+                    .forEach(other -> other.putString("coalitionId", ""));
+        }
+    }
+
+    private CompoundTag findParty(String partyId) {
+        if (partyId == null || partyId.isBlank()) return null;
+        return politicalParties.stream().filter(party -> party.getString("id").equals(partyId)).findFirst().orElse(null);
+    }
+
+    private void refreshPoliticalDirectory(MinecraftServer server) {
+        ModNetwork.sendToAll(server, new ModNetwork.UpdatePartyDirectoryS2CPacket(partyDirectory()));
+    }
+
+    /** Handles player-led opposition and coalition actions; all validation is server-side. */
+    public void performPoliticalAction(ServerPlayer player, int action, String targetPartyId) {
+        ensurePoliticalRoster(player);
+        CompoundTag profile = playerProfiles.get(player.getUUID());
+        if (profile == null || !profile.getBoolean("complete")) return;
+        String ownPartyId = profile.getString("party");
+        CompoundTag ownParty = findParty(ownPartyId);
+        if (ownParty == null || !ownParty.getBoolean("playerParty")) {
+            player.sendSystemMessage(Component.translatable("message.elections_mod.political_action_failed"));
+            return;
+        }
+
+        if (action == 0) {
+            if (ownPartyId.equals(currentRulingPartyId)) {
+                player.sendSystemMessage(Component.translatable("message.elections_mod.cannot_oppose_own_government"));
+                return;
+            }
+            boolean joining = !ownParty.getBoolean("opposition");
+            ownParty.putBoolean("opposition", joining);
+            ownParty.putString("oppositionTarget", joining ? currentRulingPartyId : "");
+            if (!joining) removeFromCoalition(ownParty);
+            addPoliticalNews(joining ? "news.politics.opposition_joined" : "news.politics.opposition_left", ownPartyId, "");
+            player.sendSystemMessage(Component.translatable(joining
+                    ? "message.elections_mod.opposition_joined" : "message.elections_mod.opposition_left"));
+        } else if (action == 1) {
+            if (ownPartyId.equals(currentRulingPartyId)) {
+                player.sendSystemMessage(Component.translatable("message.elections_mod.cannot_oppose_own_government"));
+                return;
+            }
+            CompoundTag target = findParty(targetPartyId);
+            if (target == null || target == ownParty || targetPartyId.equals(currentRulingPartyId)) {
+                player.sendSystemMessage(Component.translatable("message.elections_mod.invalid_coalition_target"));
+                return;
+            }
+            String ownCoalition = ownParty.getString("coalitionId");
+            String targetCoalition = target.getString("coalitionId");
+            if (!ownCoalition.isBlank() && ownCoalition.equals(targetCoalition)) {
+                player.sendSystemMessage(Component.translatable("message.elections_mod.already_in_coalition"));
+                return;
+            }
+            int relation = Math.max(-100, Math.min(100, target.getInt("relation")));
+            int acceptanceChance = Math.max(25, Math.min(90, 55 + relation / 3));
+            if (player.getRandom().nextInt(100) >= acceptanceChance) {
+                target.putInt("relation", Math.max(-100, relation - 5));
+                addPoliticalNews("news.politics.coalition_rejected", targetPartyId, "");
+                player.sendSystemMessage(Component.translatable("message.elections_mod.coalition_rejected"));
+            } else {
+                String newCoalitionId = UUID.randomUUID().toString();
+                for (CompoundTag party : politicalParties) {
+                    String existing = party.getString("coalitionId");
+                    boolean belongs = party == ownParty || party == target
+                            || (!ownCoalition.isBlank() && existing.equals(ownCoalition))
+                            || (!targetCoalition.isBlank() && existing.equals(targetCoalition));
+                    if (!belongs) continue;
+                    party.putString("coalitionId", newCoalitionId);
+                    if (!party.getString("id").equals(currentRulingPartyId)) {
+                        party.putBoolean("opposition", true);
+                        party.putString("oppositionTarget", currentRulingPartyId);
+                    }
+                }
+                target.putInt("relation", Math.min(100, relation + 8));
+                ownParty.putInt("relation", Math.min(100, ownParty.getInt("relation") + 8));
+                addPoliticalNews("news.politics.coalition_created", ownPartyId, targetPartyId);
+                player.sendSystemMessage(Component.translatable("message.elections_mod.coalition_created"));
+            }
+        } else if (action == 2) {
+            String coalitionId = ownParty.getString("coalitionId");
+            if (coalitionId.isBlank()) {
+                player.sendSystemMessage(Component.translatable("message.elections_mod.not_in_coalition"));
+                return;
+            }
+            removeFromCoalition(ownParty);
+            addPoliticalNews("news.politics.coalition_left", ownPartyId, "");
+            player.sendSystemMessage(Component.translatable("message.elections_mod.coalition_left"));
+        } else {
+            player.sendSystemMessage(Component.translatable("message.elections_mod.political_action_failed"));
+            return;
+        }
+        setDirty();
+        refreshPoliticalDirectory(player.getServer());
+    }
+
+    private void generateDailyNews(MinecraftServer server) {
+        if (politicalParties.isEmpty()) return;
+        Random random = new Random(date.toEpochDay() * 0x9E3779B97F4A7C15L + politicalGenerationId.hashCode());
+        if (random.nextInt(8) != 0) return;
+        if (random.nextInt(100) < 48) {
+            String[] worldEvents = {
+                    "news.world.economy_positive", "news.world.prices", "news.world.infrastructure",
+                    "news.world.science", "news.world.education", "news.world.environment",
+                    "news.world.diplomacy", "news.world.transport", "news.world.public_health",
+                    "news.world.energy", "news.world.industry", "news.world.labour",
+                    "news.world.culture", "news.world.housing", "news.world.agriculture",
+                    "news.world.cybersecurity", "news.world.weather", "news.world.public_transport"
+            };
+            String key = worldEvents[random.nextInt(worldEvents.length)];
+            CompoundTag government = findParty(currentRulingPartyId);
+            if (government != null) {
+                boolean negativeEvent = key.equals("news.world.prices") || key.equals("news.world.transport")
+                        || key.equals("news.world.cybersecurity") || key.equals("news.world.weather");
+                int change = negativeEvent ? -2 : 2;
+                int updatedRating = Math.max(0, Math.min(100, government.getInt("rating") + change));
+                government.putInt("rating", updatedRating);
+                if (government.getBoolean("playerParty")) {
+                    for (Map.Entry<UUID, CompoundTag> entry : playerProfiles.entrySet()) {
+                        CompoundTag profile = entry.getValue();
+                        if (!profile.getString("party").equals(currentRulingPartyId)) continue;
+                        profile.putInt("rating", updatedRating);
+                        ServerPlayer online = server.getPlayerList().getPlayer(entry.getKey());
+                        if (online != null) online.getPersistentData().put("elections_mod_profile", profile.copy());
+                    }
+                }
+            }
+            addPoliticalNews(key, "", "");
+        } else {
+            List<CompoundTag> eligible = politicalParties.stream()
+                    .filter(party -> !party.getBoolean("playerParty")
+                            && !party.getString("id").equals(currentRulingPartyId)).toList();
+            if (eligible.isEmpty()) return;
+            CompoundTag party = eligible.get(random.nextInt(eligible.size()));
+            String id = party.getString("id");
+            switch (random.nextInt(8)) {
+                case 0 -> addPoliticalNews("news.politics.party_statement", id, party.getString("leader"));
+                case 1 -> {
+                    int change = 1 + random.nextInt(4);
+                    boolean rise = random.nextBoolean();
+                    party.putInt("rating", Math.max(0, Math.min(100, party.getInt("rating") + (rise ? change : -change))));
+                    addPoliticalNews(rise ? "news.politics.rating_rise" : "news.politics.rating_fall", id, Integer.toString(change));
+                }
+                case 2 -> {
+                    party.putBoolean("opposition", true);
+                    party.putString("oppositionTarget", currentRulingPartyId);
+                    addPoliticalNews("news.politics.opposition_criticizes", id, "");
+                }
+                case 3 -> addPoliticalNews("news.politics.congress", id, "");
+                case 4 -> addPoliticalNews("news.politics.press_conference", id, party.getString("leader"));
+                case 5 -> addPoliticalNews("news.politics.membership_drive", id, "");
+                case 6 -> addPoliticalNews("news.politics.policy_launch", id, "");
+                default -> addPoliticalNews("news.politics.government_announcement", currentRulingPartyId, "");
+            }
+        }
+        setDirty();
+        refreshPoliticalDirectory(server);
+    }
+
+    public void setSpeed(int speed) {
+        this.speed = Math.max(0, Math.min(5, speed));
+        setDirty();
+    }
+
+    public boolean beginElection(ServerPlayer player) {
+        if (electionActive) return false;
+        if (secondRoundPending) return false;
+        if (!secondRoundPending && (hasElectionCompleted || !date.isBefore(nextElection)) && electionInviteTicks <= 0) {
+            return false;
+        }
+        if (!player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
+            player.sendSystemMessage(Component.translatable("message.elections_mod.invalid_setup"));
+            return false;
+        }
+        if (registeredCandidates.size() >= 27 && !registeredCandidates.contains(player.getUUID())) {
+            player.sendSystemMessage(Component.translatable("message.elections_mod.candidate_limit"));
+            return false;
+        }
+        if (electionInviteTicks == 0) {
+            electionInviteTicks = 200;
+            electionInvitationIssued = true;
+        }
+        boolean joined = registeredCandidates.add(player.getUUID());
+        if (joined) electionParticipants.add(player.getUUID());
+        player.sendSystemMessage(Component.translatable(joined
+                ? "message.elections_mod.registered" : "message.elections_mod.already_registered"));
+        setDirty();
+        broadcastElectionState(player.getServer());
+        return true;
+    }
+
+    private void startElection(ServerPlayer player) {
+        playerVotes.clear();
+        if (secondRoundPending) {
+            candidates.sort(Comparator.comparingDouble(Candidate::support).reversed());
+            while (candidates.size() > 2) candidates.remove(candidates.size() - 1);
+            candidates.forEach(candidate -> {
+                candidate.setVotes(0);
+                candidate.setSupport(0);
+            });
+            secondRound = true;
+            secondRoundPending = false;
+        } else {
+            electionParticipants.clear();
+            electionParticipants.addAll(registeredCandidates);
+            CompoundTag electionProfile = registeredCandidates.isEmpty()
+                    ? player.getPersistentData().getCompound("elections_mod_profile")
+                    : playerProfile(registeredCandidates.iterator().next());
+            createCandidates(player);
+            secondRound = false;
+            electionStartDate = date;
+            officeRole = "parliamentary_presidential".equals(electionProfile.getString("governmentSystem"))
+                    ? "prime_minister" : "president";
+        }
+        List<ServerPlayer> retiredPlayers = new ArrayList<>();
+        Random incidentRandom = new Random();
+        candidates.removeIf(candidate -> {
+            if (incidentRandom.nextInt(200) != 0) return false;
+            int cause = incidentRandom.nextInt(3);
+            player.getServer().getPlayerList().broadcastSystemMessage(Component.translatable(
+                    "message.elections_mod.candidate_incident." + cause, Component.literal(candidate.name()))
+                    .withStyle(ChatFormatting.YELLOW), false);
+            if (candidate.player() && !candidate.playerUuid().isBlank()) {
+                UUID id = UUID.fromString(candidate.playerUuid());
+                ServerPlayer retired = retirePlayer(player.getServer(), id);
+                if (retired != null) retiredPlayers.add(retired);
+            } else {
+                botLeaders.stream().filter(leader -> leader.hasUUID("id") && leader.getUUID("id").equals(candidate.id()))
+                        .findFirst().ifPresent(leader -> replaceBotLeader(leader, incidentRandom));
+            }
+            return true;
+        });
+        electionInviteTicks = 0;
+        if (candidates.isEmpty()) {
+            secondRound = false;
+            secondRoundPending = false;
+            electionInvitationIssued = false;
+            hasElectionCompleted = true;
+            electionParticipants.clear();
+            nextElection = date.plusYears(4);
+            player.getServer().getPlayerList().broadcastSystemMessage(
+                    Component.translatable("message.elections_mod.no_candidates").withStyle(ChatFormatting.YELLOW), false);
+            setDirty();
+            broadcastElectionState(player.getServer());
+            for (ServerPlayer retired : retiredPlayers) {
+                ModNetwork.sendToPlayer(retired, new ModNetwork.OpenSetupS2CPacket(false));
+            }
+            return;
+        }
+        electionTicks = ELECTION_DURATION_TICKS;
+        electionActive = true;
+        setDirty();
+        MinecraftServer server = player.getServer();
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+            if (online.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
+                ModNetwork.sendToPlayer(online, new OpenElectionS2CPacket());
+            }
+        }
+        broadcastElectionState(server);
+        for (ServerPlayer retired : retiredPlayers) {
+            ModNetwork.sendToPlayer(retired, new ModNetwork.OpenSetupS2CPacket(false));
+        }
+    }
+
+    public void castVote(ServerPlayer player, UUID candidateId) {
+        if (!electionActive || playerVotes.containsKey(player.getUUID())
+                || registeredCandidates.contains(player.getUUID())
+                || electionParticipants.contains(player.getUUID())
+                || candidates.stream().anyMatch(candidate -> candidate.player()
+                    && candidate.playerUuid().equals(player.getUUID().toString()))
+                || candidates.stream().noneMatch(candidate -> candidate.id().equals(candidateId))) {
+            player.sendSystemMessage(Component.translatable("message.elections_mod.invalid_vote"));
+            return;
+        }
+        playerVotes.put(player.getUUID(), candidateId);
+        updateSupport();
+        setDirty();
+        broadcastElectionState(player.getServer());
+        player.sendSystemMessage(Component.translatable("message.elections_mod.vote_recorded"));
+    }
+
+    public boolean hasVoted(UUID playerId) {
+        // The client uses this flag to disable the ballot click area for candidates too.
+        return playerVotes.containsKey(playerId)
+                || registeredCandidates.contains(playerId)
+                || electionParticipants.contains(playerId);
+    }
+
+    private void createCandidates(ServerPlayer player) {
+        candidates.clear();
+        CompoundTag profile = registeredCandidates.isEmpty()
+                ? player.getPersistentData().getCompound("elections_mod_profile")
+                : playerProfile(registeredCandidates.iterator().next());
+        PoliticalData.Nation nation;
+        try {
+            nation = PoliticalData.Nation.valueOf(profile.getString("nation"));
+        } catch (IllegalArgumentException exception) {
+            nation = PoliticalData.Nation.RUSSIA;
+        }
+        Random random = new Random(date.toEpochDay() ^ player.getUUID().getLeastSignificantBits());
+        for (UUID id : registeredCandidates) {
+            CompoundTag candidateProfile = playerProfile(id);
+            if (!candidateProfile.getBoolean("complete")) continue;
+            double campaignBoost = nextElection.toString().equals(candidateProfile.getString("campaignFor"))
+                    && Integer.bitCount(candidateProfile.getInt("campaignChoices")) == 5 ? 0.25 : 0;
+            Candidate candidate = new Candidate(candidateProfile.getString("name"), candidateProfile.getString("ideology"),
+                    candidateProfile.getString("party"), candidateProfile.getBoolean("female"),
+                    candidateProfile.contains("age") ? candidateProfile.getInt("age") : 35, 0,
+                    0.60 + rating(id) / 100.0 * 1.90 + random.nextDouble() * 0.20 + campaignBoost,
+                    true, id.toString(), candidateProfile.getString("portrait"));
+            candidate.id = id;
+            candidates.add(candidate);
+        }
+        registeredCandidates.clear();
+        List<String> ideologies = PoliticalData.ideologies(nation);
+        while (botLeaders.stream().filter(leader -> leader.getString("nation").equals(nation.name())).count() < 7) {
+            PoliticalData.Gender gender = random.nextBoolean() ? PoliticalData.Gender.MALE : PoliticalData.Gender.FEMALE;
+            String ideology = ideologies.get(random.nextInt(ideologies.size()));
+            CompoundTag leader = new CompoundTag();
+            leader.putUUID("id", UUID.randomUUID());
+            leader.putString("nation", nation.name());
+            leader.putString("ideology", ideology);
+            leader.putString("party", PoliticalData.randomParty(ideology, random));
+            leader.putString("name", PoliticalData.randomName(nation, gender, random));
+            leader.putBoolean("female", gender == PoliticalData.Gender.FEMALE);
+            leader.putInt("age", 35 + random.nextInt(31));
+            leader.putString("portrait", PortraitData.random(nation, gender, leader.getInt("age"), random));
+            leader.putInt("retirementAge", 68 + random.nextInt(10));
+            leader.putString("nextBirthday", date.plusYears(1).toString());
+            botLeaders.add(leader);
+        }
+        for (CompoundTag leader : botLeaders) {
+            if (!leader.getString("nation").equals(nation.name())) continue;
+            Candidate candidate = new Candidate(leader.getString("name"), leader.getString("ideology"),
+                    leader.getString("party"), leader.getBoolean("female"), leader.getInt("age"), 0,
+                    0.60 + partyRating(leader.getString("party")) / 100.0 * 1.90
+                            + random.nextDouble() * 0.35, false, "", leader.getString("portrait"));
+            candidate.id = leader.getUUID("id");
+            candidates.add(candidate);
+        }
+    }
+
+    private int partyRating(String partyId) {
+        return politicalParties.stream().filter(party -> party.getString("id").equals(partyId))
+                .findFirst().map(party -> Math.max(0, Math.min(100, party.getInt("rating"))))
+                .orElse(50);
+    }
+
+    private void replaceBotLeader(CompoundTag leader, Random random) {
+        PoliticalData.Nation nation = PoliticalData.Nation.valueOf(leader.getString("nation"));
+        PoliticalData.Gender gender = random.nextBoolean() ? PoliticalData.Gender.MALE : PoliticalData.Gender.FEMALE;
+        leader.putUUID("id", UUID.randomUUID());
+        leader.putString("name", PoliticalData.randomName(nation, gender, random));
+        leader.putBoolean("female", gender == PoliticalData.Gender.FEMALE);
+        leader.putInt("age", 35 + random.nextInt(31));
+        leader.putString("portrait", PortraitData.random(nation, gender, leader.getInt("age"), random));
+        leader.putInt("retirementAge", 68 + random.nextInt(10));
+        leader.putString("nextBirthday", date.plusYears(1).toString());
+        syncBotPartyRecord(leader);
+    }
+
+    private void syncBotPartyRecord(CompoundTag leader) {
+        String partyId = leader.getString("party");
+        for (CompoundTag party : politicalParties) {
+            if (!party.getString("id").equals(partyId) || party.getBoolean("playerParty")) continue;
+            party.putString("leader", leader.getString("name"));
+            party.putBoolean("leaderFemale", leader.getBoolean("female"));
+            party.putInt("leaderAge", leader.getInt("age"));
+            party.putString("leaderPortrait", leader.getString("portrait"));
+            setDirty();
+            return;
+        }
+    }
+
+    private void advanceDay(MinecraftServer server) {
+        date = date.plusDays(1);
+        setDirty();
+        generateDailyNews(server);
+        for (CompoundTag leader : botLeaders) {
+            if (date.isBefore(LocalDate.parse(leader.getString("nextBirthday")))) continue;
+            int age = leader.getInt("age") + 1;
+            leader.putInt("age", age);
+            leader.putString("nextBirthday", date.plusYears(1).toString());
+            syncBotPartyRecord(leader);
+            if (age >= leader.getInt("retirementAge")) {
+                server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.bot_retired",
+                        Component.literal(leader.getString("name"))).withStyle(ChatFormatting.YELLOW), false);
+                replaceBotLeader(leader, new Random());
+            }
+        }
+        boolean prDate = date.getDayOfMonth() == 1 && (date.getMonthValue() == 1 || date.getMonthValue() == 7);
+        for (Map.Entry<UUID, CompoundTag> entry : playerProfiles.entrySet()) {
+            CompoundTag profile = entry.getValue();
+            if (!profile.getBoolean("complete")) continue;
+            ServerPlayer online = server.getPlayerList().getPlayer(entry.getKey());
+            if (profile.contains("nextBirthday") && !date.isBefore(LocalDate.parse(profile.getString("nextBirthday")))) {
+                profile.putInt("age", profile.getInt("age") + 1);
+                profile.putString("nextBirthday", date.plusYears(1).toString());
+                if (profile.getInt("age") >= profile.getInt("retirementAge")) {
+                    server.getPlayerList().broadcastSystemMessage(Component.translatable(
+                            "message.elections_mod.retired", Component.literal(profile.getString("name")))
+                            .withStyle(ChatFormatting.YELLOW), false);
+                    ServerPlayer retired = retirePlayer(server, entry.getKey());
+                    if (retired != null) ModNetwork.sendToPlayer(retired, new ModNetwork.OpenSetupS2CPacket(false));
+                    continue;
+                }
+            }
+            if (prDate && profile.getInt("prPendingCount") <= 0) {
+                profile.putInt("prPendingCount", 1);
+                profile.putInt("prProposal", new Random().nextInt(50));
+                profile.putBoolean("prPromptSent", false);
+            }
+
+            if (!date.isBefore(nextElection.minusDays(30)) && date.isBefore(nextElection)
+                    && !nextElection.toString().equals(profile.getString("campaignFor"))) {
+                profile.putString("campaignFor", nextElection.toString());
+                profile.putInt("campaignChoices", 0);
+                profile.putBoolean("campaignPending", true);
+            }
+            if (!date.isBefore(nextElection) && profile.getBoolean("campaignPending")) {
+                profile.putBoolean("campaignPending", false);
+            }
+            if (online != null) {
+                online.getPersistentData().put("elections_mod_profile", profile.copy());
+                sendPendingDecisions(online);
+            }
+        }
+        if (parliamentaryElectionPending && !date.isBefore(parliamentaryElectionDate)
+                && !parliamentaryElectionActive) {
+            startParliamentaryElection(server);
+        }
+        if (secondRoundPending && !server.getPlayerList().getPlayers().isEmpty()) {
+            startElection(server.getPlayerList().getPlayers().get(0));
+        }
+    }
+
+    private ServerPlayer retirePlayer(MinecraftServer server, UUID playerId) {
+        CompoundTag profile = playerProfiles.get(playerId);
+        if (profile == null) return null;
+        profile.putBoolean("complete", false);
+        profile.putBoolean("retired", true);
+        profile.putInt("prPendingCount", 0);
+        profile.putBoolean("campaignPending", false);
+        registeredCandidates.remove(playerId);
+        if (playerHoldsOffice(playerId)) {
+            officeHolderUuid = "";
+            playerHoldsOffice = false;
+        }
+        ServerPlayer online = server.getPlayerList().getPlayer(playerId);
+        if (online != null) online.getPersistentData().put("elections_mod_profile", profile.copy());
+        setDirty();
+        return online;
+    }
+
+    public void tick(ServerLevel level) {
+        if (!level.dimension().equals(Level.OVERWORLD)) return;
+        if (level.getServer().getPlayerList().getPlayers().isEmpty()) return;
+        if (speed > 0 && !electionActive && electionInviteTicks == 0) {
+            // 1,200 server ticks are one game-calendar day: x1 = 1 day/min,
+            // x5 = 5 days/min. x0 (pause) does not advance the calendar.
+            dayTicks += speed;
+            while (dayTicks >= 1_200) {
+                dayTicks -= 1_200;
+                advanceDay(level.getServer());
+                if (electionActive) break;
+            }
+        }
+        if (speed > 0 && electionInviteTicks > 0 && !level.getServer().getPlayerList().getPlayers().isEmpty()) {
+            electionInviteTicks--;
+            setDirty();
+        }
+        if (speed > 0 && electionInviteTicks == 0 && electionInvitationIssued && !electionActive && !secondRoundPending
+                && !level.getServer().getPlayerList().getPlayers().isEmpty()) {
+            if (!registeredCandidates.isEmpty()) {
+                ServerPlayer starter = level.getServer().getPlayerList().getPlayers().get(0);
+                startElection(starter);
+            } else {
+                registeredCandidates.clear();
+                electionParticipants.clear();
+                nextElection = nextElection.plusYears(4);
+                hasElectionCompleted = true;
+                electionInvitationIssued = false;
+                level.getServer().getPlayerList().broadcastSystemMessage(Component.translatable(
+                        "message.elections_mod.invitation_expired", Component.literal(nextElectionDate()))
+                        .withStyle(ChatFormatting.YELLOW), false);
+                setDirty();
+                broadcastElectionState(level.getServer());
+            }
+        }
+        if (speed > 0 && !electionActive && !secondRoundPending && !electionInvitationIssued
+                && !date.isBefore(nextElection) && !level.getServer().getPlayerList().getPlayers().isEmpty()) {
+            electionInvitationIssued = true;
+            electionInviteTicks = 10 * 20;
+            setDirty();
+            broadcastElectionState(level.getServer());
+        }
+        if (electionActive && speed > 0) {
+            electionTicks--;
+            if (electionTicks % 20 == 0) {
+                evolvePolling();
+                if (candidates.stream().anyMatch(candidate -> candidate.support() >= 0.45)) {
+                    finishElection(level.getServer());
+                }
+                broadcastElectionState(level.getServer());
+            }
+            if (electionActive && electionTicks <= 0) finishElection(level.getServer());
+        }
+        if (parliamentaryElectionActive && speed > 0) {
+            parliamentaryElectionTicks--;
+            if (parliamentaryElectionTicks % 20 == 0) {
+                updateParliamentSupport(new Random(date.toEpochDay() + parliamentaryElectionTicks));
+                broadcastParliamentState(level.getServer());
+            }
+            if (parliamentaryElectionActive && parliamentaryElectionTicks <= 0) {
+                finishParliamentaryElection(level.getServer());
+            }
+        }
+
+        if (++syncTicks >= 20) {
+            syncTicks = 0;
+            sync(level.getServer());
+        }
+    }
+
+    private void evolvePolling() {
+        Random random = new Random(date.toEpochDay() * 31 + electionTicks + candidates.size());
+        candidates.forEach(candidate -> candidate.setAppeal(Math.max(0.35,
+                Math.min(3.25, candidate.appeal() + random.nextDouble() * 0.06 - 0.03))));
+        updateSupport();
+    }
+
+    private void updateSupport() {
+        double totalAppeal = candidates.stream().mapToDouble(Candidate::appeal).sum();
+        double progress = Math.min(1.0, Math.max(0.0,
+                (ELECTION_DURATION_TICKS - electionTicks) / (double) ELECTION_DURATION_TICKS));
+        for (Candidate candidate : candidates) {
+            double support = progress * candidate.appeal() / totalAppeal;
+            candidate.setSupport(support);
+        }
+        double[] shares = candidates.stream().mapToDouble(Candidate::support).toArray();
+        for (UUID choice : playerVotes.values()) {
+            for (int i = 0; i < candidates.size(); i++) {
+                if (candidates.get(i).id().equals(choice)) {
+                    VoteMath.applyVote(shares, i);
+                    break;
+                }
+            }
+        }
+        for (int i = 0; i < candidates.size(); i++) {
+            candidates.get(i).setSupport(shares[i]);
+        }
+        for (Candidate candidate : candidates) {
+            candidate.setVotes(candidate.support() * 100_000.0);
+        }
+        candidates.sort(Comparator.comparingDouble(Candidate::support).reversed());
+        setDirty();
+    }
+
+    private void finishElection(MinecraftServer server) {
+        electionActive = false;
+        boolean wasSecondRound = secondRound;
+        candidates.sort(Comparator.comparingDouble(Candidate::support).reversed());
+        Candidate winner = candidates.isEmpty() ? null : candidates.get(0);
+        if (wasSecondRound) offerLandslideChallenge(winner, server);
+        if (winner != null && winner.support() >= 0.45) {
+            setCurrentRulingParty(winner.party());
+            server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.winner",
+                    Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%"),
+                    Component.translatable("office.elections_mod." + officeRole)).withStyle(ChatFormatting.GOLD), false);
+            celebratePlayerWinner(server, winner);
+            nextElection = date.plusYears(4);
+            hasElectionCompleted = true;
+            electionInvitationIssued = false;
+            electionInviteTicks = 0;
+            officeHolderUuid = winner.player() ? winner.playerUuid() : "";
+            playerHoldsOffice = !officeHolderUuid.isEmpty();
+            candidates.clear();
+            electionParticipants.clear();
+            secondRound = false;
+        } else if (!secondRound) {
+            secondRoundPending = true;
+            server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.second_round").withStyle(ChatFormatting.YELLOW), false);
+        } else {
+            if (winner != null) setCurrentRulingParty(winner.party());
+            if (winner != null) server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.winner",
+                    Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%"),
+                    Component.translatable("office.elections_mod." + officeRole)).withStyle(ChatFormatting.GOLD), false);
+            celebratePlayerWinner(server, winner);
+            officeHolderUuid = winner != null && winner.player() ? winner.playerUuid() : "";
+            playerHoldsOffice = !officeHolderUuid.isEmpty();
+            nextElection = date.plusYears(4);
+            hasElectionCompleted = true;
+            electionInvitationIssued = false;
+            electionInviteTicks = 0;
+            candidates.clear();
+            electionParticipants.clear();
+            secondRound = false;
+        }
+        if (hasElectionCompleted && !secondRoundPending) scheduleParliamentaryElection(server);
+        setDirty();
+        broadcastElectionState(server);
+        refreshPoliticalDirectory(server);
+    }
+
+    private void scheduleParliamentaryElection(MinecraftServer server) {
+        parliamentaryElectionPending = true;
+        parliamentaryElectionActive = false;
+        parliamentaryElectionTicks = 0;
+        parliamentaryElectionDate = date.plusMonths(1);
+        addPoliticalNews("news.politics.parliament_scheduled", parliamentaryElectionDate().toString(), "");
+        server.getPlayerList().broadcastSystemMessage(Component.translatable(
+                "message.elections_mod.parliament_scheduled", Component.literal(parliamentaryElectionDate()))
+                .withStyle(ChatFormatting.AQUA), false);
+    }
+
+    private void startParliamentaryElection(MinecraftServer server) {
+        if (politicalParties.isEmpty()) {
+            parliamentaryElectionPending = false;
+            return;
+        }
+        parliamentaryElectionPending = false;
+        parliamentaryElectionActive = true;
+        parliamentaryElectionTicks = ELECTION_DURATION_TICKS;
+        parliamentaryResults.clear();
+        Random random = new Random(date.toEpochDay() ^ politicalGenerationId.hashCode());
+        for (CompoundTag party : politicalParties) {
+            CompoundTag result = new CompoundTag();
+            result.putString("id", party.getString("id"));
+            result.putString("leader", party.getString("leader"));
+            result.putBoolean("leaderFemale", party.getBoolean("leaderFemale"));
+            result.putInt("leaderAge", party.getInt("leaderAge"));
+            result.putString("ideology", party.getString("ideology"));
+            result.putString("portrait", party.getString("leaderPortrait"));
+            result.putBoolean("playerParty", party.getBoolean("playerParty"));
+            result.putInt("rating", Math.max(0, Math.min(100, party.getInt("rating"))));
+            double weight = 0.45 + result.getInt("rating") / 100.0 * 1.85;
+            weight *= 0.92 + random.nextDouble() * 0.16;
+            if (party.getString("id").equals(currentRulingPartyId)) weight *= 1.22;
+            if (!party.getString("coalitionId").isBlank()) weight *= 1.04;
+            result.putDouble("weight", weight);
+            result.putDouble("support", 0.0);
+            result.putInt("seats", 0);
+            parliamentaryResults.add(result);
+        }
+        updateParliamentSupport(random);
+        server.getPlayerList().broadcastSystemMessage(Component.translatable(
+                "message.elections_mod.parliament_started", parliamentSeatCount)
+                .withStyle(ChatFormatting.GOLD), false);
+        addPoliticalNews("news.politics.parliament_started", Integer.toString(parliamentSeatCount), "");
+        ModNetwork.sendToAll(server, new ModNetwork.OpenParliamentS2CPacket());
+        broadcastParliamentState(server);
+        setDirty();
+    }
+
+    private void updateParliamentSupport(Random random) {
+        double total = 0.0;
+        for (CompoundTag result : parliamentaryResults) {
+            double weight = Math.max(0.01, result.getDouble("weight"));
+            weight *= 0.985 + random.nextDouble() * 0.03;
+            result.putDouble("weight", weight);
+            total += weight;
+        }
+        if (total <= 0.0) return;
+        double[] shares = new double[parliamentaryResults.size()];
+        for (int i = 0; i < parliamentaryResults.size(); i++) {
+            shares[i] = parliamentaryResults.get(i).getDouble("weight") / total;
+            parliamentaryResults.get(i).putDouble("support", shares[i]);
+        }
+        int[] seats = dev.kusyaka.elections_mod.world.ParliamentMath.apportionSeats(shares, parliamentSeatCount);
+        for (int i = 0; i < seats.length; i++) parliamentaryResults.get(i).putInt("seats", seats[i]);
+        parliamentaryResults.sort(Comparator.comparingDouble((CompoundTag entry) -> entry.getDouble("support")).reversed());
+        setDirty();
+    }
+
+    private void finishParliamentaryElection(MinecraftServer server) {
+        parliamentaryElectionActive = false;
+        parliamentaryElectionPending = false;
+        parliamentaryElectionTicks = 0;
+        if (!parliamentaryResults.isEmpty()) {
+            CompoundTag winner = parliamentaryResults.get(0);
+            server.getPlayerList().broadcastSystemMessage(Component.translatable(
+                    "message.elections_mod.parliament_winner", Component.literal(winner.getString("leader")),
+                    winner.getInt("seats"), parliamentSeatCount).withStyle(ChatFormatting.GOLD), false);
+            addPoliticalNews("news.politics.parliament_result", winner.getString("leader"),
+                    Integer.toString(winner.getInt("seats")));
+            for (CompoundTag result : parliamentaryResults) {
+                for (CompoundTag party : politicalParties) {
+                    if (party.getString("id").equals(result.getString("id"))) {
+                        party.putInt("parliamentSeats", result.getInt("seats"));
+                        party.putDouble("lastElectionSupport", result.getDouble("support"));
+                    }
+                }
+            }
+        }
+        setDirty();
+        broadcastParliamentState(server);
+        refreshPoliticalDirectory(server);
+    }
+
+    private void broadcastParliamentState(MinecraftServer server) {
+        ModNetwork.sendToAll(server, createParliamentSyncPacket());
+    }
+
+    public void sendParliamentState(ServerPlayer player) {
+        if (parliamentaryElectionActive) ModNetwork.sendToPlayer(player, new ModNetwork.OpenParliamentS2CPacket());
+        ModNetwork.sendToPlayer(player, createParliamentSyncPacket());
+    }
+
+    private ModNetwork.ParliamentSyncS2CPacket createParliamentSyncPacket() {
+        List<ModNetwork.ParliamentPartyState> states = new ArrayList<>();
+        for (CompoundTag result : parliamentaryResults) {
+            states.add(new ModNetwork.ParliamentPartyState(result.getString("id"), result.getString("leader"),
+                    result.getString("ideology"), result.getBoolean("leaderFemale"), result.getInt("leaderAge"),
+                    result.getInt("rating"), (float)result.getDouble("support"), result.getInt("seats"),
+                    result.getBoolean("playerParty"), result.getString("portrait")));
+        }
+        return new ModNetwork.ParliamentSyncS2CPacket(parliamentaryElectionActive, parliamentaryElectionTicks,
+                parliamentSeatCount, parliamentaryElectionDate(), states);
+    }
+
+    private void celebratePlayerWinner(MinecraftServer server, Candidate winner) {
+        if (winner == null || !winner.player() || winner.playerUuid().isBlank()) return;
+        try {
+            ServerPlayer player = server.getPlayerList().getPlayer(UUID.fromString(winner.playerUuid()));
+            if (player == null) return;
+            ServerLevel level = player.serverLevel();
+            for (Vector3f color : List.of(
+                    new Vector3f(1.0F, 0.18F, 0.18F),
+                    new Vector3f(1.0F, 0.78F, 0.12F),
+                    new Vector3f(0.18F, 0.72F, 1.0F),
+                    new Vector3f(0.28F, 0.9F, 0.38F))) {
+                level.sendParticles(new DustParticleOptions(color, 1.2F), player.getX(), player.getY() + 1.4,
+                        player.getZ(), 18, 0.9, 1.0, 0.9, 0.12);
+            }
+        } catch (IllegalArgumentException ignored) {
+            LOGGER.warn("Invalid player UUID saved for election candidate {}", winner.name());
+        }
+    }
+
+    private void broadcastElectionState(MinecraftServer server) {
+        sync(server);
+    }
+
+    private void sync(MinecraftServer server) {
+        server.getPlayerList().getPlayers().forEach(player -> {
+            ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(formattedDate(), speed,
+                    electionActive, secondRound, electionTicks, candidates, nextElectionDate(),
+                    daysUntilElection(), electionInviteTicks, playerHoldsOffice(player.getUUID()),
+                    hasVoted(player.getUUID()), officeRole,
+                    player.getPersistentData().getCompound("elections_mod_profile").getString("name"),
+                    player.getPersistentData().getCompound("elections_mod_profile").getInt("age"),
+                    player.getPersistentData().getCompound("elections_mod_profile").getBoolean("female"),
+                    rating(player.getUUID()), parliamentSeatCount,
+                    player.getPersistentData().getCompound("elections_mod_profile").getString("portrait")));
+            ModNetwork.sendToPlayer(player, createParliamentSyncPacket());
+        });
+    }
+
+    public static final class Candidate {
+        private UUID id = UUID.randomUUID();
+        private final String name;
+        private final String ideology;
+        private final String party;
+        private final boolean female;
+        private final int age;
+        private double support;
+        private double votes;
+        private double appeal;
+        private final boolean player;
+        private final String playerUuid;
+        private String portrait;
+
+        public Candidate(String name, String ideology, String party, boolean female, int age, double support,
+                         double appeal, boolean player, String playerUuid, String portrait) {
+            this.name = name;
+            this.ideology = ideology;
+            this.party = party;
+            this.female = female;
+            this.age = age;
+            this.support = support;
+            this.appeal = appeal;
+            this.player = player;
+            this.playerUuid = playerUuid;
+            this.portrait = portrait == null ? "" : portrait;
+        }
+        public String name() { return name; }
+        public UUID id() { return id; }
+        public String ideology() { return ideology; }
+        public String party() { return party; }
+        public boolean female() { return female; }
+        public int age() { return age; }
+        public double support() { return support; }
+        public double votes() { return votes; }
+        public double appeal() { return appeal; }
+        public boolean player() { return player; }
+        public String playerUuid() { return playerUuid; }
+        public String portrait() { return portrait; }
+        private void setPortrait(String portrait) { this.portrait = portrait == null ? "" : portrait; }
+        private void setSupport(double support) { this.support = support; }
+        private void setVotes(double votes) { this.votes = votes; }
+        private void setAppeal(double appeal) { this.appeal = appeal; }
+        private CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
+            tag.putUUID("id", id);
+            tag.putString("name", name);
+            tag.putString("ideology", ideology);
+            tag.putString("party", party);
+            tag.putBoolean("female", female);
+            tag.putInt("age", age);
+            tag.putDouble("support", support);
+            tag.putDouble("votes", votes);
+            tag.putDouble("appeal", appeal);
+            tag.putBoolean("player", player);
+            tag.putString("playerUuid", playerUuid);
+            tag.putString("portrait", portrait);
+            return tag;
+        }
+        private static Candidate load(CompoundTag tag) {
+            String party = tag.contains("party") && !tag.getString("party").isBlank()
+                    ? tag.getString("party") : "party.elections_mod.independent";
+            Candidate candidate = new Candidate(tag.getString("name"), tag.getString("ideology"), party,
+                    tag.getBoolean("female"), tag.contains("age") ? tag.getInt("age") : 35,
+                    tag.getDouble("support"), tag.contains("appeal") ? tag.getDouble("appeal") : 1.0,
+                    tag.getBoolean("player"), tag.getString("playerUuid"), tag.getString("portrait"));
+            if (tag.hasUUID("id")) candidate.id = tag.getUUID("id");
+            candidate.setVotes(tag.getDouble("votes"));
+            return candidate;
+        }
+    }
+}

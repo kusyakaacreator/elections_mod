@@ -55,7 +55,12 @@ tasks.register('voteMathTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.kusyaka.elections_mod.world.VoteMathTest'
 }
-check.dependsOn voteMathTest
+tasks.register('parliamentMathTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.kusyaka.elections_mod.world.ParliamentMathTest'
+}
+check.dependsOn voteMathTest, parliamentMathTest
 
 jar {
     manifest {
@@ -69,3 +74,19 @@ jar {
         ])
     }
 }
+
+
+tasks.register('politicalDataTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.kusyaka.elections_mod.data.PoliticalDataTest'
+}
+check.dependsOn politicalDataTest
+
+
+tasks.register('portraitDataTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.kusyaka.elections_mod.data.PortraitDataTest'
+}
+check.dependsOn portraitDataTest
