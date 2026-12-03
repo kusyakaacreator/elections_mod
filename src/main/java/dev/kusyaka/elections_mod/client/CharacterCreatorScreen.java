@@ -7,10 +7,16 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Random;
 
 public class CharacterCreatorScreen extends Screen {
+    private static final ResourceLocation STEVE_PORTRAIT =
+            new ResourceLocation("elections_mod", "textures/gui/portrait_steve.png");
+    private static final ResourceLocation ALEX_PORTRAIT =
+            new ResourceLocation("elections_mod", "textures/gui/portrait_alex.png");
+
     private PoliticalData.Nation nation = PoliticalData.Nation.RUSSIA;
     private PoliticalData.Gender gender = PoliticalData.Gender.MALE;
     private int nameIndex;
@@ -126,15 +132,8 @@ public class CharacterCreatorScreen extends Screen {
     }
 
     private void drawPortrait(GuiGraphics g, int x, int y, PoliticalData.Gender selectedGender) {
-        int skin = selectedGender == PoliticalData.Gender.MALE ? 0xFFE4B896 : 0xFFE8C5A7;
-        int hair = selectedGender == PoliticalData.Gender.MALE ? 0xFF60452F : 0xFF49352B;
-        g.fill(x, y, x + 52, y + 72, 0xFF101A24);
-        g.fill(x + 13, y + 8, x + 39, y + 34, skin);
-        g.fill(x + 12, y + 6, x + 40, y + 13, hair);
-        g.fill(x + 9, y + 33, x + 43, y + 69, 0xFF253E58);
-        g.fill(x + 22, y + 34, x + 30, y + 65, 0xFFE3E8EA);
-        g.fill(x + 24, y + 35, x + 28, y + 51, 0xFFB94E50);
-        g.fill(x + 3, y + 3, x + 49, y + 5, 0xFF79C7D7);
+        ResourceLocation portrait = selectedGender == PoliticalData.Gender.MALE ? STEVE_PORTRAIT : ALEX_PORTRAIT;
+        g.blit(portrait, x - 5, y - 4, 66, 136, 0, 0, 256, 512, 256, 512);
     }
 
     @Override

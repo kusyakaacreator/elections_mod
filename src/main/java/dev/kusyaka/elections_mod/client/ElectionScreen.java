@@ -4,8 +4,13 @@ import dev.kusyaka.elections_mod.network.ModNetwork.CandidateState;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 public class ElectionScreen extends Screen {
+    private static final ResourceLocation STEVE_FACE =
+            new ResourceLocation("elections_mod", "textures/gui/portrait_steve_face.png");
+    private static final ResourceLocation ALEX_FACE =
+            new ResourceLocation("elections_mod", "textures/gui/portrait_alex_face.png");
     private int age;
 
     public ElectionScreen() { super(Component.translatable("screen.elections_mod.election")); }
@@ -48,11 +53,7 @@ public class ElectionScreen extends Screen {
     }
 
     private void drawPortrait(GuiGraphics g, int x, int y, boolean female) {
-        g.fill(x, y, x + 25, y + 30, 0xFF101A24);
-        g.fill(x + 6, y + 3, x + 19, y + 16, female ? 0xFFE8C5A7 : 0xFFE4B896);
-        g.fill(x + 5, y + 2, x + 20, y + 6, female ? 0xFF49352B : 0xFF60452F);
-        g.fill(x + 3, y + 16, x + 22, y + 29, 0xFF253E58);
-        g.fill(x + 11, y + 17, x + 14, y + 27, 0xFFE3E8EA);
+        g.blit(female ? ALEX_FACE : STEVE_FACE, x, y, 25, 30, 0, 0, 64, 64, 64, 64);
     }
 
     @Override
