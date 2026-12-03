@@ -21,3 +21,8 @@
 - All 52 portrait PNGs were verified and confirmed as 210×210 RGBA resources; every portrait identifier used by `PortraitData` has a matching file.
 - All seven locale JSON files parse successfully and contain the same 386 keys.
 - A full Forge build and in-game smoke test are still pending. This environment cannot download the configured Gradle 8.8 distribution from `services.gradle.org`, so the mod JAR has not been compiled or verified in Minecraft here.
+
+
+## Release version
+
+This source package is version `0.5.0`; the version sequence began at `0.1.0`.

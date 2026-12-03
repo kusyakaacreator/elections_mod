@@ -31,6 +31,11 @@ public class CommonEvents {
                 player.getPersistentData().put("elections_mod_profile", legacyProfile);
             }
         }
+        if (storedProfile.getInt("prPendingCount") > 0) {
+            storedProfile.putBoolean("prPromptSent", false);
+            calendar.setPlayerProfile(player.getUUID(), storedProfile);
+            player.getPersistentData().put("elections_mod_profile", storedProfile.copy());
+        }
         ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(calendar.formattedDate(), calendar.speed(),
                 calendar.electionActive(), calendar.secondRound(), calendar.electionTicks(), calendar.candidates(),
                 calendar.nextElectionDate(), calendar.daysUntilElection(), calendar.electionInviteTicks(),
@@ -38,7 +43,8 @@ public class CommonEvents {
                 calendar.officeRole(), player.getPersistentData().getCompound("elections_mod_profile").getString("name"),
                 player.getPersistentData().getCompound("elections_mod_profile").getInt("age"),
                 player.getPersistentData().getCompound("elections_mod_profile").getBoolean("female"),
-                calendar.rating(player.getUUID())));
+                calendar.rating(player.getUUID()), calendar.parliamentSeatCount()));
+        calendar.sendParliamentState(player);
         if (!player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
             ModNetwork.sendToPlayer(player, new OpenSetupS2CPacket(!storedProfile.getBoolean("retired")));
         } else {

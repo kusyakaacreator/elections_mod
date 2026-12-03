@@ -6,10 +6,26 @@ import java.util.Random;
 public final class PoliticalData {
     private PoliticalData() {}
 
-    public enum Nation { RUSSIA, USA, FRANCE }
+    public enum Nation {
+        RUSSIA, USA, FRANCE,
+        BELARUS, UKRAINE,
+        AUSTRALIA, CANADA, NEW_ZEALAND, UNITED_KINGDOM,
+        GERMANY, SPAIN, ITALY, POLAND,
+        SWITZERLAND_FRENCH, SWITZERLAND_GERMAN,
+        BELGIUM_FRENCH, BELGIUM_GERMAN,
+        LUXEMBOURG_FRENCH, LUXEMBOURG_GERMAN, AUSTRIA,
+        HUNGARY, ROMANIA, MOLDOVA, CZECHIA, SLOVAKIA,
+        SERBIA, CROATIA, BOSNIA_HERZEGOVINA,
+        GEORGIA, ARMENIA, TURKEY, GREECE, BULGARIA, AZERBAIJAN,
+        ALBANIA, NETHERLANDS, BALTIC_STATES
+    }
     public enum Gender { MALE, FEMALE }
 
     public static List<String> names(Nation nation, Gender gender) {
+        if (nation == Nation.BELARUS || nation == Nation.UKRAINE) return names(Nation.RUSSIA, gender);
+        if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return names(Nation.USA, gender);
+        if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return names(Nation.FRANCE, gender);
+        if (nation != Nation.RUSSIA && nation != Nation.USA && nation != Nation.FRANCE) return NationNameData.names(nation, gender);
         if (nation == Nation.RUSSIA && gender == Gender.MALE) return List.of(
                 "Александр", "Дмитрий", "Сергей", "Андрей", "Алексей", "Максим", "Иван", "Артём", "Михаил", "Николай",
                 "Владимир", "Павел", "Евгений", "Роман", "Денис", "Игорь", "Олег", "Константин", "Виктор", "Юрий",
@@ -45,6 +61,10 @@ public final class PoliticalData {
     }
 
     public static List<String> surnames(Nation nation, Gender gender) {
+        if (nation == Nation.BELARUS || nation == Nation.UKRAINE) return surnames(Nation.RUSSIA, gender);
+        if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return surnames(Nation.USA, gender);
+        if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return surnames(Nation.FRANCE, gender);
+        if (nation != Nation.RUSSIA && nation != Nation.USA && nation != Nation.FRANCE) return NationNameData.surnames(nation, gender);
         if (nation == Nation.RUSSIA && gender == Gender.MALE) return List.of(
                 "Волков", "Морозов", "Соколов", "Лебедев", "Козлов", "Новиков", "Петров", "Смирнов", "Кузнецов", "Попов",
                 "Васильев", "Зайцев", "Павлов", "Семёнов", "Голубев", "Виноградов", "Богданов", "Воробьёв", "Фёдоров",
@@ -88,7 +108,7 @@ public final class PoliticalData {
     }
 
     public static String randomParty(String ideology, Random random) {
-        return "partyset:" + ideology + ":" + random.nextInt(10);
+        return "partyset:" + ideology + ":" + random.nextInt(50);
     }
 
     public static String randomName(Nation nation, Gender gender, Random random) {

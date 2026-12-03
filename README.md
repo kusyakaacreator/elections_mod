@@ -1,6 +1,10 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.4.0`.
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.5.0` (the version line started at `0.1.0`).
+
+## Version history
+
+The mod version sequence started at `0.1.0`; this update is `0.5.0`. The Gradle archive version and generated mod metadata use this value.
 
 ## Build
 

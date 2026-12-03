@@ -59,8 +59,8 @@ public class ElectionScreen extends Screen {
             int lineStep = Math.max(8, Math.min(11, (rowHeight - 2) / 3));
             int textY = y + Math.max(0, (rowHeight - lineStep * 3) / 2);
             int portraitHeight = Math.min(30, Math.max(16, rowHeight - 4));
-            drawPortrait(g, panelLeft + 10, y + (rowHeight - portraitHeight) / 2, candidate.female(),
-                    portraitHeight * 25 / 30, portraitHeight);
+            drawPortrait(g, panelLeft + 10, y + (rowHeight - portraitHeight) / 2, candidate.portrait(), candidate.female(),
+                    portraitHeight, portraitHeight);
             g.drawString(font, Component.translatable("election.elections_mod.candidate_age",
                     Component.literal(candidate.name() + (candidate.player() ? " ★" : "")), candidate.age()),
                     panelLeft + 43, textY, 0xFFE9F0F3, false);
@@ -114,13 +114,13 @@ public class ElectionScreen extends Screen {
         if (party.startsWith("party.elections_mod.")) return Component.translatable(party);
         if (!party.startsWith("partyset:")) return Component.literal(party);
         String[] parts = party.split(":");
-        if (parts.length != 3 || !parts[2].matches("[0-9]")) return Component.literal(party);
+        if (parts.length != 3 || !parts[2].matches("[0-9]{1,2}")) return Component.literal(party);
         return Component.translatable("party.elections_mod.prefix." + parts[1]).append(" ")
                 .append(Component.translatable("party.elections_mod.suffix." + parts[2]));
     }
 
-    private void drawPortrait(GuiGraphics g, int x, int y, boolean female, int portraitWidth, int portraitHeight) {
-        g.blit(female ? ALEX_FACE : STEVE_FACE, x, y, portraitWidth, portraitHeight, 0, 0, 64, 64, 64, 64);
+    private void drawPortrait(GuiGraphics g, int x, int y, String portrait, boolean female, int portraitWidth, int portraitHeight) {
+        g.blit(PortraitTextures.location(portrait, female), x, y, portraitWidth, portraitHeight, 0, 0, 210, 210, 210, 210);
     }
 
     @Override

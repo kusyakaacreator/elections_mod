@@ -21,6 +21,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.VOTING_BALLOT.get());
                         output.accept(ModItems.TIME_CONTROLLER.get());
                         output.accept(ModItems.RATING.get());
+                        output.accept(ModItems.PARTIES.get());
                         output.accept(ModItems.NEW_LIFE.get());
                     })
                     .build());

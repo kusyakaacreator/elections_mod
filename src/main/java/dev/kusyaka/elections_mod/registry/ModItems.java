@@ -4,6 +4,7 @@ import dev.kusyaka.elections_mod.ElectionsMod;
 import dev.kusyaka.elections_mod.item.NewLifeItem;
 import dev.kusyaka.elections_mod.item.TimeSpeedControllerItem;
 import dev.kusyaka.elections_mod.item.RatingItem;
+import dev.kusyaka.elections_mod.item.PartiesItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.registries.DeferredRegister;
@@ -21,6 +22,8 @@ public final class ModItems {
             () -> new NewLifeItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> RATING = ITEMS.register("rating",
             () -> new RatingItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> PARTIES = ITEMS.register("parties",
+            () -> new PartiesItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> VOTING_BOOTH = ITEMS.register("voting_booth",
             () -> new BlockItem(ModBlocks.VOTING_BOOTH.get(), new Item.Properties()));
 

@@ -1,6 +1,7 @@
 package dev.kusyaka.elections_mod.client;
 
 import dev.kusyaka.elections_mod.data.PoliticalData;
+import dev.kusyaka.elections_mod.data.PortraitData;
 import dev.kusyaka.elections_mod.network.ModNetwork;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -31,6 +32,8 @@ public class CharacterCreatorScreen extends Screen {
     private Button nameButton;
     private Button surnameButton;
     private Button ideologyButton;
+    private Button portraitButton;
+    private String portraitId = "man30_40";
     private String generatedPartyToken = "";
     private String generatedPartyText = "";
     private int contentTop;
@@ -78,26 +81,23 @@ public class CharacterCreatorScreen extends Screen {
         rowHeight = Math.min(25, Math.max(14, (confirmY - contentTop - 33) / 6));
         rowStep = rowHeight + 5;
         campaignControlWidth = campaignWidth;
-        nationButton = addRenderableWidget(Button.builder(nationLabel(), b -> {
-            nation = switch (nation) {
-                case RUSSIA -> PoliticalData.Nation.USA;
-                case USA -> PoliticalData.Nation.FRANCE;
-                case FRANCE -> PoliticalData.Nation.RUSSIA;
-            };
-            nameIndex = surnameIndex = ideologyIndex = 0;
-            setGeneratedParty();
-            refreshButtons();
-        }).bounds(left, contentTop, leftWidth, rowHeight).build());
+        ensurePortrait();
+        nationButton = addRenderableWidget(Button.builder(nationLabel(), b ->
+                minecraft.setScreen(new NationSelectionScreen(this, nation)))
+                .bounds(left, contentTop, leftWidth, rowHeight).build());
         genderButton = addRenderableWidget(Button.builder(genderLabel(), b -> {
             gender = gender == PoliticalData.Gender.MALE ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
             nameIndex = surnameIndex = 0;
+            ensurePortrait();
             refreshButtons();
         }).bounds(left, contentTop + rowStep, leftWidth, rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("−"), b -> {
             age = Math.max(18, age - 1);
+            ensurePortrait(); refreshButtons();
         }).bounds(left, contentTop + rowStep * 2, 38, rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("+"), b -> {
             age = Math.min(100, age + 1);
+            ensurePortrait(); refreshButtons();
         }).bounds(left + leftWidth - 38, contentTop + rowStep * 2, 38, rowHeight).build());
         nameButton = addRenderableWidget(Button.builder(nameLabel(), b -> {
             nameIndex = (nameIndex + 1) % PoliticalData.names(nation, gender).size();
@@ -118,6 +118,7 @@ public class CharacterCreatorScreen extends Screen {
             nameIndex = random.nextInt(PoliticalData.names(nation, gender).size());
             surnameIndex = random.nextInt(PoliticalData.surnames(nation, gender).size());
             ideologyIndex = random.nextInt(PoliticalData.ideologies(nation).size());
+            portraitId = PortraitData.random(nation, gender, age, random);
             setGeneratedParty(); refreshButtons();
         }).bounds(left, contentTop + rowStep * 5, leftWidth, rowHeight).build());
 
@@ -140,9 +141,20 @@ public class CharacterCreatorScreen extends Screen {
                     ? "parliamentary_presidential" : "presidential_parliamentary";
             b.setMessage(governmentSystemLabel());
         }).bounds(right, contentTop + rowStep * 3, campaignControlWidth, rowHeight).build());
+        portraitButton = addRenderableWidget(Button.builder(portraitLabel(), b -> cyclePortrait())
+                .bounds(right, contentTop + rowStep * 4, campaignControlWidth, rowHeight).build());
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.confirm"), b -> submit())
                 .bounds(width / 2 - Math.min(150, innerWidth / 2), confirmY,
                         Math.min(300, innerWidth), confirmHeight).build());
+        refreshButtons();
+    }
+
+
+    public void selectNation(PoliticalData.Nation selectedNation) {
+        this.nation = selectedNation;
+        nameIndex = surnameIndex = ideologyIndex = 0;
+        ensurePortrait();
+        if (partyName != null) setGeneratedParty();
         refreshButtons();
     }
 
@@ -152,13 +164,31 @@ public class CharacterCreatorScreen extends Screen {
         if (nameButton != null) nameButton.setMessage(nameLabel());
         if (surnameButton != null) surnameButton.setMessage(surnameLabel());
         if (ideologyButton != null) ideologyButton.setMessage(ideologyLabel());
+        if (portraitButton != null) portraitButton.setMessage(portraitLabel());
+    }
+
+    private void ensurePortrait() {
+        if (!PortraitData.isAllowed(nation, gender, age, portraitId)) {
+            portraitId = PortraitData.random(nation, gender, age, new Random());
+        }
+    }
+
+    private void cyclePortrait() {
+        java.util.List<String> choices = PortraitData.available(nation, gender, age);
+        int current = choices.indexOf(portraitId);
+        portraitId = choices.get((current + 1) % choices.size());
+        refreshButtons();
+    }
+
+    private Component portraitLabel() {
+        return Component.translatable("label.elections_mod.portrait", Component.literal(portraitId));
     }
 
     private Component nationLabel() {
-        return Component.translatable("label.elections_mod.nation", Component.translatable("nation.elections_mod." + nation.name().toLowerCase()));
+        return Component.translatable("label.elections_mod.nation", Component.translatable("nation.elections_mod." + nation.name().toLowerCase(java.util.Locale.ROOT)));
     }
     private Component genderLabel() {
-        return Component.translatable("label.elections_mod.gender", Component.translatable("gender.elections_mod." + gender.name().toLowerCase()));
+        return Component.translatable("label.elections_mod.gender", Component.translatable("gender.elections_mod." + gender.name().toLowerCase(java.util.Locale.ROOT)));
     }
     private Component nameLabel() {
         return Component.translatable("label.elections_mod.given_name", PoliticalData.names(nation, gender).get(nameIndex));
@@ -194,7 +224,7 @@ public class CharacterCreatorScreen extends Screen {
         String party = partyName.getValue().equals(generatedPartyText) ? generatedPartyToken : partyName.getValue();
         ModNetwork.sendToServer(new ModNetwork.SetupC2SPacket(nation.name(), gender.name(),
                 PoliticalData.names(nation, gender).get(nameIndex), PoliticalData.surnames(nation, gender).get(surnameIndex),
-                age, PoliticalData.ideologies(nation).get(ideologyIndex), party, governmentSystem, !returnToStart));
+                age, PoliticalData.ideologies(nation).get(ideologyIndex), party, governmentSystem, portraitId, !returnToStart));
         minecraft.setScreen(null);
     }
 
@@ -212,13 +242,14 @@ public class CharacterCreatorScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, Component.translatable("label.elections_mod.age_value", age),
                 left + leftWidth / 2, contentTop + rowStep * 2 + (rowHeight - 9) / 2, 0xFFE9F0F3);
-        int portraitY = contentTop + rowStep * 4;
-        int portraitHeight = Math.min(136, Math.max(48, panelBottom - 8 - portraitY));
-        int portraitWidth = portraitHeight * 66 / 136;
+        int portraitY = contentTop + rowStep * 5;
+        int portraitWidth = Math.min(64, Math.max(42, panelRight - right - 12));
+        int portraitHeight = portraitWidth;
         int portraitDrawX = right + campaignWidth - portraitWidth - 4;
+        if (portraitY + portraitHeight > panelBottom - 5) portraitY = panelBottom - portraitHeight - 5;
         graphics.fill(portraitDrawX - 4, portraitY - 4, portraitDrawX + portraitWidth + 4, portraitY + portraitHeight + 4, 0xFF101A24);
         graphics.fill(portraitDrawX - 4, portraitY - 4, portraitDrawX + portraitWidth + 4, portraitY - 2, 0xFF67C6D9);
-        drawPortrait(graphics, portraitDrawX, portraitY, gender, portraitWidth, portraitHeight);
+        drawPortrait(graphics, portraitDrawX, portraitY, portraitWidth, portraitHeight);
         int flagX = left + 10;
         int flagY = contentTop + Math.max(2, (rowHeight - 12) / 2);
         if (nation == PoliticalData.Nation.RUSSIA) {
@@ -238,9 +269,9 @@ public class CharacterCreatorScreen extends Screen {
         }
     }
 
-    private void drawPortrait(GuiGraphics g, int x, int y, PoliticalData.Gender selectedGender, int portraitWidth, int portraitHeight) {
-        ResourceLocation portrait = selectedGender == PoliticalData.Gender.MALE ? STEVE_PORTRAIT : ALEX_PORTRAIT;
-        g.blit(portrait, x, y, portraitWidth, portraitHeight, 0, 0, 256, 512, 256, 512);
+    private void drawPortrait(GuiGraphics g, int x, int y, int portraitWidth, int portraitHeight) {
+        g.blit(PortraitTextures.location(portraitId, gender == PoliticalData.Gender.FEMALE),
+                x, y, portraitWidth, portraitHeight, 0, 0, 210, 210, 210, 210);
     }
 
     @Override
