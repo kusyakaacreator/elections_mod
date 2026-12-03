@@ -42,6 +42,7 @@ public class TimeSpeedOverlay extends Screen {
         g.fill(width / 2 - 137, y, width / 2 + 137, y + 70, 0xF0182634);
         g.fill(width / 2 - 137, y, width / 2 + 137, y + 2, 0xFF67C6D9);
         g.drawCenteredString(font, Component.translatable("screen.elections_mod.time"), width / 2, y + 9, 0xFFEAF2F5);
+        g.drawCenteredString(font, Component.translatable("screen.elections_mod.day_rate"), width / 2, y + 22, 0xFF9FB5C0);
         super.render(g, mouseX, mouseY, partialTick);
         for (int i = 1; i <= 3; i++) {
             int x = width / 2 - 125 + (i - 1) * 76;

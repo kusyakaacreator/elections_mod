@@ -13,6 +13,10 @@ public final class ModItems {
 
     public static final RegistryObject<Item> TIME_CONTROLLER = ITEMS.register("time_controller",
             () -> new TimeSpeedControllerItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> VOTING_BALLOT = ITEMS.register("voting_ballot",
+            () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> ELECTION_URN = ITEMS.register("election_urn",
+            () -> new Item(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> VOTING_BOOTH = ITEMS.register("voting_booth",
             () -> new BlockItem(ModBlocks.VOTING_BOOTH.get(), new Item.Properties()));
 

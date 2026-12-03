@@ -14,6 +14,6 @@ The distributable jar is written to `build/libs/`. ForgeGradle downloads Minecra
 
 ## Current gameplay
 
-On a player's first join, the character and nation setup appears. The saved player profile includes the nation, gender, name, ideology, and party. The overworld calendar starts at 01.01.2000 and is saved as world data. Use the Time Speed Controller to choose x1, x2, or x3. Place a Voting Booth and interact with it to start a three-minute election; the poll and date are synchronized to clients. A failed first round advances to a top-two runoff on the next simulated day, and a decisive winner schedules the next election four years later.
+On a player's first join, the character and nation setup appears. The saved player profile includes the nation, gender, name, ideology, and party. The overworld calendar starts at 01.01.2000 and is saved as world data. One calendar day takes one real minute at x1, 30 seconds at x2, or 20 seconds at x3. Use the Time Speed Controller to select the multiplier. Place a Voting Booth and interact with it to start an election; the poll and date are synchronized to clients. The election ends as soon as a candidate reaches 45%; if nobody does, a top-two runoff starts on the next simulated day. The winner schedules the next election four years later.
 
 Interface, ideology, party, and system strings have Russian and English language resources. Candidate names use the nation-specific lists. The item and booth use cuboid JSON models; UI transitions are rendered in the client screens.

@@ -16,7 +16,7 @@ public class StartMenuScreen extends Screen {
     protected void init() {
         openedAt = System.currentTimeMillis();
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.start"), button ->
-                minecraft.setScreen(new CharacterCreatorScreen())).bounds(width / 2 - 95, height / 2 + 55, 190, 32).build());
+                minecraft.setScreen(new CharacterCreatorScreen())).bounds(width / 2 - 78, height / 2 + 55, 156, 28).build());
     }
 
     @Override
@@ -26,10 +26,10 @@ public class StartMenuScreen extends Screen {
         graphics.drawCenteredString(font, Component.literal("DIPLOMATECRAFT"), width / 2, height / 2 - 45, 0xFFE8F4F7);
         graphics.drawCenteredString(font, Component.translatable("screen.elections_mod.subtitle"), width / 2, height / 2 - 23, 0xFF70C5D8);
         graphics.fill(width / 2 - 72, height / 2 + 3, width / 2 + 72, height / 2 + 5, 0xFF4B90A2);
-        graphics.fill(width / 2 - 190, height / 2 - 110, width / 2 - 184, height / 2 + 101, 0xFF33495D);
-        graphics.fill(width / 2 + 184, height / 2 - 110, width / 2 + 190, height / 2 + 101, 0xFF33495D);
+        graphics.fill(width / 2 - 162, height / 2 - 96, width / 2 - 156, height / 2 + 94, 0xFF33495D);
+        graphics.fill(width / 2 + 156, height / 2 - 96, width / 2 + 162, height / 2 + 94, 0xFF33495D);
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(width / 2 - 99, height / 2 + 54 + pulse, width / 2 + 99, height / 2 + 56 + pulse, 0x6678D3E5);
+        graphics.fill(width / 2 - 82, height / 2 + 54 + pulse, width / 2 + 82, height / 2 + 56 + pulse, 0x6678D3E5);
     }
 
     static void renderDashboard(GuiGraphics graphics) {

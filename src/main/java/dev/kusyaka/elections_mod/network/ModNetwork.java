@@ -120,32 +120,37 @@ public final class ModNetwork {
     }
 
     public record WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
-                                     List<CandidateState> candidates) {
+                                     List<CandidateState> candidates, String nextElectionDate,
+                                     long daysUntilElection, boolean playerHoldsOffice) {
         public WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
-                                  Iterable<WorldCalendar.Candidate> candidates) {
-            this(date, speed, active, secondRound, ticks, convertCandidates(candidates));
+                                  Iterable<WorldCalendar.Candidate> candidates, String nextElectionDate,
+                                  long daysUntilElection, boolean playerHoldsOffice) {
+            this(date, speed, active, secondRound, ticks, convertCandidates(candidates), nextElectionDate,
+                    daysUntilElection, playerHoldsOffice);
         }
         public WorldSyncS2CPacket(FriendlyByteBuf buffer) {
-            this(buffer.readUtf(16), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(), readCandidates(buffer));
+            this(buffer.readUtf(16), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(),
+                    readCandidates(buffer), buffer.readUtf(16), buffer.readVarLong(), buffer.readBoolean());
         }
         private static List<CandidateState> readCandidates(FriendlyByteBuf buffer) {
             int count = buffer.readVarInt();
             List<CandidateState> result = new ArrayList<>();
             for (int i = 0; i < count; i++) result.add(new CandidateState(buffer.readUtf(64), buffer.readUtf(64),
-                    buffer.readBoolean(), buffer.readFloat(), buffer.readBoolean()));
+                    buffer.readUtf(64), buffer.readBoolean(), buffer.readFloat(), buffer.readBoolean()));
             return result;
         }
         private static List<CandidateState> convertCandidates(Iterable<WorldCalendar.Candidate> candidates) {
             List<CandidateState> result = new ArrayList<>();
-            candidates.forEach(candidate -> result.add(new CandidateState(candidate.name(), candidate.ideology(),
+            candidates.forEach(candidate -> result.add(new CandidateState(candidate.name(), candidate.ideology(), candidate.party(),
                     candidate.female(), candidate.support(), candidate.player())));
             return result;
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeUtf(date, 16); buffer.writeVarInt(speed); buffer.writeBoolean(active);
-            buffer.writeBoolean(secondRound); buffer.writeVarInt(ticks); buffer.writeVarInt(candidates.size());
+            buffer.writeBoolean(secondRound); buffer.writeVarInt(ticks); buffer.writeUtf(nextElectionDate, 16);
+            buffer.writeVarLong(daysUntilElection); buffer.writeBoolean(playerHoldsOffice); buffer.writeVarInt(candidates.size());
             candidates.forEach(c -> {
-                buffer.writeUtf(c.name(), 64); buffer.writeUtf(c.ideology(), 64);
+                buffer.writeUtf(c.name(), 64); buffer.writeUtf(c.ideology(), 64); buffer.writeUtf(c.party(), 64);
                 buffer.writeBoolean(c.female()); buffer.writeFloat((float)c.support()); buffer.writeBoolean(c.player());
             });
         }
@@ -154,5 +159,5 @@ public final class ModNetwork {
         }
     }
 
-    public record CandidateState(String name, String ideology, boolean female, double support, boolean player) {}
+    public record CandidateState(String name, String ideology, String party, boolean female, double support, boolean player) {}
 }

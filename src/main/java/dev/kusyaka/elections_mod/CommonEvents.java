@@ -15,7 +15,8 @@ public class CommonEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         WorldCalendar calendar = WorldCalendar.get(player.level());
         ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(calendar.formattedDate(), calendar.speed(),
-                calendar.electionActive(), calendar.secondRound(), calendar.electionTicks(), calendar.candidates()));
+                calendar.electionActive(), calendar.secondRound(), calendar.electionTicks(), calendar.candidates(),
+                calendar.nextElectionDate(), calendar.daysUntilElection(), calendar.playerHoldsOffice()));
         if (!player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
             ModNetwork.sendToPlayer(player, new OpenSetupS2CPacket());
         }

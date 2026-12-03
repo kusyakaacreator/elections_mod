@@ -129,6 +129,19 @@ public class CharacterCreatorScreen extends Screen {
         drawPortrait(graphics, width / 2 + 232, 92, gender);
         graphics.drawString(font, Component.translatable("label.elections_mod.portrait"), width / 2 + 205, 176, 0xFFB7C9D2, false);
         super.render(graphics, mouseX, mouseY, partialTick);
+        int flagX = width / 2 - 170;
+        int flagY = 90;
+        if (nation == PoliticalData.Nation.RUSSIA) {
+            graphics.fill(flagX, flagY, flagX + 16, flagY + 4, 0xFFFFFFFF);
+            graphics.fill(flagX, flagY + 4, flagX + 16, flagY + 8, 0xFF2458A6);
+            graphics.fill(flagX, flagY + 8, flagX + 16, flagY + 12, 0xFFD52B1E);
+        } else {
+            graphics.fill(flagX, flagY, flagX + 16, flagY + 12, 0xFFB22234);
+            for (int stripe = 0; stripe < 3; stripe++) {
+                graphics.fill(flagX, flagY + stripe * 4, flagX + 16, flagY + stripe * 4 + 2, 0xFFFFFFFF);
+            }
+            graphics.fill(flagX, flagY, flagX + 7, flagY + 7, 0xFF3C3B6E);
+        }
     }
 
     private void drawPortrait(GuiGraphics g, int x, int y, PoliticalData.Gender selectedGender) {
