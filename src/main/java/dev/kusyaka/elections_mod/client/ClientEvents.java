@@ -23,6 +23,7 @@ public class ClientEvents {
     public static volatile String officeRole = "president";
     public static volatile String nextElectionDate = "01.01.2004";
     public static volatile long daysUntilElection = 1461;
+    public static volatile int electionInviteTicks;
     public static volatile boolean playerHoldsOffice;
     public static volatile boolean electionActive;
     public static volatile boolean secondRound;
@@ -42,6 +43,7 @@ public class ClientEvents {
         officeRole = packet.officeRole();
         nextElectionDate = packet.nextElectionDate();
         daysUntilElection = packet.daysUntilElection();
+        electionInviteTicks = packet.electionInviteTicks();
         playerHoldsOffice = packet.playerHoldsOffice();
         electionActive = packet.active();
         secondRound = packet.secondRound();
@@ -93,5 +95,19 @@ public class ClientEvents {
         graphics.drawString(Minecraft.getInstance().font,
                 Component.translatable("hud.elections_mod.next_election", nextElectionDate, daysUntilElection),
                 right - width + 9, 22, 0xFF9FB5C0, false);
+        if (electionInviteTicks > 0) {
+            Component invitation = Component.translatable("hud.elections_mod.election_invitation");
+            int screenWidth = event.getWindow().getGuiScaledWidth();
+            int panelWidth = Math.min(screenWidth - 16, Math.max(260, Minecraft.getInstance().font.width(invitation) + 24));
+            int left = (screenWidth - panelWidth) / 2;
+            int top = event.getWindow().getGuiScaledHeight() - 78;
+            graphics.fill(left, top, left + panelWidth, top + 39, 0xF01B2C3B);
+            graphics.fill(left, top + 37, left + panelWidth, top + 39, 0xFF70C6D8);
+            graphics.drawCenteredString(Minecraft.getInstance().font, invitation, screenWidth / 2, top + 6, 0xFFF3F7F9);
+            int seconds = (electionInviteTicks + 19) / 20;
+            graphics.drawCenteredString(Minecraft.getInstance().font,
+                    Component.translatable("hud.elections_mod.election_invitation_timer", seconds),
+                    screenWidth / 2, top + 21, 0xFF9FB5C0);
+        }
     }
 }

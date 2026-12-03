@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.network.chat.Component;
 
 public class VotingBoothBlock extends Block {
     private static final VoxelShape SHAPE = Shapes.or(
@@ -37,7 +38,9 @@ public class VotingBoothBlock extends Block {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (player instanceof ServerPlayer serverPlayer) {
             WorldCalendar calendar = WorldCalendar.get(level);
-            calendar.beginElection(serverPlayer);
+            if (!calendar.beginElection(serverPlayer) && !calendar.electionActive()) {
+                serverPlayer.sendSystemMessage(Component.translatable("message.elections_mod.not_election_time"));
+            }
         }
         return InteractionResult.CONSUME;
     }

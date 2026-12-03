@@ -1,7 +1,6 @@
 {
   "item.elections_mod.time_controller": "Time Speed Controller",
   "item.elections_mod.voting_ballot": "Ballot",
-  "item.elections_mod.election_urn": "Election ballot box",
   "item.elections_mod.new_life": "New Life",
   "itemGroup.elections_mod.main": "DiplomateCraft: Elections",
   "block.elections_mod.voting_booth": "Voting",
@@ -39,6 +38,7 @@
   "party.elections_mod.independent": "Independent",
   "nation.elections_mod.russia": "Russia",
   "nation.elections_mod.usa": "United States",
+  "nation.elections_mod.france": "France",
   "gender.elections_mod.male": "Male",
   "gender.elections_mod.female": "Female",
   "ideology.elections_mod.liberalism": "Liberalism",
@@ -110,5 +110,9 @@
   "election.elections_mod.time": "Time remaining: %s",
   "message.elections_mod.second_round": "No candidate gained a decisive advantage. Next day — second round",
   "message.elections_mod.winner": "Election winner: %s with %s — elected %s.",
-  "message.elections_mod.invalid_setup": "The character profile could not be saved. Check the selected values."
+  "message.elections_mod.invalid_setup": "The character profile could not be saved. Check the selected values.",
+  "hud.elections_mod.election_invitation": "To join the election, click the Voting block",
+  "hud.elections_mod.election_invitation_timer": "Time to join: %s seconds",
+  "message.elections_mod.invitation_expired": "The election window closed. Next election: %s",
+  "message.elections_mod.not_election_time": "The election window is closed. Wait for the next election date."
 }

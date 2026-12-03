@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "3";
+    private static final String PROTOCOL = "4";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -67,13 +67,12 @@ public final class ModNetwork {
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
             if (player == null) return;
-            if ((!nation.equals("USA") && !nation.equals("RUSSIA"))
+            if ((!nation.equals("USA") && !nation.equals("RUSSIA") && !nation.equals("FRANCE"))
                     || (!gender.equals("MALE") && !gender.equals("FEMALE"))) {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("message.elections_mod.invalid_setup"));
                 return;
             }
-            boolean usa = nation.equals("USA");
-            PoliticalData.Nation parsedNation = usa ? PoliticalData.Nation.USA : PoliticalData.Nation.RUSSIA;
+            PoliticalData.Nation parsedNation = PoliticalData.Nation.valueOf(nation);
             PoliticalData.Gender parsedGender = gender.equals("FEMALE") ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
             boolean validPartyToken = true;
             if (party.startsWith("partyset:")) {
@@ -142,19 +141,20 @@ public final class ModNetwork {
     }
 
     public record WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
-                                     String nextElectionDate, long daysUntilElection, boolean playerHoldsOffice,
+                                     String nextElectionDate, long daysUntilElection, int electionInviteTicks,
+                                     boolean playerHoldsOffice,
                                      String officeRole, String playerName, int playerAge, boolean playerFemale,
                                      List<CandidateState> candidates) {
         public WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
                                   Iterable<WorldCalendar.Candidate> candidates, String nextElectionDate,
-                                  long daysUntilElection, boolean playerHoldsOffice, String officeRole,
+                                  long daysUntilElection, int electionInviteTicks, boolean playerHoldsOffice, String officeRole,
                                   String playerName, int playerAge, boolean playerFemale) {
-            this(date, speed, active, secondRound, ticks, nextElectionDate, daysUntilElection,
+            this(date, speed, active, secondRound, ticks, nextElectionDate, daysUntilElection, electionInviteTicks,
                     playerHoldsOffice, officeRole, playerName, playerAge, playerFemale, convertCandidates(candidates));
         }
         public WorldSyncS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(16), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(),
-                    buffer.readUtf(16), buffer.readVarLong(), buffer.readBoolean(), buffer.readUtf(32),
+                    buffer.readUtf(16), buffer.readVarLong(), buffer.readVarInt(), buffer.readBoolean(), buffer.readUtf(32),
                     buffer.readUtf(64), buffer.readVarInt(), buffer.readBoolean(), readCandidates(buffer));
         }
         private static List<CandidateState> readCandidates(FriendlyByteBuf buffer) {
@@ -174,7 +174,8 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeUtf(date, 16); buffer.writeVarInt(speed); buffer.writeBoolean(active);
             buffer.writeBoolean(secondRound); buffer.writeVarInt(ticks); buffer.writeUtf(nextElectionDate, 16);
-            buffer.writeVarLong(daysUntilElection); buffer.writeBoolean(playerHoldsOffice); buffer.writeUtf(officeRole, 32);
+            buffer.writeVarLong(daysUntilElection); buffer.writeVarInt(electionInviteTicks);
+            buffer.writeBoolean(playerHoldsOffice); buffer.writeUtf(officeRole, 32);
             buffer.writeUtf(playerName, 64); buffer.writeVarInt(playerAge); buffer.writeBoolean(playerFemale);
             buffer.writeVarInt(candidates.size());
             candidates.forEach(c -> {

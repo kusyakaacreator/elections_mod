@@ -1,7 +1,6 @@
 {
   "item.elections_mod.time_controller": "Контроллер скорости времени",
   "item.elections_mod.voting_ballot": "Бюллетень",
-  "item.elections_mod.election_urn": "Урна для голосования",
   "item.elections_mod.new_life": "Новая жизнь",
   "itemGroup.elections_mod.main": "DiplomateCraft: Выборы",
   "block.elections_mod.voting_booth": "Голосование",
@@ -39,6 +38,7 @@
   "party.elections_mod.independent": "Независимый кандидат",
   "nation.elections_mod.russia": "Россия",
   "nation.elections_mod.usa": "США",
+  "nation.elections_mod.france": "Франция",
   "gender.elections_mod.male": "Мужской",
   "gender.elections_mod.female": "Женский",
   "ideology.elections_mod.liberalism": "Либерализм",
@@ -110,5 +110,9 @@
   "election.elections_mod.time": "Осталось времени: %s",
   "message.elections_mod.second_round": "Никто не набрал преимущество. Следующий день — второй тур",
   "message.elections_mod.winner": "Победитель выборов: %s с результатом %s — избран на должность: %s.",
-  "message.elections_mod.invalid_setup": "Не удалось сохранить профиль. Проверьте выбранные значения."
+  "message.elections_mod.invalid_setup": "Не удалось сохранить профиль. Проверьте выбранные значения.",
+  "hud.elections_mod.election_invitation": "Для участия в выборах - нажми на блок голосования",
+  "hud.elections_mod.election_invitation_timer": "Время на участие: %s сек.",
+  "message.elections_mod.invitation_expired": "Окно участия закрыто. Следующие выборы: %s",
+  "message.elections_mod.not_election_time": "Сейчас выборы не проводятся. Дождитесь даты следующих выборов."
 }

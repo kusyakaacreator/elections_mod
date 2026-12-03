@@ -31,7 +31,8 @@ public class CommonEvents {
         }
         ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(calendar.formattedDate(), calendar.speed(),
                 calendar.electionActive(), calendar.secondRound(), calendar.electionTicks(), calendar.candidates(),
-                calendar.nextElectionDate(), calendar.daysUntilElection(), calendar.playerHoldsOffice(player.getUUID()),
+                calendar.nextElectionDate(), calendar.daysUntilElection(), calendar.electionInviteTicks(),
+                calendar.playerHoldsOffice(player.getUUID()),
                 calendar.officeRole(), player.getPersistentData().getCompound("elections_mod_profile").getString("name"),
                 player.getPersistentData().getCompound("elections_mod_profile").getInt("age"),
                 player.getPersistentData().getCompound("elections_mod_profile").getBoolean("female")));

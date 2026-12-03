@@ -79,7 +79,11 @@ public class CharacterCreatorScreen extends Screen {
         rowStep = rowHeight + 5;
         campaignControlWidth = campaignWidth;
         nationButton = addRenderableWidget(Button.builder(nationLabel(), b -> {
-            nation = nation == PoliticalData.Nation.RUSSIA ? PoliticalData.Nation.USA : PoliticalData.Nation.RUSSIA;
+            nation = switch (nation) {
+                case RUSSIA -> PoliticalData.Nation.USA;
+                case USA -> PoliticalData.Nation.FRANCE;
+                case FRANCE -> PoliticalData.Nation.RUSSIA;
+            };
             nameIndex = surnameIndex = ideologyIndex = 0;
             setGeneratedParty();
             refreshButtons();
@@ -221,12 +225,16 @@ public class CharacterCreatorScreen extends Screen {
             graphics.fill(flagX, flagY, flagX + 16, flagY + 4, 0xFFFFFFFF);
             graphics.fill(flagX, flagY + 4, flagX + 16, flagY + 8, 0xFF2458A6);
             graphics.fill(flagX, flagY + 8, flagX + 16, flagY + 12, 0xFFD52B1E);
-        } else {
+        } else if (nation == PoliticalData.Nation.USA) {
             graphics.fill(flagX, flagY, flagX + 16, flagY + 12, 0xFFB22234);
             for (int stripe = 0; stripe < 3; stripe++) {
                 graphics.fill(flagX, flagY + stripe * 4, flagX + 16, flagY + stripe * 4 + 2, 0xFFFFFFFF);
             }
             graphics.fill(flagX, flagY, flagX + 7, flagY + 7, 0xFF3C3B6E);
+        } else {
+            graphics.fill(flagX, flagY, flagX + 5, flagY + 12, 0xFF0055A4);
+            graphics.fill(flagX + 5, flagY, flagX + 11, flagY + 12, 0xFFFFFFFF);
+            graphics.fill(flagX + 11, flagY, flagX + 16, flagY + 12, 0xFFEF4135);
         }
     }
 

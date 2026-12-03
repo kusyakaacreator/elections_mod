@@ -6,7 +6,7 @@ import java.util.Random;
 public final class PoliticalData {
     private PoliticalData() {}
 
-    public enum Nation { RUSSIA, USA }
+    public enum Nation { RUSSIA, USA, FRANCE }
     public enum Gender { MALE, FEMALE }
 
     public static List<String> names(Nation nation, Gender gender) {
@@ -22,6 +22,14 @@ public final class PoliticalData {
                 "Любовь", "Галина", "Оксана", "Лариса", "Софья",
                 "Александра", "Арина", "Варвара", "Вероника", "Диана", "Зоя", "Инна", "Карина", "Людмила", "Милана",
                 "Нина", "Регина", "Тамара", "Ульяна", "Элина");
+        if (nation == Nation.FRANCE && gender == Gender.MALE) return List.of(
+                "Jean", "Pierre", "Michel", "André", "Philippe", "Louis", "Alain", "Bernard", "François", "Jacques",
+                "Nicolas", "Julien", "Thomas", "Antoine", "Alexandre", "Mathieu", "Olivier", "Laurent", "Christophe", "Patrick",
+                "Éric", "David", "Sébastien", "Vincent", "Maxime", "Paul", "Gabriel", "Hugo", "Raphaël", "Arthur");
+        if (nation == Nation.FRANCE) return List.of(
+                "Marie", "Nathalie", "Isabelle", "Catherine", "Françoise", "Monique", "Sylvie", "Anne", "Christine", "Nicole",
+                "Camille", "Julie", "Émilie", "Léa", "Manon", "Chloé", "Sarah", "Emma", "Alice", "Louise",
+                "Zoé", "Claire", "Sophie", "Amélie", "Pauline", "Margot", "Juliette", "Lucie", "Charlotte", "Anaïs");
         if (gender == Gender.MALE) return List.of(
                 "James", "Robert", "Johnathan", "Michael", "William", "David", "Richard", "Joseph", "Thomas", "Charles",
                 "Christopher", "Daniel", "Matthew", "Anthony", "Mark", "Donald", "Steven", "Paul", "Andrew", "Joshua",
@@ -49,6 +57,14 @@ public final class PoliticalData {
                 "Фролова", "Ефимова", "Щербакова", "Блинова", "Колесникова", "Демидова", "Савельева", "Тимофеева",
                 "Андреева", "Антонова", "Баранова", "Васильева", "Гусева", "Дорофеева", "Ильина", "Киселёва",
                 "Макарова", "Николаева", "Осипова", "Павлова", "Сидорова", "Титова", "Фомина");
+        if (nation == Nation.FRANCE && gender == Gender.MALE) return List.of(
+                "Martin", "Bernard", "Thomas", "Petit", "Robert", "Richard", "Durand", "Dubois", "Moreau", "Laurent",
+                "Simon", "Michel", "Lefebvre", "Leroy", "Roux", "David", "Bertrand", "Morel", "Fournier", "Girard",
+                "Bonnet", "Dupont", "Lambert", "Fontaine", "Rousseau", "Vincent", "Muller", "Lefèvre", "Faure", "André");
+        if (nation == Nation.FRANCE) return List.of(
+                "Garnier", "Chevalier", "François", "Legrand", "Gauthier", "Garcia", "Perrin", "Robin", "Clément", "Morin",
+                "Nicolas", "Henry", "Roussel", "Mathieu", "Gautier", "Masson", "Marchand", "Duval", "Denis", "Dumont",
+                "Noël", "Lemaire", "Meyer", "Dufour", "Meunier", "Brun", "Blanchard", "Caron", "Joly", "Boyer");
         if (gender == Gender.MALE) return List.of(
                 "Carter", "Miller", "Brooks", "Bennett", "Hayes", "Sullivan", "Foster", "Reynolds", "Wallace", "Coleman",
                 "Jenkins", "Perry", "Powell", "Long", "Patterson", "Hughes", "Flores", "Washington", "Butler", "Simmons",
