@@ -1,6 +1,7 @@
 package dev.kusyaka.elections_mod.client;
 
 import dev.kusyaka.elections_mod.network.ModNetwork.CandidateState;
+import dev.kusyaka.elections_mod.network.ModNetwork;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -12,6 +13,7 @@ public class ElectionScreen extends Screen {
     private static final ResourceLocation ALEX_FACE =
             new ResourceLocation("elections_mod", "textures/gui/portrait_alex_face.png");
     private int age;
+    private int scrollOffset;
 
     public ElectionScreen() { super(Component.translatable("screen.elections_mod.election")); }
 
@@ -47,11 +49,12 @@ public class ElectionScreen extends Screen {
         int rowY = panelTop + 36;
         int graphX = panelLeft + panelWidth - 142;
         int barWidth = 82;
-        int rowCount = ClientEvents.candidates.size();
+        int rowCount = Math.min(6, ClientEvents.candidates.size());
         int rowAreaBottom = panelTop + panelHeight - 22;
         int rowHeight = rowCount == 0 ? 0 : Math.max(1, (rowAreaBottom - rowY) / rowCount);
-        for (int i = 0; i < ClientEvents.candidates.size(); i++) {
-            CandidateState candidate = ClientEvents.candidates.get(i);
+        scrollOffset = Math.min(scrollOffset, Math.max(0, ClientEvents.candidates.size() - rowCount));
+        for (int i = 0; i < rowCount; i++) {
+            CandidateState candidate = ClientEvents.candidates.get(i + scrollOffset);
             int y = rowY + i * rowHeight;
             int lineStep = Math.max(8, Math.min(11, (rowHeight - 2) / 3));
             int textY = y + Math.max(0, (rowHeight - lineStep * 3) / 2);
@@ -72,11 +75,39 @@ public class ElectionScreen extends Screen {
             g.fill(graphX, barY, graphX + Math.max(0, (int)(barWidth * candidate.support())), barY + 8,
                     candidate.player() ? 0xFF57B9CD : 0xFF7C8D9A);
             g.drawString(font, percent + "%", graphX + barWidth + 5, barY, 0xFFEAF1F3, false);
-            if (i < ClientEvents.candidates.size() - 1) {
+            if (i < rowCount - 1) {
                 g.fill(panelLeft + 10, y + rowHeight - 1, panelLeft + panelWidth - 10, y + rowHeight, 0x553F5668);
             }
         }
-        g.drawCenteredString(font, Component.literal(ClientEvents.date), width / 2, panelTop + panelHeight - 13, 0xFF97ADB8);
+        g.drawCenteredString(font, Component.translatable(ClientEvents.hasVoted
+                ? "election.elections_mod.voted" : "election.elections_mod.vote_hint"),
+                width / 2, panelTop + panelHeight - 13, 0xFF97ADB8);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int panelWidth = Math.min(width - 32, Math.max(320, width * 88 / 100));
+        int panelHeight = Math.min(height - 24, Math.max(216, height * 78 / 100));
+        int panelLeft = (width - panelWidth) / 2;
+        int panelTop = (height - panelHeight) / 2;
+        int rows = Math.min(6, ClientEvents.candidates.size());
+        int rowHeight = rows == 0 ? 0 : Math.max(1, (panelHeight - 58) / rows);
+        int index = rowHeight == 0 ? -1 : (int)(mouseY - panelTop - 36) / rowHeight;
+        if (button == 0 && ClientEvents.electionActive && !ClientEvents.hasVoted
+                && mouseX >= panelLeft && mouseX < panelLeft + panelWidth
+                && mouseY >= panelTop + 36 && index >= 0 && index < rows
+                && index + scrollOffset < ClientEvents.candidates.size()) {
+            ModNetwork.sendToServer(new ModNetwork.VoteC2SPacket(ClientEvents.candidates.get(index + scrollOffset).id()));
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        scrollOffset = Math.max(0, Math.min(Math.max(0, ClientEvents.candidates.size() - 6),
+                scrollOffset - (int)Math.signum(delta)));
+        return true;
     }
 
     private Component partyComponent(String party) {

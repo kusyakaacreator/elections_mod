@@ -15,10 +15,11 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = "5";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -39,6 +40,14 @@ public final class ModNetwork {
                 .encoder((m, b) -> {}).decoder(b -> new OpenTimePanelS2CPacket()).consumerMainThread(OpenTimePanelS2CPacket::handle).add();
         CHANNEL.messageBuilder(WorldSyncS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(WorldSyncS2CPacket::encode).decoder(WorldSyncS2CPacket::new).consumerMainThread(WorldSyncS2CPacket::handle).add();
+        CHANNEL.messageBuilder(VoteC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(VoteC2SPacket::encode).decoder(VoteC2SPacket::new).consumerMainThread(VoteC2SPacket::handle).add();
+        CHANNEL.messageBuilder(OpenRatingS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {}).decoder(b -> new OpenRatingS2CPacket()).consumerMainThread(OpenRatingS2CPacket::handle).add();
+        CHANNEL.messageBuilder(DecisionC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(DecisionC2SPacket::encode).decoder(DecisionC2SPacket::new).consumerMainThread(DecisionC2SPacket::handle).add();
+        CHANNEL.messageBuilder(OpenDecisionS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(OpenDecisionS2CPacket::encode).decoder(OpenDecisionS2CPacket::new).consumerMainThread(OpenDecisionS2CPacket::handle).add();
     }
 
     public static void sendToPlayer(ServerPlayer player, Object message) {
@@ -96,6 +105,7 @@ public final class ModNetwork {
             profile.putBoolean("female", parsedGender == PoliticalData.Gender.FEMALE);
             profile.putString("name", safeGiven + " " + safeFamily);
             profile.putInt("age", age);
+            profile.putInt("rating", 50);
             profile.putString("ideology", ideology);
             profile.putString("party", safeParty);
             profile.putString("governmentSystem", governmentSystem);
@@ -121,6 +131,31 @@ public final class ModNetwork {
         CHANNEL.sendToServer(new SetSpeedC2SPacket(speed));
     }
 
+    public record VoteC2SPacket(UUID candidateId) {
+        public VoteC2SPacket(FriendlyByteBuf buffer) { this(buffer.readUUID()); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeUUID(candidateId); }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null) WorldCalendar.get(player.level()).castVote(player, candidateId);
+        }
+        public record DecisionC2SPacket(boolean campaign, int selection) {
+            public DecisionC2SPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean(), buffer.readVarInt()); }
+            public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(campaign); buffer.writeVarInt(selection); }
+            public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+                ServerPlayer player = contextSupplier.get().getSender();
+                if (player != null) WorldCalendar.get(player.level()).submitDecision(player, campaign, selection);
+            }
+        }
+
+        public record OpenDecisionS2CPacket(boolean campaign) {
+            public OpenDecisionS2CPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean()); }
+            public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(campaign); }
+            public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+                dev.kusyaka.elections_mod.client.ClientEvents.requestDecision(campaign);
+            }
+        }
+    }
+
     public record OpenSetupS2CPacket(boolean showStart) {
         public OpenSetupS2CPacket() { this(true); }
         public OpenSetupS2CPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean()); }
@@ -139,35 +174,40 @@ public final class ModNetwork {
             dev.kusyaka.elections_mod.client.ClientEvents.requestScreen("time");
         }
     }
+    public record OpenRatingS2CPacket() {
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            dev.kusyaka.elections_mod.client.ClientEvents.requestScreen("rating");
+        }
+    }
 
     public record WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
                                      String nextElectionDate, long daysUntilElection, int electionInviteTicks,
-                                     boolean playerHoldsOffice,
-                                     String officeRole, String playerName, int playerAge, boolean playerFemale,
+                                     boolean playerHoldsOffice, boolean hasVoted,
+                                     String officeRole, String playerName, int playerAge, boolean playerFemale, int rating,
                                      List<CandidateState> candidates) {
         public WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
                                   Iterable<WorldCalendar.Candidate> candidates, String nextElectionDate,
-                                  long daysUntilElection, int electionInviteTicks, boolean playerHoldsOffice, String officeRole,
-                                  String playerName, int playerAge, boolean playerFemale) {
+                                  long daysUntilElection, int electionInviteTicks, boolean playerHoldsOffice, boolean hasVoted, String officeRole,
+                                  String playerName, int playerAge, boolean playerFemale, int rating) {
             this(date, speed, active, secondRound, ticks, nextElectionDate, daysUntilElection, electionInviteTicks,
-                    playerHoldsOffice, officeRole, playerName, playerAge, playerFemale, convertCandidates(candidates));
+                    playerHoldsOffice, hasVoted, officeRole, playerName, playerAge, playerFemale, rating, convertCandidates(candidates));
         }
         public WorldSyncS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(16), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(),
-                    buffer.readUtf(16), buffer.readVarLong(), buffer.readVarInt(), buffer.readBoolean(), buffer.readUtf(32),
-                    buffer.readUtf(64), buffer.readVarInt(), buffer.readBoolean(), readCandidates(buffer));
+                    buffer.readUtf(16), buffer.readVarLong(), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readUtf(32),
+                    buffer.readUtf(64), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(), readCandidates(buffer));
         }
         private static List<CandidateState> readCandidates(FriendlyByteBuf buffer) {
             int count = buffer.readVarInt();
             if (count < 0 || count > 32) throw new IllegalArgumentException("Invalid candidate count: " + count);
             List<CandidateState> result = new ArrayList<>();
-            for (int i = 0; i < count; i++) result.add(new CandidateState(buffer.readUtf(64), buffer.readUtf(64),
+            for (int i = 0; i < count; i++) result.add(new CandidateState(buffer.readUUID(), buffer.readUtf(64), buffer.readUtf(64),
                     buffer.readUtf(64), buffer.readBoolean(), buffer.readVarInt(), buffer.readFloat(), buffer.readBoolean()));
             return result;
         }
         private static List<CandidateState> convertCandidates(Iterable<WorldCalendar.Candidate> candidates) {
             List<CandidateState> result = new ArrayList<>();
-            candidates.forEach(candidate -> result.add(new CandidateState(candidate.name(), candidate.ideology(), candidate.party(),
+            candidates.forEach(candidate -> result.add(new CandidateState(candidate.id(), candidate.name(), candidate.ideology(), candidate.party(),
                     candidate.female(), candidate.age(), candidate.support(), candidate.player())));
             return result;
         }
@@ -175,11 +215,12 @@ public final class ModNetwork {
             buffer.writeUtf(date, 16); buffer.writeVarInt(speed); buffer.writeBoolean(active);
             buffer.writeBoolean(secondRound); buffer.writeVarInt(ticks); buffer.writeUtf(nextElectionDate, 16);
             buffer.writeVarLong(daysUntilElection); buffer.writeVarInt(electionInviteTicks);
-            buffer.writeBoolean(playerHoldsOffice); buffer.writeUtf(officeRole, 32);
+            buffer.writeBoolean(playerHoldsOffice); buffer.writeBoolean(hasVoted); buffer.writeUtf(officeRole, 32);
             buffer.writeUtf(playerName, 64); buffer.writeVarInt(playerAge); buffer.writeBoolean(playerFemale);
+            buffer.writeVarInt(rating);
             buffer.writeVarInt(candidates.size());
             candidates.forEach(c -> {
-                buffer.writeUtf(c.name(), 64); buffer.writeUtf(c.ideology(), 64); buffer.writeUtf(c.party(), 64);
+                buffer.writeUUID(c.id()); buffer.writeUtf(c.name(), 64); buffer.writeUtf(c.ideology(), 64); buffer.writeUtf(c.party(), 64);
                 buffer.writeBoolean(c.female()); buffer.writeVarInt(c.age()); buffer.writeFloat((float)c.support()); buffer.writeBoolean(c.player());
             });
         }
@@ -188,6 +229,6 @@ public final class ModNetwork {
         }
     }
 
-    public record CandidateState(String name, String ideology, String party, boolean female, int age,
+    public record CandidateState(UUID id, String name, String ideology, String party, boolean female, int age,
                                  double support, boolean player) {}
 }

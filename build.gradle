@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'dev.kusyaka.elections_mod'
-version = '0.3.2'
+version = '0.4.0'
 base.archivesName = 'elections_mod'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -49,6 +49,13 @@ dependencies {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+tasks.register('voteMathTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.kusyaka.elections_mod.world.VoteMathTest'
+}
+check.dependsOn voteMathTest
 
 jar {
     manifest {

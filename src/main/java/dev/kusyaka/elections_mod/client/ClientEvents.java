@@ -7,31 +7,42 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class ClientEvents {
     private static volatile String pendingScreen = "";
+    private static final Queue<Boolean> pendingDecisions = new ConcurrentLinkedQueue<>();
     public static volatile String date = "01.01.2000";
     public static volatile int speed = 1;
     public static volatile String playerName = "";
     public static volatile int playerAge = 35;
+    public static volatile int rating = 50;
     public static volatile boolean playerFemale;
     public static volatile String officeRole = "president";
     public static volatile String nextElectionDate = "01.01.2004";
     public static volatile long daysUntilElection = 1461;
     public static volatile int electionInviteTicks;
     public static volatile boolean playerHoldsOffice;
+    public static volatile boolean hasVoted;
     public static volatile boolean electionActive;
     public static volatile boolean secondRound;
     public static volatile int electionTicks;
     public static volatile List<CandidateState> candidates = List.of();
 
     public static void requestScreen(String screen) {
+        if (screen.equals("setup") || screen.equals("creator")) pendingDecisions.clear();
         pendingScreen = screen;
+    }
+    public static void requestDecision(boolean campaign) {
+        if (Minecraft.getInstance().screen instanceof DecisionScreen screen && screen.isCampaign() == campaign) return;
+        if (!pendingDecisions.contains(campaign)) pendingDecisions.add(campaign);
     }
 
     public static void updateWorld(WorldSyncS2CPacket packet) {
@@ -39,12 +50,15 @@ public class ClientEvents {
         speed = packet.speed();
         playerName = packet.playerName();
         playerAge = packet.playerAge();
+        rating = packet.rating();
         playerFemale = packet.playerFemale();
         officeRole = packet.officeRole();
         nextElectionDate = packet.nextElectionDate();
         daysUntilElection = packet.daysUntilElection();
+        if (daysUntilElection == 0) pendingDecisions.remove(true);
         electionInviteTicks = packet.electionInviteTicks();
         playerHoldsOffice = packet.playerHoldsOffice();
+        hasVoted = packet.hasVoted();
         electionActive = packet.active();
         secondRound = packet.secondRound();
         electionTicks = packet.ticks();
@@ -52,10 +66,25 @@ public class ClientEvents {
     }
 
     @SubscribeEvent
+    public void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        pendingScreen = "";
+        pendingDecisions.clear();
+        playerName = "";
+        electionActive = false;
+        candidates = List.of();
+    }
+
+    @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || pendingScreen.isEmpty()) return;
+        if (event.phase != TickEvent.Phase.END) return;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) return;
+        if (pendingScreen.isEmpty()) {
+            if (minecraft.screen == null && !pendingDecisions.isEmpty()) {
+                minecraft.setScreen(new DecisionScreen(pendingDecisions.remove()));
+            }
+            return;
+        }
         String screen = pendingScreen;
         pendingScreen = "";
         switch (screen) {
@@ -63,6 +92,7 @@ public class ClientEvents {
             case "creator" -> minecraft.setScreen(new CharacterCreatorScreen(false));
             case "election" -> minecraft.setScreen(new ElectionScreen());
             case "time" -> minecraft.setScreen(new TimeSpeedOverlay());
+            case "rating" -> minecraft.setScreen(new RatingOverlay());
         }
     }
 

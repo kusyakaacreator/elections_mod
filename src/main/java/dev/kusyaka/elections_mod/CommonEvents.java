@@ -15,7 +15,9 @@ public class CommonEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         WorldCalendar calendar = WorldCalendar.get(player.level());
         var storedProfile = calendar.playerProfile(player.getUUID());
-        if (storedProfile.getBoolean("complete")) {
+        if (storedProfile.getBoolean("retired")) {
+            player.getPersistentData().put("elections_mod_profile", storedProfile);
+        } else if (storedProfile.getBoolean("complete")) {
             if (!storedProfile.contains("age")) storedProfile.putInt("age", 35);
             if (!storedProfile.contains("governmentSystem")) storedProfile.putString("governmentSystem", "presidential_parliamentary");
             player.getPersistentData().put("elections_mod_profile", storedProfile);
@@ -32,12 +34,15 @@ public class CommonEvents {
         ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(calendar.formattedDate(), calendar.speed(),
                 calendar.electionActive(), calendar.secondRound(), calendar.electionTicks(), calendar.candidates(),
                 calendar.nextElectionDate(), calendar.daysUntilElection(), calendar.electionInviteTicks(),
-                calendar.playerHoldsOffice(player.getUUID()),
+                calendar.playerHoldsOffice(player.getUUID()), calendar.hasVoted(player.getUUID()),
                 calendar.officeRole(), player.getPersistentData().getCompound("elections_mod_profile").getString("name"),
                 player.getPersistentData().getCompound("elections_mod_profile").getInt("age"),
-                player.getPersistentData().getCompound("elections_mod_profile").getBoolean("female")));
+                player.getPersistentData().getCompound("elections_mod_profile").getBoolean("female"),
+                calendar.rating(player.getUUID())));
         if (!player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
-            ModNetwork.sendToPlayer(player, new OpenSetupS2CPacket());
+            ModNetwork.sendToPlayer(player, new OpenSetupS2CPacket(!storedProfile.getBoolean("retired")));
+        } else {
+            calendar.sendPendingDecisions(player);
         }
     }
 

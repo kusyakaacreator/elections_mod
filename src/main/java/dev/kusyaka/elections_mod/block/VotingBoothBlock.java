@@ -1,6 +1,7 @@
 package dev.kusyaka.elections_mod.block;
 
 import dev.kusyaka.elections_mod.world.WorldCalendar;
+import dev.kusyaka.elections_mod.network.ModNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -38,7 +39,9 @@ public class VotingBoothBlock extends Block {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (player instanceof ServerPlayer serverPlayer) {
             WorldCalendar calendar = WorldCalendar.get(level);
-            if (!calendar.beginElection(serverPlayer) && !calendar.electionActive()) {
+            if (calendar.electionActive()) {
+                ModNetwork.sendToPlayer(serverPlayer, new ModNetwork.OpenElectionS2CPacket());
+            } else if (!calendar.beginElection(serverPlayer) && !calendar.secondRound()) {
                 serverPlayer.sendSystemMessage(Component.translatable("message.elections_mod.not_election_time"));
             }
         }
