@@ -138,21 +138,22 @@ public final class ModNetwork {
             ServerPlayer player = contextSupplier.get().getSender();
             if (player != null) WorldCalendar.get(player.level()).castVote(player, candidateId);
         }
-        public record DecisionC2SPacket(boolean campaign, int selection) {
-            public DecisionC2SPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean(), buffer.readVarInt()); }
-            public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(campaign); buffer.writeVarInt(selection); }
-            public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
-                ServerPlayer player = contextSupplier.get().getSender();
-                if (player != null) WorldCalendar.get(player.level()).submitDecision(player, campaign, selection);
-            }
-        }
+    }
 
-        public record OpenDecisionS2CPacket(boolean campaign) {
-            public OpenDecisionS2CPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean()); }
-            public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(campaign); }
-            public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
-                dev.kusyaka.elections_mod.client.ClientEvents.requestDecision(campaign);
-            }
+    public record DecisionC2SPacket(boolean campaign, int selection) {
+        public DecisionC2SPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean(), buffer.readVarInt()); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(campaign); buffer.writeVarInt(selection); }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null) WorldCalendar.get(player.level()).submitDecision(player, campaign, selection);
+        }
+    }
+
+    public record OpenDecisionS2CPacket(boolean campaign) {
+        public OpenDecisionS2CPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean()); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(campaign); }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            dev.kusyaka.elections_mod.client.ClientEvents.requestDecision(campaign);
         }
     }
 
@@ -195,13 +196,13 @@ public final class ModNetwork {
         public WorldSyncS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(16), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(),
                     buffer.readUtf(16), buffer.readVarLong(), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readUtf(32),
-                    buffer.readUtf(64), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(), readCandidates(buffer));
+                    buffer.readUtf(65), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(), readCandidates(buffer));
         }
         private static List<CandidateState> readCandidates(FriendlyByteBuf buffer) {
             int count = buffer.readVarInt();
             if (count < 0 || count > 32) throw new IllegalArgumentException("Invalid candidate count: " + count);
             List<CandidateState> result = new ArrayList<>();
-            for (int i = 0; i < count; i++) result.add(new CandidateState(buffer.readUUID(), buffer.readUtf(64), buffer.readUtf(64),
+            for (int i = 0; i < count; i++) result.add(new CandidateState(buffer.readUUID(), buffer.readUtf(65), buffer.readUtf(64),
                     buffer.readUtf(64), buffer.readBoolean(), buffer.readVarInt(), buffer.readFloat(), buffer.readBoolean()));
             return result;
         }
@@ -216,11 +217,11 @@ public final class ModNetwork {
             buffer.writeBoolean(secondRound); buffer.writeVarInt(ticks); buffer.writeUtf(nextElectionDate, 16);
             buffer.writeVarLong(daysUntilElection); buffer.writeVarInt(electionInviteTicks);
             buffer.writeBoolean(playerHoldsOffice); buffer.writeBoolean(hasVoted); buffer.writeUtf(officeRole, 32);
-            buffer.writeUtf(playerName, 64); buffer.writeVarInt(playerAge); buffer.writeBoolean(playerFemale);
+            buffer.writeUtf(playerName, 65); buffer.writeVarInt(playerAge); buffer.writeBoolean(playerFemale);
             buffer.writeVarInt(rating);
             buffer.writeVarInt(candidates.size());
             candidates.forEach(c -> {
-                buffer.writeUUID(c.id()); buffer.writeUtf(c.name(), 64); buffer.writeUtf(c.ideology(), 64); buffer.writeUtf(c.party(), 64);
+                buffer.writeUUID(c.id()); buffer.writeUtf(c.name(), 65); buffer.writeUtf(c.ideology(), 64); buffer.writeUtf(c.party(), 64);
                 buffer.writeBoolean(c.female()); buffer.writeVarInt(c.age()); buffer.writeFloat((float)c.support()); buffer.writeBoolean(c.player());
             });
         }
