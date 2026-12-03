@@ -41,6 +41,10 @@ public class CharacterCreatorScreen extends Screen {
     private int right;
     private int campaignWidth;
     private int campaignControlWidth;
+    private int panelLeft;
+    private int panelRight;
+    private int panelTop;
+    private int panelBottom;
     private int confirmY;
     private int confirmHeight;
 
@@ -55,8 +59,12 @@ public class CharacterCreatorScreen extends Screen {
 
     @Override
     protected void init() {
-        int panelLeft = 24;
-        int panelRight = width - 24;
+        int windowWidth = Math.min(width - 32, Math.min(820, width * 88 / 100));
+        int windowHeight = Math.min(height - 24, Math.max(216, height * 78 / 100));
+        panelLeft = (width - windowWidth) / 2;
+        panelRight = panelLeft + windowWidth;
+        panelTop = (height - windowHeight) / 2;
+        panelBottom = panelTop + windowHeight;
         int innerWidth = panelRight - panelLeft;
         int columnGap = 14;
         leftWidth = (innerWidth - columnGap) * 52 / 100;
@@ -64,13 +72,12 @@ public class CharacterCreatorScreen extends Screen {
         right = left + leftWidth + columnGap;
         campaignWidth = panelRight - right;
 
-        contentTop = Math.min(96, Math.max(82, height / 3));
-        confirmHeight = Math.min(28, Math.max(18, height / 12));
-        confirmY = height - confirmHeight - 10;
+        contentTop = panelTop + 51;
+        confirmHeight = Math.min(28, Math.max(18, windowHeight / 10));
+        confirmY = panelBottom - confirmHeight - 8;
         rowHeight = Math.min(25, Math.max(14, (confirmY - contentTop - 33) / 6));
         rowStep = rowHeight + 5;
-        int portraitWidth = Math.min(72, Math.max(54, campaignWidth / 4));
-        campaignControlWidth = Math.max(90, campaignWidth - portraitWidth - 12);
+        campaignControlWidth = campaignWidth;
         nationButton = addRenderableWidget(Button.builder(nationLabel(), b -> {
             nation = nation == PoliticalData.Nation.RUSSIA ? PoliticalData.Nation.USA : PoliticalData.Nation.RUSSIA;
             nameIndex = surnameIndex = ideologyIndex = 0;
@@ -189,21 +196,19 @@ public class CharacterCreatorScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        StartMenuScreen.renderDashboard(graphics);
-        int panelLeft = 24;
-        int panelRight = width - 24;
-        int panelTop = 48;
-        int panelBottom = height - 31;
+        graphics.fill(0, 0, width, height, 0xD90E1722);
+        graphics.fill(0, 0, width, 26, 0xF0142230);
+        graphics.fill(0, height - 18, width, height, 0xF0142230);
         graphics.fill(panelLeft, panelTop, panelRight, panelBottom, 0xAA182633);
         graphics.fill(panelLeft, panelTop, panelRight, panelTop + 3, 0xFF67C6D9);
         graphics.fill(panelLeft, panelBottom - 2, panelRight, panelBottom, 0xFF2E5263);
-        graphics.drawCenteredString(font, Component.translatable("screen.elections_mod.creator"), width / 2, panelTop + 7, 0xFFE8F4F7);
+        graphics.drawCenteredString(font, Component.translatable("screen.elections_mod.creator"), width / 2, panelTop + 9, 0xFFE8F4F7);
         graphics.drawString(font, Component.translatable("label.elections_mod.identity"), left, contentTop - 16, 0xFF7ECADB, false);
         graphics.drawString(font, Component.translatable("label.elections_mod.campaign"), right, contentTop - 16, 0xFF7ECADB, false);
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, Component.translatable("label.elections_mod.age_value", age),
                 left + leftWidth / 2, contentTop + rowStep * 2 + (rowHeight - 9) / 2, 0xFFE9F0F3);
-        int portraitY = contentTop + rowStep * 2;
+        int portraitY = contentTop + rowStep * 4;
         int portraitHeight = Math.min(136, Math.max(48, panelBottom - 8 - portraitY));
         int portraitWidth = portraitHeight * 66 / 136;
         int portraitDrawX = right + campaignWidth - portraitWidth - 4;
