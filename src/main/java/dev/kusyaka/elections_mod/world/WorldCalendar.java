@@ -1006,6 +1006,7 @@ public class WorldCalendar extends SavedData {
         } catch (IllegalArgumentException exception) {
             nation = PoliticalData.Nation.RUSSIA;
         }
+        final PoliticalData.Nation candidateNation = nation;
         Random random = new Random(date.toEpochDay() ^ player.getUUID().getLeastSignificantBits());
         for (UUID id : registeredCandidates) {
             CompoundTag candidateProfile = playerProfile(id);
@@ -1022,7 +1023,7 @@ public class WorldCalendar extends SavedData {
         }
         registeredCandidates.clear();
         List<String> ideologies = PoliticalData.ideologies(nation);
-        while (botLeaders.stream().filter(leader -> leader.getString("nation").equals(nation.name())).count() < 7) {
+        while (botLeaders.stream().filter(leader -> leader.getString("nation").equals(candidateNation.name())).count() < 7) {
             PoliticalData.Gender gender = random.nextBoolean() ? PoliticalData.Gender.MALE : PoliticalData.Gender.FEMALE;
             String ideology = ideologies.get(random.nextInt(ideologies.size()));
             CompoundTag leader = new CompoundTag();
