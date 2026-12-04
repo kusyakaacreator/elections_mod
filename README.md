@@ -1,10 +1,10 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.5.0` (the version line started at `0.1.0`).
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.5.2`.
 
 ## Version history
 
-The mod version sequence started at `0.1.0`; this update is `0.5.0`. The Gradle archive version and generated mod metadata use this value.
+The mod version sequence started at `0.1.0`; the current source update is `0.5.2`. The Gradle archive version and generated mod metadata use this value.
 
 ## Build
 
@@ -18,13 +18,13 @@ The distributable jar is written to `build/libs/`. ForgeGradle downloads Minecra
 
 ## Current gameplay
 
-On a player's first join to a world, character setup appears. Profiles and the world calendar are saved. The New Life item opens the creator again. The calendar begins on 01.01.2000; the time controller supports pause and x1–x5 (x1 advances one calendar day per real minute; x5 advances five days per real minute).
+On a player's first join to a world, character setup appears. Profiles and the world calendar are saved. The New Life item opens the creator again. The calendar begins on 01.01.2000; the time controller supports pause and x1–x5 (x1 advances one calendar day per real minute; x5 advances five days per real minute. Calendar updates run once per server tick with a duplicate-tick guard).
 
 Use the Voting block to register for the election. Nominations remain open for ten seconds, allowing several players to join; the election then starts. At a scheduled date this window opens automatically, and if no one registers the next election is four years later. During each round, click a candidate in the election screen to vote once; reopen the screen using the Voting block. A vote adds up to two percentage points, capped at 100%, with other shares reduced if necessary. Polls start at 0%; a candidate wins at 45%, otherwise the top two advance to a runoff on the next simulated day.
 
 Thirty days before the scheduled election, players can select five campaign promises to improve their candidate's appeal. Twice a year each player receives a publicity choice, which randomly increases or decreases their approval rating. Use the Rating item to view approval. Characters age each year and leave politics between ages 68 and 77, after which the player creates a new character. Candidate incidents are rare, with a 0.5% chance per candidate at the start of each round.
 
-Interface, ideology, party, and system strings have Russian, English, French, German, Spanish, Italian, and Polish language resources. Character names use nation- and gender-specific lists across the 37 selectable nation entries. The player can choose a portrait during character creation; AI leaders and candidates receive an eligible portrait from the supplied portrait set.
+Interface, ideology, party, and system strings have Russian, English, French, German, Spanish, Italian, and Polish language resources. Character names use nation- and gender-specific lists across 61 selectable nation entries. The player can choose a portrait during character creation; AI leaders and candidates receive an eligible portrait from the supplied portrait set.
 
 ## Political directory (Stages 2–3)
 
@@ -32,7 +32,7 @@ The **Parties** item opens a server-synchronized political directory with six se
 
 ## Parliamentary elections (Stage 4)
 
-After a presidential / prime-minister election is completed, a parliamentary election is scheduled one in-game month later. The party that won the national election receives a 22% support-weight advantage. Party ratings also affect parliamentary vote shares. The chamber size can be entered in the start menu from 120 to 350 seats (default 180); seats are distributed proportionally using the largest-remainder method. During the election, the screen displays party leaders and vote percentages to the sides and a seat diagram in the centre.
+After a presidential / prime-minister election is completed, a parliamentary election is scheduled one in-game month later. The party that won the national election receives a 35% support-weight advantage in version 0.5.1 (previously 22%). Party ratings also affect parliamentary vote shares. The chamber size can be entered in the start menu from 120 to 350 seats (default 180); seats are distributed proportionally using the largest-remainder method. During the election, the screen displays party leaders, vote percentages, integer seat counts and a seat diagram in the centre.
 
 A player who loses the second round by a landslide (36% or less against a winner with at least 42%) can optionally challenge the result. A successful challenge has a 0.2% chance; declining has no penalty.
 
@@ -55,3 +55,25 @@ All 52 images from the supplied portrait pack are included under `textures/gui/p
 The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 386 translation keys. A small number of identical spellings are intentional country names and international loanwords.
 
 `PortraitDataTest`, `PoliticalDataTest`, `VoteMathTest`, and `ParliamentMathTest` pass when compiled with the JDK. All 52 portrait textures and all locale JSON files were validated. The complete Forge build and in-game smoke test remain pending because Gradle 8.8 cannot be downloaded in the current environment.
+
+
+## Update 0.5.1 notes
+
+Version 0.5.1 adds 25 selectable nations (including Latvia, Lithuania and Estonia instead of a single Baltic States entry), flag textures, regional name pools, requested Arab and Israeli ideology pools, and Arab/Asian portrait pools from the supplied `skins2.zip`. Commander portrait image files are preserved but excluded from ordinary politician and election-candidate pools. The portrait selector now shows numbered variants. The US government-system selector is hidden, and the calendar advances from the server tick event instead of a per-level tick event. After an election, the Voting block remains locked until the next scheduled election. Parliamentary result rows show vote share and integer seat counts.
+
+Some larger systems requested for a future update are not part of 0.5.1: three-year internal party leadership elections and their cancellation rules; player-appointed deputies and successors with a 150-day cooldown and dismissal controls; a separate US Congress election cycle; and Israel's full separate parliamentary system with named Arab party organizations. See `UPDATE_0.5.1_SCOPE.md` for the exact implementation boundary.
+
+
+## Update 0.5.2
+
+- German (`de_de`) and Spanish (`es_es`) locale files are retained and extended. They were already present in the supplied 0.5.1 source; 0.5.2 adds the new event, referendum, Macedonian party and Yugoslavia strings to all seven locales.
+- The time controller, ballot, rating and voting-booth block now use new 16×16 pixel-art textures in the same navy / parchment / gold palette as the Parties item.
+- Added a Tatar-language pool of ten male given names and ten male surnames for Tatarstan.
+- Macedonia's roster always contains the Democratic Party of Albanians (DPA) as an ordinary candidate party. Its support rating is generated from the same normal rating range as other parties; it receives no election-winning bonus. If it loses a completed national election, a conflict news event is scheduled two in-game days later. If it wins, that conflict is not scheduled.
+- Eligible host nations receive a one-time 10% roll for their requested independence referendum: Russia / Tatarstan, Spain / Catalonia, Bosnia and Herzegovina / Republika Srpska, United Kingdom / Scotland (all dated 1 June 2005), and Yugoslavia / Montenegro (21 May 2006). A three-day voting window opens; each eligible player can either add five percentage points to the unity side (capped at +20) or abstain. The result is saved and reported in the political news feed.
+- Montenegro's successful independence result marks the region independent, switches the remaining player profiles to Serbia, and changes the nation picker from Yugoslavia to separate Serbia and Montenegro entries. Prior 0.5.1 Serbia/Montenegro profiles are migrated to Yugoslavia until that split occurs.
+- The mod does not contain a geographic province/map ownership system. Therefore secession is persisted in the world event state and news feed, but it cannot detach a rendered territory from a world map.
+
+## Verification boundary for 0.5.2
+
+JSON locale files, model JSON, item/block texture dimensions, Java 17 compilation of the standalone political data and referendum math, and a targeted pure-Java smoke check are validated. The full JUnit suite, a complete ForgeGradle build, and an in-game test still need to run through GitHub Actions in a Java 17 / Forge 47.2.0 environment with dependencies available.
