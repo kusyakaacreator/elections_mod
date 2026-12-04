@@ -20,7 +20,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "11";
+    private static final String PROTOCOL = "15";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -46,6 +46,9 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(OpenParliamentS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {}).decoder(b -> new OpenParliamentS2CPacket())
                 .consumerMainThread(OpenParliamentS2CPacket::handle).add();
+        CHANNEL.messageBuilder(OpenElectionMenuS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(OpenElectionMenuS2CPacket::encode).decoder(OpenElectionMenuS2CPacket::new)
+                .consumerMainThread(OpenElectionMenuS2CPacket::handle).add();
         CHANNEL.messageBuilder(OpenElectionChallengeS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(OpenElectionChallengeS2CPacket::encode).decoder(OpenElectionChallengeS2CPacket::new)
                 .consumerMainThread(OpenElectionChallengeS2CPacket::handle).add();
@@ -58,8 +61,23 @@ public final class ModNetwork {
                 .encoder(WorldSyncS2CPacket::encode).decoder(WorldSyncS2CPacket::new).consumerMainThread(WorldSyncS2CPacket::handle).add();
         CHANNEL.messageBuilder(VoteC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(VoteC2SPacket::encode).decoder(VoteC2SPacket::new).consumerMainThread(VoteC2SPacket::handle).add();
+        CHANNEL.messageBuilder(ElectionMenuActionC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ElectionMenuActionC2SPacket::encode).decoder(ElectionMenuActionC2SPacket::new)
+                .consumerMainThread(ElectionMenuActionC2SPacket::handle).add();
         CHANNEL.messageBuilder(OpenRatingS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {}).decoder(b -> new OpenRatingS2CPacket()).consumerMainThread(OpenRatingS2CPacket::handle).add();
+        CHANNEL.messageBuilder(OpenNewsS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(OpenNewsS2CPacket::encode).decoder(OpenNewsS2CPacket::new)
+                .consumerMainThread(OpenNewsS2CPacket::handle).add();
+        CHANNEL.messageBuilder(SetNewsNotificationsC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SetNewsNotificationsC2SPacket::encode).decoder(SetNewsNotificationsC2SPacket::new)
+                .consumerMainThread(SetNewsNotificationsC2SPacket::handle).add();
+        CHANNEL.messageBuilder(OpenPublicityS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(OpenPublicityS2CPacket::encode).decoder(OpenPublicityS2CPacket::new)
+                .consumerMainThread(OpenPublicityS2CPacket::handle).add();
+        CHANNEL.messageBuilder(PublicityActionC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(PublicityActionC2SPacket::encode).decoder(PublicityActionC2SPacket::new)
+                .consumerMainThread(PublicityActionC2SPacket::handle).add();
         CHANNEL.messageBuilder(OpenPartiesS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(OpenPartiesS2CPacket::encode).decoder(OpenPartiesS2CPacket::new)
                 .consumerMainThread(OpenPartiesS2CPacket::handle).add();
@@ -79,6 +97,15 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(OpenReferendumS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(OpenReferendumS2CPacket::encode).decoder(OpenReferendumS2CPacket::new)
                 .consumerMainThread(OpenReferendumS2CPacket::handle).add();
+        CHANNEL.messageBuilder(AutonomyInfluenceC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(AutonomyInfluenceC2SPacket::encode).decoder(AutonomyInfluenceC2SPacket::new)
+                .consumerMainThread(AutonomyInfluenceC2SPacket::handle).add();
+        CHANNEL.messageBuilder(SwitchToIndependentRegionC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SwitchToIndependentRegionC2SPacket::encode).decoder(SwitchToIndependentRegionC2SPacket::new)
+                .consumerMainThread(SwitchToIndependentRegionC2SPacket::handle).add();
+        CHANNEL.messageBuilder(AutonomyStateS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(AutonomyStateS2CPacket::encode).decoder(AutonomyStateS2CPacket::new)
+                .consumerMainThread(AutonomyStateS2CPacket::handle).add();
     }
 
     public static void sendToPlayer(ServerPlayer player, Object message) {
@@ -112,6 +139,13 @@ public final class ModNetwork {
                 parsedNation = PoliticalData.Nation.valueOf(nation);
             } catch (IllegalArgumentException exception) {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("message.elections_mod.invalid_setup"));
+                return;
+            }
+            WorldCalendar calendar = WorldCalendar.get(player.level());
+            if (!calendar.isSelectableNation(parsedNation)) {
+                // Do not trust the client nation picker: locked autonomies must remain unplayable
+                // until their independence is recorded in the authoritative world save.
+                player.sendSystemMessage(Component.translatable("message.elections_mod.invalid_setup"));
                 return;
             }
             if ((!gender.equals("MALE") && !gender.equals("FEMALE"))) {
@@ -149,8 +183,12 @@ public final class ModNetwork {
             profile.putString("party", safeParty);
             profile.putString("governmentSystem", governmentSystem);
             profile.putBoolean("complete", true);
-            player.getPersistentData().put("elections_mod_profile", profile);
-            WorldCalendar.get(player.level()).setPlayerProfile(player.getUUID(), profile, newLife);
+            player.getPersistentData().put("elections_mod_profile", profile.copy());
+            calendar.setPlayerProfile(player.getUUID(), profile, newLife);
+            CompoundTag canonicalProfile = calendar.playerProfile(player.getUUID());
+            player.getPersistentData().put("elections_mod_profile", canonicalProfile.copy());
+            player.refreshTabListName();
+            calendar.sendAutonomyState(player, false);
             player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("message.elections_mod.new_character",
                     Component.literal(safeGiven + " " + safeFamily), age,
                     Component.translatable("ideology.elections_mod." + ideology)));
@@ -162,7 +200,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(speed); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null && speed >= 0 && speed <= 5) WorldCalendar.get(player.level()).setSpeed(speed);
+            if (player != null && speed >= 0 && speed <= 4) WorldCalendar.get(player.level()).setSpeed(speed);
         }
     }
 
@@ -175,7 +213,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(seats); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null && seats >= 120 && seats <= 350) {
+            if (player != null && seats >= 40 && seats <= 650) {
                 WorldCalendar.get(player.level()).setParliamentSeats(seats, player.getServer());
                 player.sendSystemMessage(Component.translatable("message.elections_mod.parliament_seats_saved", seats));
             }
@@ -195,6 +233,17 @@ public final class ModNetwork {
         }
     }
 
+
+    public record ElectionMenuActionC2SPacket(int action) {
+        public ElectionMenuActionC2SPacket(FriendlyByteBuf buffer) { this(buffer.readVarInt()); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(action); }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null && action >= 0 && action <= 2) {
+                WorldCalendar.get(player.level()).handleElectionMenuAction(player, action);
+            }
+        }
+    }
 
     public record VoteC2SPacket(UUID candidateId) {
         public VoteC2SPacket(FriendlyByteBuf buffer) { this(buffer.readUUID()); }
@@ -242,6 +291,84 @@ public final class ModNetwork {
         }
     }
 
+    public record AutonomyInfluenceC2SPacket(int candidateIndex) {
+        public AutonomyInfluenceC2SPacket(FriendlyByteBuf buffer) { this(buffer.readVarInt()); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(candidateIndex); }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null) WorldCalendar.get(player.level()).submitAutonomyInfluence(player, candidateIndex);
+        }
+    }
+
+    public record SwitchToIndependentRegionC2SPacket(String region) {
+        public SwitchToIndependentRegionC2SPacket(FriendlyByteBuf buffer) { this(buffer.readUtf(32)); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeUtf(region, 32); }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null) WorldCalendar.get(player.level()).switchToIndependentRegion(player, region);
+        }
+    }
+
+    public record AutonomyCandidateState(String name, String platformKey, int support, boolean separatist,
+                                         boolean female, int age, String portrait) {
+        public AutonomyCandidateState(FriendlyByteBuf buffer) {
+            this(buffer.readUtf(65), buffer.readUtf(64), buffer.readVarInt(), buffer.readBoolean(),
+                    buffer.readBoolean(), buffer.readVarInt(), buffer.readUtf(48));
+        }
+        public void encode(FriendlyByteBuf buffer) {
+            buffer.writeUtf(name, 65);
+            buffer.writeUtf(platformKey, 64);
+            buffer.writeVarInt(Math.max(0, Math.min(100, support)));
+            buffer.writeBoolean(separatist);
+            buffer.writeBoolean(female);
+            buffer.writeVarInt(Math.max(18, Math.min(100, age)));
+            buffer.writeUtf(portrait, 48);
+        }
+    }
+
+    public record AutonomyStateS2CPacket(String region, String nextDate, long daysUntilNext,
+                                         boolean electionActive, boolean canInfluence, boolean alreadyInfluenced,
+                                         List<AutonomyCandidateState> candidates, List<String> independentRegions,
+                                         List<String> switchableRegions, boolean openScreen) {
+        public AutonomyStateS2CPacket(FriendlyByteBuf buffer) {
+            this(buffer.readUtf(32), buffer.readUtf(16), buffer.readVarLong(), buffer.readBoolean(),
+                    buffer.readBoolean(), buffer.readBoolean(), readAutonomyCandidates(buffer),
+                    readRegionList(buffer), readRegionList(buffer), buffer.readBoolean());
+        }
+        public void encode(FriendlyByteBuf buffer) {
+            buffer.writeUtf(region == null ? "" : region, 32);
+            buffer.writeUtf(nextDate == null ? "" : nextDate, 16);
+            buffer.writeVarLong(Math.max(0, daysUntilNext));
+            buffer.writeBoolean(electionActive);
+            buffer.writeBoolean(canInfluence);
+            buffer.writeBoolean(alreadyInfluenced);
+            buffer.writeVarInt(Math.min(4, candidates == null ? 0 : candidates.size()));
+            if (candidates != null) candidates.stream().limit(4).forEach(candidate -> candidate.encode(buffer));
+            writeRegionList(buffer, independentRegions);
+            writeRegionList(buffer, switchableRegions);
+            buffer.writeBoolean(openScreen);
+        }
+        private static void writeRegionList(FriendlyByteBuf buffer, List<String> regions) {
+            buffer.writeVarInt(Math.min(3, regions == null ? 0 : regions.size()));
+            if (regions != null) regions.stream().limit(3).forEach(region -> buffer.writeUtf(region, 32));
+        }
+        private static List<AutonomyCandidateState> readAutonomyCandidates(FriendlyByteBuf buffer) {
+            int size = Math.max(0, Math.min(4, buffer.readVarInt()));
+            List<AutonomyCandidateState> values = new ArrayList<>(size);
+            for (int i = 0; i < size; i++) values.add(new AutonomyCandidateState(buffer));
+            return List.copyOf(values);
+        }
+        private static List<String> readRegionList(FriendlyByteBuf buffer) {
+            int size = Math.max(0, Math.min(3, buffer.readVarInt()));
+            List<String> values = new ArrayList<>(size);
+            for (int i = 0; i < size; i++) values.add(buffer.readUtf(32));
+            return List.copyOf(values);
+        }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            dev.kusyaka.elections_mod.client.ClientEvents.updateAutonomyState(this);
+        }
+    }
+
     public record OpenSetupS2CPacket(boolean showStart) {
         public OpenSetupS2CPacket() { this(true); }
         public OpenSetupS2CPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean()); }
@@ -258,6 +385,31 @@ public final class ModNetwork {
     public record OpenParliamentS2CPacket() {
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             dev.kusyaka.elections_mod.client.ClientEvents.requestScreen("parliament");
+        }
+    }
+
+    public record OpenElectionMenuS2CPacket(String presidentialDate, long daysUntilPresidential,
+                                           boolean presidentialActive, boolean presidentialRegistrationOpen,
+                                           String parliamentDate, boolean parliamentPending,
+                                           boolean parliamentActive, boolean parliamentCompleted) {
+        public OpenElectionMenuS2CPacket(FriendlyByteBuf buffer) {
+            this(buffer.readUtf(16), buffer.readVarLong(), buffer.readBoolean(), buffer.readBoolean(),
+                    buffer.readUtf(16), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean());
+        }
+        public void encode(FriendlyByteBuf buffer) {
+            buffer.writeUtf(presidentialDate, 16);
+            buffer.writeVarLong(daysUntilPresidential);
+            buffer.writeBoolean(presidentialActive);
+            buffer.writeBoolean(presidentialRegistrationOpen);
+            buffer.writeUtf(parliamentDate, 16);
+            buffer.writeBoolean(parliamentPending);
+            buffer.writeBoolean(parliamentActive);
+            buffer.writeBoolean(parliamentCompleted);
+        }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            dev.kusyaka.elections_mod.client.ClientEvents.requestElectionMenu(presidentialDate,
+                    daysUntilPresidential, presidentialActive, presidentialRegistrationOpen,
+                    parliamentDate, parliamentPending, parliamentActive, parliamentCompleted);
         }
     }
 
@@ -318,6 +470,64 @@ public final class ModNetwork {
     public record OpenRatingS2CPacket() {
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             dev.kusyaka.elections_mod.client.ClientEvents.requestScreen("rating");
+        }
+    }
+    public record OpenNewsS2CPacket(CompoundTag directory, boolean notificationsEnabled) {
+        public OpenNewsS2CPacket(FriendlyByteBuf buffer) {
+            this(readNewsDirectory(buffer), buffer.readBoolean());
+        }
+        private static CompoundTag readNewsDirectory(FriendlyByteBuf buffer) {
+            CompoundTag value = buffer.readNbt();
+            return value == null ? new CompoundTag() : value;
+        }
+        public void encode(FriendlyByteBuf buffer) {
+            buffer.writeNbt(directory);
+            buffer.writeBoolean(notificationsEnabled);
+        }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            dev.kusyaka.elections_mod.client.ClientEvents.updateNews(directory, notificationsEnabled);
+        }
+    }
+
+    public record SetNewsNotificationsC2SPacket(boolean enabled) {
+        public SetNewsNotificationsC2SPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean()); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(enabled); }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null) WorldCalendar.get(player.level()).setNewsNotifications(player, enabled);
+        }
+    }
+
+    public record OpenPublicityS2CPacket(boolean dailyAvailable, boolean campaignAvailable,
+                                         boolean dailyWindowOpen, boolean campaignWindowOpen,
+                                         long daysUntilDaily, long daysUntilCampaign, int rating) {
+        public OpenPublicityS2CPacket(FriendlyByteBuf buffer) {
+            this(buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(),
+                    buffer.readVarLong(), buffer.readVarLong(), buffer.readVarInt());
+        }
+        public void encode(FriendlyByteBuf buffer) {
+            buffer.writeBoolean(dailyAvailable);
+            buffer.writeBoolean(campaignAvailable);
+            buffer.writeBoolean(dailyWindowOpen);
+            buffer.writeBoolean(campaignWindowOpen);
+            buffer.writeVarLong(daysUntilDaily);
+            buffer.writeVarLong(daysUntilCampaign);
+            buffer.writeVarInt(rating);
+        }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            dev.kusyaka.elections_mod.client.ClientEvents.updatePublicityMenu(this);
+        }
+    }
+
+    public record PublicityActionC2SPacket(boolean campaign, int actionIndex) {
+        public PublicityActionC2SPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean(), buffer.readVarInt()); }
+        public void encode(FriendlyByteBuf buffer) {
+            buffer.writeBoolean(campaign);
+            buffer.writeVarInt(actionIndex);
+        }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null) WorldCalendar.get(player.level()).setPublicityAction(player, campaign, actionIndex);
         }
     }
     /** action: 0 toggle opposition, 1 propose coalition, 2 leave coalition. */

@@ -18,7 +18,6 @@ public class ParliamentElectionScreen extends Screen {
 
     @Override public void tick() {
         age++;
-        if (age > 60 && !ClientEvents.parliamentaryElectionActive) onClose();
     }
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {

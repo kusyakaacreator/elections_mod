@@ -27,11 +27,11 @@ public class StartMenuScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.save_settings"), button -> {
             try {
                 int seats = Integer.parseInt(parliamentSeatsInput.getValue());
-                if (seats < 120 || seats > 350) throw new NumberFormatException();
+                if (seats < 40 || seats > 650) throw new NumberFormatException();
                 ModNetwork.setParliamentSeats(seats);
                 seatsError = "";
             } catch (NumberFormatException exception) {
-                seatsError = "120–350";
+                seatsError = "40–650";
             }
         }).bounds(width / 2 + 2, height / 2 + 16, 82, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.start"), button ->

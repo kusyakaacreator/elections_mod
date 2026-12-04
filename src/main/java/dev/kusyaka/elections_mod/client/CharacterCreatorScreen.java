@@ -2,6 +2,7 @@ package dev.kusyaka.elections_mod.client;
 
 import dev.kusyaka.elections_mod.data.PoliticalData;
 import dev.kusyaka.elections_mod.data.PortraitData;
+import dev.kusyaka.elections_mod.data.NationElectionData;
 import dev.kusyaka.elections_mod.client.NationFlags;
 import dev.kusyaka.elections_mod.network.ModNetwork;
 import net.minecraft.client.gui.GuiGraphics;
@@ -25,7 +26,7 @@ public class CharacterCreatorScreen extends Screen {
     private int surnameIndex;
     private int ideologyIndex;
     private int age = 35;
-    private String governmentSystem = "presidential_parliamentary";
+    private String governmentSystem = NationElectionData.forNation(PoliticalData.Nation.RUSSIA).defaultGovernmentSystem();
     private final boolean returnToStart;
     private EditBox partyName;
     private Button nationButton;
@@ -156,10 +157,11 @@ public class CharacterCreatorScreen extends Screen {
 
     public void selectNation(PoliticalData.Nation selectedNation) {
         this.nation = selectedNation;
+        this.governmentSystem = NationElectionData.forNation(selectedNation).defaultGovernmentSystem();
         if (governmentSystemButton != null) {
             governmentSystemButton.visible = selectedNation != PoliticalData.Nation.USA;
         }
-        if (selectedNation == PoliticalData.Nation.USA) governmentSystem = "presidential_parliamentary";
+        if (governmentSystemButton != null) governmentSystemButton.setMessage(governmentSystemLabel());
         nameIndex = surnameIndex = ideologyIndex = 0;
         ensurePortrait();
         if (partyName != null) setGeneratedParty();

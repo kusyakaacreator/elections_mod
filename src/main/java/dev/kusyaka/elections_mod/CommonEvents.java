@@ -1,10 +1,14 @@
 package dev.kusyaka.elections_mod;
 
+import dev.kusyaka.elections_mod.client.NationFlags;
+import dev.kusyaka.elections_mod.data.PoliticalData;
 import dev.kusyaka.elections_mod.network.ModNetwork;
 import dev.kusyaka.elections_mod.network.ModNetwork.OpenSetupS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.WorldSyncS2CPacket;
 import dev.kusyaka.elections_mod.world.WorldCalendar;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -31,14 +35,15 @@ public class CommonEvents {
                 player.getPersistentData().put("elections_mod_profile", legacyProfile);
             }
         }
-        if (storedProfile.getInt("prPendingCount") > 0) {
-            storedProfile.putBoolean("prPromptSent", false);
-            calendar.setPlayerProfile(player.getUUID(), storedProfile);
-            player.getPersistentData().put("elections_mod_profile", storedProfile.copy());
-        }
         if (player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
+            // Reconcile the player file with canonical world-saved profile data after loading.
+            CompoundTag canonicalProfile = calendar.playerProfile(player.getUUID());
+            if (canonicalProfile.getBoolean("complete")) {
+                player.getPersistentData().put("elections_mod_profile", canonicalProfile.copy());
+            }
             calendar.ensurePoliticalRoster(player);
         }
+        player.refreshTabListName();
         ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(calendar.formattedDate(), calendar.speed(),
                 calendar.electionActive(), calendar.secondRound(), calendar.electionTicks(), calendar.candidates(),
                 calendar.nextElectionDate(), calendar.daysUntilElection(), calendar.electionInviteTicks(),
@@ -50,10 +55,41 @@ public class CommonEvents {
                 player.getPersistentData().getCompound("elections_mod_profile").getString("portrait"), calendar.yugoslaviaSplit()));
         calendar.sendParliamentState(player);
         calendar.sendReferendumIfEligible(player);
+        calendar.sendAutonomyState(player, true);
         if (!player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
             ModNetwork.sendToPlayer(player, new OpenSetupS2CPacket(!storedProfile.getBoolean("retired")));
         } else {
             calendar.sendPendingDecisions(player);
+        }
+    }
+
+
+    @SubscribeEvent
+    public void onTabListNameFormat(PlayerEvent.TabListNameFormat event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        CompoundTag profile = WorldCalendar.get(player.level()).playerProfile(player.getUUID());
+        if (!profile.getBoolean("complete")) return;
+
+        final PoliticalData.Nation nation;
+        try {
+            nation = PoliticalData.Nation.valueOf(profile.getString("nation"));
+        } catch (IllegalArgumentException exception) {
+            return;
+        }
+
+        Component originalName = event.getDisplayName();
+        if (originalName == null) originalName = player.getDisplayName();
+        Component flag = Component.literal(String.valueOf(NationFlags.tabGlyph(nation)))
+                .withStyle(style -> style.withFont(NationFlags.tabFont()));
+        event.setDisplayName(Component.empty().append(flag).append(Component.literal(" ")).append(originalName));
+    }
+
+    @SubscribeEvent
+    public void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        CompoundTag profile = player.getPersistentData().getCompound("elections_mod_profile");
+        if (profile.getBoolean("complete")) {
+            WorldCalendar.get(player.level()).persistPlayerProfile(player.getUUID(), profile);
         }
     }
 

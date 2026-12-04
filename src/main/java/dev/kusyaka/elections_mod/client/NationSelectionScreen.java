@@ -30,7 +30,7 @@ public final class NationSelectionScreen extends Screen {
         int rowHeight = Math.max(16, Math.min(22, (bottom - top) / 18));
         int rowGap = 2;
         int rows = Math.max(1, (bottom - top + rowGap) / (rowHeight + rowGap));
-        List<PoliticalData.Nation> nationList = PoliticalData.selectableNations(ClientEvents.yugoslaviaSplit);
+        List<PoliticalData.Nation> nationList = PoliticalData.selectableNations(ClientEvents.yugoslaviaSplit, java.util.Set.copyOf(ClientEvents.independentRegions));
         int count = nationList.size();
         int columns = (count + rows - 1) / rows;
         int gap = 8;
