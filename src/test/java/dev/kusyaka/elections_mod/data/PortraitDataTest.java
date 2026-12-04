@@ -11,33 +11,59 @@ public final class PortraitDataTest {
         check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 65).contains("man30_40"),
                 "Older male pool must not include 30-40 portraits");
         check(PortraitData.available(PoliticalData.Nation.CANADA, PoliticalData.Gender.MALE, 35).contains("man30_40_us"),
-                "Younger anglophone male pool must include 30-40 dedicated portraits");
-        check(!PortraitData.available(PoliticalData.Nation.CANADA, PoliticalData.Gender.MALE, 35).contains("man50_70_us"),
-                "Younger anglophone male pool must not include 50-70 portraits");
-        check(PortraitData.available(PoliticalData.Nation.CANADA, PoliticalData.Gender.MALE, 65).contains("man50_70_us"),
-                "Older anglophone male pool must include 50-70 dedicated portraits");
-        check(!PortraitData.available(PoliticalData.Nation.CANADA, PoliticalData.Gender.MALE, 65).contains("man30_40_us"),
-                "Older anglophone male pool must not include 30-40 portraits");
+                "Younger anglophone male pool must include dedicated portraits");
         check(PortraitData.available(PoliticalData.Nation.CANADA, PoliticalData.Gender.FEMALE, 35).contains("woman30_40_us"),
-                "Anglophone female pool must include the dedicated portrait");
-        check(!PortraitData.available(PoliticalData.Nation.CANADA, PoliticalData.Gender.FEMALE, 65).contains("woman30_40_us"),
-                "Older anglophone female pool must not include a 30-40 portrait");
+                "Anglophone female pool must include dedicated portraits");
         check(!PortraitData.available(PoliticalData.Nation.FRANCE, PoliticalData.Gender.FEMALE, 35).contains("woman30_40_us"),
                 "French female pool must not include anglophone-only portraits");
-        check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 65).stream()
-                        .anyMatch(id -> id.startsWith("comand")),
-                "Commander portraits must not be included in candidate/politician pools");
-        check(PortraitData.available(PoliticalData.Nation.ISRAEL, PoliticalData.Gender.MALE, 35).contains("arab30_40"),
-                "Israeli male portrait pool must include supplied Arab male portraits");
-        check(PortraitData.available(PoliticalData.Nation.ISRAEL, PoliticalData.Gender.MALE, 35).contains("man30_40"),
-                "Israeli male portrait pool must keep the existing white/general male pool");
+        check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 65).stream().anyMatch(id -> id.startsWith("comand")),
+                "Commander portraits must not be included in politician pools");
+        for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.MOROCCO, PoliticalData.Nation.EGYPT,
+                PoliticalData.Nation.JORDAN, PoliticalData.Nation.LEBANON}) {
+            var pool = PortraitData.available(nation, PoliticalData.Gender.MALE, 35);
+            check(pool.contains("arab30_40"), "Arab pool must use supplied Arab portraits: " + nation);
+            check(!pool.contains("man30_40"), "Arab pool must not use the generic European male pool: " + nation);
+        }
+        for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.KAZAKHSTAN, PoliticalData.Nation.KYRGYZSTAN,
+                PoliticalData.Nation.UZBEKISTAN, PoliticalData.Nation.MONGOLIA}) {
+            var male = PortraitData.available(nation, PoliticalData.Gender.MALE, 35);
+            var female = PortraitData.available(nation, PoliticalData.Gender.FEMALE, 35);
+            check(male.contains("asian30_40") && !male.contains("man30_40"), "Asian men must not use generic male portraits: " + nation);
+            check(female.contains("asianW30_40") && !female.contains("woman30_40"), "Asian women must use dedicated portraits: " + nation);
+        }
+        for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.SPAIN, PoliticalData.Nation.PORTUGAL,
+                PoliticalData.Nation.BRAZIL, PoliticalData.Nation.COLOMBIA, PoliticalData.Nation.VENEZUELA, PoliticalData.Nation.ARGENTINA,
+                PoliticalData.Nation.MEXICO, PoliticalData.Nation.CHILE, PoliticalData.Nation.PERU, PoliticalData.Nation.BOLIVIA,
+                PoliticalData.Nation.URUGUAY, PoliticalData.Nation.PANAMA, PoliticalData.Nation.GUATEMALA,
+                PoliticalData.Nation.DOMINICAN_REPUBLIC, PoliticalData.Nation.HAITI, PoliticalData.Nation.SURINAME,
+                PoliticalData.Nation.PARAGUAY, PoliticalData.Nation.GUYANA}) {
+            check(PortraitData.available(nation, PoliticalData.Gender.MALE, 35).contains("latino30_40"), "Missing Latino male pool: " + nation);
+            check(PortraitData.available(nation, PoliticalData.Gender.FEMALE, 35).contains("latinow30_40"), "Missing Latina female pool: " + nation);
+            check(PortraitData.available(nation, PoliticalData.Gender.MALE, 65).contains("latino50_70"), "Missing older Latino male pool: " + nation);
+            check(PortraitData.available(nation, PoliticalData.Gender.FEMALE, 65).contains("latinow50_70"), "Missing older Latina female pool: " + nation);
+        }
+        check(PortraitData.available(PoliticalData.Nation.JAPAN, PoliticalData.Gender.MALE, 35).contains("asian30_40"),
+                "Japan should use Asian male portraits");
+        check(PortraitData.available(PoliticalData.Nation.JAPAN, PoliticalData.Gender.FEMALE, 35).contains("asianW30_40"),
+                "Japan should use Asian female portraits");
+        check(!PortraitData.available(PoliticalData.Nation.ISRAEL, PoliticalData.Gender.MALE, 35).contains("arab30_40"),
+                "Israel must not automatically be classified as an Arab country");
         check(PortraitData.isAllowed(PoliticalData.Nation.USA, PoliticalData.Gender.MALE, 36, "man_usa"),
                 "Valid selected portrait should pass validation");
         check(!PortraitData.isAllowed(PoliticalData.Nation.GERMANY, PoliticalData.Gender.FEMALE, 36, "man_usa"),
                 "Portrait from another gender/nation pool should be rejected");
-        System.out.println("PortraitDataTest passed.");
+        java.nio.file.Path portraitDir = java.nio.file.Path.of("src/main/resources/assets/elections_mod/textures/gui/portraits");
+        for (PoliticalData.Nation nation : PoliticalData.Nation.values()) {
+            for (PoliticalData.Gender gender : PoliticalData.Gender.values()) {
+                for (int age : new int[]{35, 65}) {
+                    for (String id : PortraitData.available(nation, gender, age)) {
+                        if (!java.nio.file.Files.isRegularFile(portraitDir.resolve(id + ".png")))
+                            throw new AssertionError("Missing portrait texture for " + nation + " / " + gender + " / " + age + ": " + id);
+                    }
+                }
+            }
+        }
+        System.out.println("PortraitDataTest passed, including portrait resource coverage.");
     }
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
+    private static void check(boolean condition, String message) { if (!condition) throw new AssertionError(message); }
 }

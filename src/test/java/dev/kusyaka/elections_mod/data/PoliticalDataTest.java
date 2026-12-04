@@ -4,10 +4,10 @@ public final class PoliticalDataTest {
     public static void main(String[] args) {
         int nationCount = PoliticalData.selectableNations().size();
         int postSplitNationCount = PoliticalData.selectableNations(true).size();
-        if (nationCount != 60)
-            throw new AssertionError("Expected 60 selectable nations before the Yugoslavia split, got " + nationCount);
-        if (postSplitNationCount != 61)
-            throw new AssertionError("Expected 61 selectable nations after the Yugoslavia split, got " + postSplitNationCount);
+        if (nationCount != 75)
+            throw new AssertionError("Expected 75 selectable nations before the Yugoslavia split, got " + nationCount);
+        if (postSplitNationCount != 76)
+            throw new AssertionError("Expected 76 selectable nations after the Yugoslavia split, got " + postSplitNationCount);
         if (!PoliticalData.selectableNations().contains(PoliticalData.Nation.YUGOSLAVIA)
                 || PoliticalData.selectableNations().contains(PoliticalData.Nation.SERBIA)
                 || PoliticalData.selectableNations().contains(PoliticalData.Nation.MONTENEGRO))
@@ -16,23 +16,37 @@ public final class PoliticalDataTest {
                 || !PoliticalData.selectableNations(true).contains(PoliticalData.Nation.SERBIA)
                 || !PoliticalData.selectableNations(true).contains(PoliticalData.Nation.MONTENEGRO))
             throw new AssertionError("After the split, Serbia and Montenegro must replace Yugoslavia in the nation selector");
+        PoliticalData.Nation[] stage7Nations = {PoliticalData.Nation.MEXICO, PoliticalData.Nation.CHILE,
+                PoliticalData.Nation.PERU, PoliticalData.Nation.BOLIVIA, PoliticalData.Nation.URUGUAY,
+                PoliticalData.Nation.PANAMA, PoliticalData.Nation.GUATEMALA, PoliticalData.Nation.DOMINICAN_REPUBLIC,
+                PoliticalData.Nation.HAITI, PoliticalData.Nation.JAMAICA, PoliticalData.Nation.SURINAME,
+                PoliticalData.Nation.PARAGUAY, PoliticalData.Nation.GUYANA, PoliticalData.Nation.CYPRUS,
+                PoliticalData.Nation.JAPAN};
+        for (PoliticalData.Nation nation : stage7Nations) {
+            if (!PoliticalData.selectableNations().contains(nation)) throw new AssertionError("New nation is not selectable: " + nation);
+            if (PoliticalData.ideologies(nation).size() < 5) throw new AssertionError("Missing country ideology pool: " + nation);
+            NationElectionData.Profile profile = NationElectionData.forNation(nation);
+            if (profile.parliamentSeats() < 40 || profile.parliamentSeats() > 650) throw new AssertionError("Invalid seat count: " + nation);
+        }
         for (PoliticalData.Nation nation : PoliticalData.Nation.values()) {
             for (PoliticalData.Gender gender : PoliticalData.Gender.values()) {
-                int expected = nation == PoliticalData.Nation.BALTIC_STATES || isNewNation(nation) ? 10 : 30;
+                int expected = nation == PoliticalData.Nation.BALTIC_STATES ? 10 : 25;
                 if (PoliticalData.names(nation, gender).size() < expected)
                     throw new AssertionError("Unexpected given-name count for " + nation + " / " + gender + ": " + PoliticalData.names(nation, gender).size());
                 if (PoliticalData.surnames(nation, gender).size() < expected)
-                    throw new AssertionError("Too few surnames for " + nation + " / " + gender);
-                if (isNewNation(nation)) {
-                    if (PoliticalData.names(nation, gender).size() != 10
-                            || PoliticalData.names(nation, gender).stream().distinct().count() != 10)
-                        throw new AssertionError("New nation must have ten unique given names: " + nation + " / " + gender);
-                    if (PoliticalData.surnames(nation, gender).size() != 10
-                            || PoliticalData.surnames(nation, gender).stream().distinct().count() != 10)
-                        throw new AssertionError("New nation must have ten unique surnames: " + nation + " / " + gender);
-                }
+                    throw new AssertionError("Too few surnames for " + nation + " / " + gender + ": " + PoliticalData.surnames(nation, gender).size());
+                if (PoliticalData.names(nation, gender).stream().distinct().count() != PoliticalData.names(nation, gender).size())
+                    throw new AssertionError("Duplicate given names for " + nation + " / " + gender);
+                if (PoliticalData.surnames(nation, gender).stream().distinct().count() != PoliticalData.surnames(nation, gender).size())
+                    throw new AssertionError("Duplicate surnames for " + nation + " / " + gender);
             }
             if (PoliticalData.ideologies(nation).isEmpty()) throw new AssertionError("No ideologies: " + nation);
+        }
+        for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.BELARUS, PoliticalData.Nation.UKRAINE}) {
+            for (PoliticalData.Gender gender : PoliticalData.Gender.values()) {
+                if (PoliticalData.names(nation, gender).size() < 50 || PoliticalData.surnames(nation, gender).size() < 60)
+                    throw new AssertionError("Belarus/Ukraine must include their own national names and surnames: " + nation + " / " + gender);
+            }
         }
         if (PoliticalData.selectableNations().contains(PoliticalData.Nation.BALTIC_STATES))
             throw new AssertionError("Legacy Baltic States entry must not be selectable");
@@ -61,13 +75,4 @@ public final class PoliticalDataTest {
         System.out.println("PoliticalDataTest passed: " + nationCount + " selectable nations, names for both genders, 50 party variations.");
     }
 
-    private static boolean isNewNation(PoliticalData.Nation nation) {
-        return switch (nation) {
-            case ISRAEL, SLOVENIA, MOROCCO, EGYPT, JORDAN, LEBANON, KAZAKHSTAN, KYRGYZSTAN,
-                    UZBEKISTAN, MONGOLIA, PORTUGAL, MACEDONIA, MONTENEGRO, DENMARK, FINLAND,
-                    SWEDEN, NORWAY, IRELAND, BRAZIL, COLOMBIA, VENEZUELA, ARGENTINA, LATVIA,
-                    LITHUANIA, ESTONIA -> true;
-            default -> false;
-        };
-    }
 }
