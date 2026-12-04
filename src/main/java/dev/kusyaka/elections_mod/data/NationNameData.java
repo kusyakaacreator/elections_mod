@@ -59,7 +59,7 @@ final class NationNameData {
                 "Adéla,Alena,Anna,Barbora,Daniela,Eliška,Eva,Hana,Helena,Jana,Karolína,Klára,Lenka,Linda,Lucie,Marie,Markéta,Martina,Michaela,Nela,Nikola,Petra,Radka,Simona,Soňa,Tereza,Veronika,Věra,Zuzana,Kristýna",
                 "Novák,Svoboda,Novotný,Dvořák,Černý,Procházka,Kučera,Veselý,Horák,Němec,Marek,Pospíšil,Hájek,Král,Jelínek,Růžička,Beneš,Fiala,Sedláček,Doležal,Zeman,Kolář,Navrátil,Čermák,Vaněk,Urban,Bláha,Kovář,Kříž,Šimek",
                 "Nováková,Svobodová,Novotná,Dvořáková,Černá,Procházková,Kučerová,Veselá,Horáková,Němcová,Marková,Pospíšilová,Hájková,Králová,Jelínková,Růžičková,Benešová,Fialová,Sedláčková,Doležalová,Zemanová,Kolářová,Navrátilová,Čermáková,Vaňková,Urbanová,Bláhová,Kovářová,Křížová,Šimková");
-            case SERBIA, CROATIA, BOSNIA_HERZEGOVINA -> common(
+            case SERBIA, CROATIA, BOSNIA_HERZEGOVINA, YUGOSLAVIA -> common(
                 "Aleksandar,Andrej,Ante,Božidar,Dejan,Filip,Goran,Ivan,Josip,Luka,Marko,Mario,Martin,Matija,Milan,Miloš,Mirko,Nikola,Ognjen,Petar,Predrag,Rade,Stefan,Stjepan,Tihomir,Tomislav,Vladimir,Vuk,Zoran,Željko",
                 "Ana,Anđela,Danica,Dragana,Ivana,Jelena,Josipa,Katarina,Kristina,Marija,Milena,Milica,Nada,Nina,Petra,Sanja,Sara,Snježana,Teodora,Valentina,Vesna, Zorana,Andrea,Barbara,Branka,Dubravka,Helena,Lucija,Maja,Tamara",
                 "Jovanović,Petrović,Nikolić,Marković,Đorđević,Stojanović,Ilić,Stanković,Pavlović,Popović,Kovačević,Horvat,Kovač,Babić,Marić,Novak,Božić,Perić,Balaž,Šarić,Hadžić,Delić,Mehmedović,Krstić,Mitrović,Radović,Tomić,Vuković,Antić,Šimić");
@@ -96,6 +96,106 @@ final class NationNameData {
                 "Aart,Adriaan,Arjan,Bas,Bram,Cornelis,Daan,Diederik,Dirk,Erik,Floris,Frank,Hendrik,Jacob,Jan,Jeroen,Johan,Joost,Lars,Lucas,Maarten,Mark,Matthijs,Max,Niels,Pieter,Robin,Thomas,Thijs,Willem",
                 "Anouk,Anne,Bente,Charlotte,Danielle,Emma,Femke,Fleur,Ilse,Iris,Isa,Johanna,Julia,Lieke,Lisa,Lotte,Maartje,Marieke,Marit,Merel,Michelle,Noor,Roos,Sanne,Saskia,Sophie,Stella,Tess,Veerle,Yara",
                 "De Jong,Jansen,De Vries,Van den Berg,Van Dijk,Bakker,Janssen,Visser,Smit,Meijer,De Boer,Mulder,De Groot,Bos, Vos,Peters,Hendriks,Van Leeuwen,Dekker,Brouwer,De Wit,Dijkstra,Smits,De Graaf,Van der Meer,Van der Linden,Kok,Jacobs,De Bruijn,Schouten");
+            case ISRAEL -> common(
+                "Avi,Noam,Eitan,David,Yonatan,Daniel,Itai,Amir,Shai,Uri",
+                "Yael,Noa,Miriam,Tamar,Avigail,Leah,Shira,Esther,Adi,Orly",
+                "Cohen,Levi,Mizrahi,Peretz,Biton,Avraham,Katz,Shapiro,Dayan,Ben-Ami");
+            case SLOVENIA -> common(
+                "Luka,Marko,Žan,Jan,Miha,Filip,Anže,Martin,Nejc,David",
+                "Nika,Eva,Lucija,Ajda,Živa,Anja, Sara,Maša,Petra,Katja",
+                "Novak,Horvat,Krajnc,Zupan,Kovac,Potočnik,Turk,Kos,Žagar,Božič");
+            case MOROCCO -> common(
+                "Mohammed,Youssef,Ahmed,Omar,Amine,Hamza,Mehdi,Karim,Anas,Rachid",
+                "Fatima,Amina,Salma,Meryem,Imane,Nour,Sara,Hajar,Samira,Leila",
+                "Alaoui,Bennani,El Amrani,Idrissi,Benali,Farah,Chraibi,Tazi,Saidi,El Fassi");
+            case EGYPT -> common(
+                "Ahmed,Mohamed,Omar,Mostafa,Youssef,Khaled,Amr,Tarek,Hassan,Mahmoud",
+                "Mariam,Nour,Salma,Farida,Habiba,Amira,Menna,Doha,Reem,Dina",
+                "Ahmed,Hassan,Hussein,Mostafa,Mahmoud,Abdelrahman,Saleh,Saad,El-Sayed,Farouk");
+            case JORDAN -> common(
+                "Omar,Ahmad,Yazan,Laith,Abdullah,Zaid,Ali,Hamza,Yousef,Tareq",
+                "Lina,Leen,Reem,Dana,Hala,Farah,Maya,Salma,Rana,Noor",
+                "Al-Majali,Al-Khalidi,Al-Rashdan,Al-Tal,Al-Husseini,Abu-Rumman,Al-Zoubi,Al-Omari,Al-Khatib,Al-Nsour");
+            case LEBANON -> common(
+                "Hadi,Karim,Charbel,Elie,Rami,Joseph,Anthony,Fadi,Nadim,Marwan",
+                "Maya,Nour,Lea,Carla,Zeina,Joelle,Michelle,Farah,Rita,Mirna",
+                "Khoury,Haddad,Nassar,Saliba,Saad,Farah,Gemayel,Aridi,Daou,Harb");
+            case KAZAKHSTAN -> common(
+                "Ayan,Alikhan,Daniyar,Arman,Timur,Nursultan,Erbol,Azamat,Adil,Miras",
+                "Aigerim,Dana,Aruzhan,Aliya,Kamila,Madina,Asel,Meruert,Karina,Tomiris",
+                "Nazarbayev,Tokayev,Suleimenov,Iskakov,Abdullin,Serik,Smagulov,Yesenov,Bekov,Akhmetov");
+            case KYRGYZSTAN -> common(
+                "Azamat,Bekzat,Erkin,Mirlan,Nursultan,Adilet,Emir,Islam,Tilek,Kanat",
+                "Aizada,Meerim,Asel,Begimai,Cholpon,Eliza,Janyl,Amina,Nuriza,Sezim",
+                "Sadykov,Osmonov,Isakov,Abdiev,Toktogulov,Asanov,Ergeshov,Imankulov,Jusupov,Mamytov");
+            case UZBEKISTAN -> common(
+                "Aziz,Bekzod,Diyor,Jamshid,Javohir,Miraziz,Oybek,Sanjar,Sardor,Timur",
+                "Madina,Malika,Nilufar,Sevara,Shahnoza,Aziza,Zarina,Farangiz,Umida,Maftuna",
+                "Karimov,Ismoilov,Abdullayev,Mirzaev,Yusupov,Rahimov,Toshmatov,Aliyev,Ergashev,Usmonov");
+            case MONGOLIA -> common(
+                "Bat,Temuulen,Bilguun,Enkh,Altan,Anar,Baatar,Ganbold,Khulan,Munkh",
+                "Nomin,Anu,Solongo,Enkhjin,Maral,Khulan,Oyuna,Sarantuya,Tsetseg,Enkhtuya",
+                "Batbayar,Erdene,Enkhbayar,Bold,Altangerel,Ganbold,Otgonbayar,Munkhbat,Batsaikhan,Nyam");
+            case PORTUGAL -> common(
+                "João,José,António,Francisco,Manuel,Pedro,Tiago,Diogo,Miguel,André",
+                "Maria,Ana,Inês,Beatriz,Leonor,Mariana,Matilde,Carolina,Sofia,Joana",
+                "Silva,Santos,Ferreira,Pereira,Oliveira,Costa,Rodrigues,Martins,Sousa,Fernandes");
+            case MACEDONIA -> common(
+                "Aleksandar,Stefan,Marko,Filip,David,Nikola,Dimitar,Petar,Bojan,Goran",
+                "Marija,Elena,Simona,Teodora,Kristina,Milena,Anastasija,Ivana,Jana,Biljana",
+                "Stojanovski,Trajkovski,Petrovski,Popov,Ilievski,Georgievski,Nikolovski,Mitrevski,Angelov,Naumov");
+            case MONTENEGRO -> common(
+                "Luka,Marko,Nikola,Petar,Stefan,Vuk,Andrija,Filip,Danilo,Miloš",
+                "Milica,Jelena,Marija,Anđela,Teodora,Anastasija,Sara,Petra,Isidora,Kristina",
+                "Popović,Jovanović,Petrović,Vuković,Radović,Kovačević,Đukanović,Bošković,Marković,Martinović");
+            case DENMARK -> common(
+                "William,Noah,Oscar,Carl,Lucas,Victor,Malthe,Oliver,Emil,Frederik",
+                "Clara,Freja,Emma,Ida,Alma,Anna,Sofie,Laura,Agnes,Josefine",
+                "Nielsen,Jensen,Hansen,Pedersen,Andersen,Christensen,Larsen,Sørensen,Rasmussen,Jørgensen");
+            case FINLAND -> common(
+                "Mikko,Juha,Matias,Elias,Onni,Eero,Antti,Tapio,Tuomas,Ilmari",
+                "Aino,Helmi,Aurora,Venla,Emma,Sofia,Anni,Ella,Emilia,Siiri",
+                "Korhonen,Virtanen,Mäkinen,Nieminen,Mäkelä,Hämäläinen,Laine,Heikkinen,Koskinen,Järvinen");
+            case SWEDEN -> common(
+                "Erik,Lars,Anders,Per,Johan,Karl,Oscar,William,Emil,Axel",
+                "Astrid,Elsa,Olivia,Alice,Maja,Linnea,Freja,Agnes,Ebba,Elin",
+                "Andersson,Johansson,Karlsson,Nilsson,Eriksson,Larsson,Olsson,Persson,Svensson,Gustafsson");
+            case NORWAY -> common(
+                "Lars,Anders,Ole,Jonas,Erik,Magnus,Olav,Henrik,Emil,Sverre",
+                "Nora,Ingrid,Emma,Thea,Anna,Ida,Linnea,Frida,Marte,Sigrid",
+                "Hansen,Johansen,Olsen,Larsen,Andersen,Nilsen,Pedersen,Kristiansen,Karlsen,Johnsen");
+            case IRELAND -> common(
+                "Seán,Patrick,Conor,Cian,James,Daniel,Michael,Declan,Liam,Eoin",
+                "Aoife,Saoirse,Niamh,Siobhán,Caoimhe,Maeve,Orla,Clodagh,Grace,Emily",
+                "Murphy,Kelly,Byrne,Ryan,O’Brien,Walsh,O’Sullivan,Doyle,McCarthy,Gallagher");
+            case BRAZIL -> common(
+                "João,Pedro,Lucas,Gabriel,Matheus,Rafael,Gustavo,Felipe,Bruno,Thiago",
+                "Maria,Ana,Julia,Beatriz,Mariana,Isabela,Laura,Luiza,Camila,Manuela",
+                "Silva,Santos,Oliveira,Souza,Rodrigues,Ferreira,Alves,Pereira,Lima,Gomes");
+            case COLOMBIA -> common(
+                "Santiago,Sebastián,Andrés,Juan,Carlos,David,Daniel,Nicolás,Samuel,Mateo",
+                "Valentina,Isabella,Mariana,Sofía,Lucía,Camila,Daniela,Manuela,María,Paula",
+                "Rodríguez,Gómez,García,López,Martínez,Hernández,González,Pérez,Sánchez,Ramírez");
+            case VENEZUELA -> common(
+                "José,Luis,Carlos,Andrés,Miguel,Alejandro,Daniel,Diego,Samuel,Jesús",
+                "María,Valentina,Camila,Daniela,Andrea,Isabella,Sofía, Gabriela,Paola,Victoria",
+                "González,Rodríguez,Pérez,García,Sánchez,Ramírez,Díaz,Álvarez,Castillo,Fernández");
+            case ARGENTINA -> common(
+                "Santiago,Tomás,Juan,Thiago,Benjamín,Matías,Nicolás,Facundo,Franco,Lucas",
+                "Martina,Valentina,Camila,Lucía,Sofía,Julieta,Emma,Pilar,Agustina,Milagros",
+                "González,Rodríguez,Gómez,Fernández,López,Díaz,Martínez,Pérez,Sánchez,Romero");
+            case LATVIA -> common(
+                "Jānis,Artūrs,Mārtiņš,Edgars,Roberts,Andris,Rihards,Kristaps,Kaspars,Emīls",
+                "Anna,Laura,Anastasija,Kristīne,Elīna,Inese,Ilze,Lauma,Alise,Maija",
+                "Bērziņš,Kalniņš,Ozoliņš,Liepiņš,Krūmiņš,Vanags,Jansons,Ozols,Galviņš,Ābols");
+            case LITHUANIA -> common(
+                "Matas,Jonas,Lukas,Nojus,Domas,Dominykas,Emilis,Augustas,Tomas,Arnas",
+                "Emilija,Austėja,Liepa,Amelija,Gabija,Patricija,Greta,Paulina,Monika,Karolina",
+                "Kazlauskas,Jankauskas,Petrauskas,Stankevičius,Žukauskas,Butkus,Paulauskas,Urbonas,Navickas,Sakalauskas");
+            case ESTONIA -> common(
+                "Markus,Martin,Andreas,Kristjan,Rasmus,Robin,Oliver,Henrik,Erik,Siim",
+                "Laura,Liis,Anna,Maarja,Grete,Katrin,Kadri,Kristiina,Elisabeth,Johanna",
+                "Tamm,Saar,Sepp,Mägi,Kask,Kukk,Rein,Lepik,Ilves,Kuusk");
             case BALTIC_STATES -> gendered(
                 "Andris,Arnas,Edgars,Erik,Janis,Jānis,Karlis,Kaspars,Marek,Martins",
                 "Aija,Elina,Inese,Laima,Liina,Līga,Māra,Maris,Reet,Zane",

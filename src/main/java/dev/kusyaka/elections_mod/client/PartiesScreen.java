@@ -141,6 +141,7 @@ public class PartiesScreen extends Screen {
     private String partyName(CompoundTag party) {
         if (party == null) return Component.translatable("parties.choose_party").getString();
         String id = party.getString("id");
+        if (id.startsWith("party.elections_mod.")) return Component.translatable(id).getString();
         String[] parts = id.split(":");
         if (parts.length == 3 && parts[0].equals("partyset")) {
             try {
@@ -338,6 +339,9 @@ public class PartiesScreen extends Screen {
     }
 
     private String newsArgument(String value) {
+        if (List.of("tatarstan", "catalonia", "republika_srpska", "montenegro", "scotland").contains(value)) {
+            return Component.translatable("region.elections_mod." + value).getString();
+        }
         CompoundTag party = findParty(value);
         return party == null ? value : partyName(party);
     }

@@ -48,11 +48,18 @@ public class ClientEvents {
     public static volatile int electionTicks;
     public static volatile List<CandidateState> candidates = List.of();
     public static volatile CompoundTag partyDirectory = new CompoundTag();
+    public static volatile boolean yugoslaviaSplit;
+    private static volatile String pendingReferendumRegion = "";
 
     public static void requestScreen(String screen) {
         if (screen.equals("setup") || screen.equals("creator")) pendingDecisions.clear();
         pendingScreen = screen;
     }
+    public static void requestReferendum(String region) {
+        pendingReferendumRegion = region == null ? "" : region;
+        pendingScreen = "referendum";
+    }
+
     public static void requestDecision(boolean campaign, int publicityChoice) {
         if (Minecraft.getInstance().screen instanceof DecisionScreen screen && screen.isCampaign() == campaign) return;
         if (pendingDecisions.stream().noneMatch(request -> request.campaign() == campaign)) {
@@ -80,6 +87,7 @@ public class ClientEvents {
         parliamentSeats = packet.parliamentSeats();
         playerFemale = packet.playerFemale();
         playerPortrait = packet.playerPortrait();
+        yugoslaviaSplit = packet.yugoslaviaSplit();
         officeRole = packet.officeRole();
         nextElectionDate = packet.nextElectionDate();
         daysUntilElection = packet.daysUntilElection();
@@ -111,6 +119,8 @@ public class ClientEvents {
     public void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         pendingScreen = "";
         pendingDecisions.clear();
+        pendingReferendumRegion = "";
+        yugoslaviaSplit = false;
         playerName = "";
         playerPortrait = "";
         electionActive = false;
@@ -144,6 +154,7 @@ public class ClientEvents {
             case "time" -> minecraft.setScreen(new TimeSpeedOverlay());
             case "rating" -> minecraft.setScreen(new RatingOverlay());
             case "parties" -> minecraft.setScreen(new PartiesScreen());
+            case "referendum" -> minecraft.setScreen(new ReferendumScreen(pendingReferendumRegion));
         }
     }
 

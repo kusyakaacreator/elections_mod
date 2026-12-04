@@ -41,6 +41,9 @@ public class VotingBoothBlock extends Block {
             WorldCalendar calendar = WorldCalendar.get(level);
             if (calendar.electionActive()) {
                 ModNetwork.sendToPlayer(serverPlayer, new ModNetwork.OpenElectionS2CPacket());
+            } else if (calendar.votingBoothLocked()) {
+                serverPlayer.sendSystemMessage(Component.translatable(
+                        "message.elections_mod.voting_locked", Component.literal(calendar.nextElectionDate())));
             } else if (!calendar.beginElection(serverPlayer) && !calendar.secondRound()) {
                 serverPlayer.sendSystemMessage(Component.translatable("message.elections_mod.not_election_time"));
             }

@@ -17,9 +17,27 @@ public final class PoliticalData {
         HUNGARY, ROMANIA, MOLDOVA, CZECHIA, SLOVAKIA,
         SERBIA, CROATIA, BOSNIA_HERZEGOVINA,
         GEORGIA, ARMENIA, TURKEY, GREECE, BULGARIA, AZERBAIJAN,
-        ALBANIA, NETHERLANDS, BALTIC_STATES
+        ALBANIA, NETHERLANDS,
+        ISRAEL, SLOVENIA, MOROCCO, EGYPT, JORDAN, LEBANON,
+        KAZAKHSTAN, KYRGYZSTAN, UZBEKISTAN, MONGOLIA, PORTUGAL,
+        MACEDONIA, MONTENEGRO, YUGOSLAVIA, DENMARK, FINLAND, SWEDEN, NORWAY, IRELAND,
+        BRAZIL, COLOMBIA, VENEZUELA, ARGENTINA, LATVIA, LITHUANIA, ESTONIA,
+        // Kept for old saves; no longer shown in the nation selector.
+        BALTIC_STATES
     }
     public enum Gender { MALE, FEMALE }
+
+    public static List<Nation> selectableNations() { return selectableNations(false); }
+
+    /** Before the 2006 Montenegro referendum, Serbia and Montenegro are represented by Yugoslavia. */
+    public static List<Nation> selectableNations(boolean yugoslaviaSplit) {
+        return java.util.Arrays.stream(Nation.values())
+                .filter(nation -> nation != Nation.BALTIC_STATES)
+                .filter(nation -> yugoslaviaSplit
+                        ? nation != Nation.YUGOSLAVIA
+                        : nation != Nation.SERBIA && nation != Nation.MONTENEGRO)
+                .toList();
+    }
 
     public static List<String> names(Nation nation, Gender gender) {
         if (nation == Nation.BELARUS || nation == Nation.UKRAINE) return names(Nation.RUSSIA, gender);
@@ -100,11 +118,41 @@ public final class PoliticalData {
     }
 
     public static List<String> ideologies(Nation nation) {
-        return nation == Nation.USA
-                ? List.of("republican_conservative", "republican_libertarian", "democrat_moderate", "democrat_progressive")
-                : List.of("liberalism", "socialism", "democracy", "populism", "green", "social_democracy",
+        if (nation == Nation.USA) {
+            return List.of("republican_conservative", "republican_libertarian",
+                    "democrat_moderate", "democrat_progressive");
+        }
+        if (nation == Nation.ISRAEL) {
+            return List.of("secular_centrism", "liberalism", "conservatism", "populism",
+                    "socialism", "religious_zionism", "national_conservatism",
+                    "national_liberalism", "social_democracy", "left_zionism",
+                    "ultraorthodox_conservatism");
+        }
+        if (isArabNation(nation)) {
+            java.util.ArrayList<String> ideologies = new java.util.ArrayList<>(List.of(
+                    "arab_socialism", "arab_liberalism", "arab_conservatism",
+                    "moderate_islamism", "arab_social_democracy", "arab_nationalism"));
+            if (nation != Nation.JORDAN) ideologies.add("shia_islamism");
+            if (nation == Nation.EGYPT) ideologies.add("salafism");
+            return List.copyOf(ideologies);
+        }
+        return List.of("liberalism", "socialism", "democracy", "populism", "green", "social_democracy",
                 "christian_democracy", "nationalism", "national_liberal", "social_liberal", "communism",
                 "conservatism", "right_populism", "left_populism", "centrism");
+    }
+
+    public static boolean isArabNation(Nation nation) {
+        return nation == Nation.MOROCCO || nation == Nation.EGYPT
+                || nation == Nation.JORDAN || nation == Nation.LEBANON;
+    }
+
+    /** Candidate ideology pool for the Israeli national election, including Arab party lists. */
+    public static List<String> electionIdeologies(Nation nation) {
+        if (nation != Nation.ISRAEL) return ideologies(nation);
+        return List.of("secular_centrism", "liberalism", "conservatism", "populism", "socialism",
+                "religious_zionism", "national_conservatism", "national_liberalism", "social_democracy",
+                "left_zionism", "ultraorthodox_conservatism", "arab_socialism", "arab_liberalism",
+                "arab_conservatism", "moderate_islamism", "arab_social_democracy", "arab_nationalism");
     }
 
     public static String randomParty(String ideology, Random random) {

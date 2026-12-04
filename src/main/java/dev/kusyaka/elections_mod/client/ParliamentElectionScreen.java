@@ -75,13 +75,15 @@ public class ParliamentElectionScreen extends Screen {
             String name = font.plainSubstrByWidth(party.leader(), textWidth);
             g.drawString(font, name, textX, rowY + 3, 0xFFEAF1F4, false);
             int pct = Math.round(party.support() * 100);
-            String detail = partyName(party.partyId()) + " · " + pct + "%";
+            String detail = Component.translatable("parliament.elections_mod.party_seats_detail",
+                    partyName(party.partyId()), pct, party.seats()).getString();
             g.drawString(font, font.plainSubstrByWidth(detail, textWidth), textX, rowY + 13, color, false);
         }
     }
 
     private String partyName(String id) {
         if (id == null || id.isBlank()) return "—";
+        if (id.startsWith("party.elections_mod.")) return Component.translatable(id).getString();
         if (!id.startsWith("partyset:")) return id;
         String[] parts = id.split(":");
         if (parts.length != 3) return id;

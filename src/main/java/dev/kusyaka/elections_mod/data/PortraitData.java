@@ -15,8 +15,18 @@ public final class PortraitData {
             "man30_40_16", "man30_40_17", "man30_40_18", "man30_40_19", "man30_40_20",
             "man30_40_21", "man30_40_22");
     private static final List<String> MALE_50_70 = List.of(
-            "man50_70", "man50_70_1", "man50_70_2", "man50_70_3", "man50_70_4",
-            "comand", "comand_1", "comand_2", "comand_3", "comand_4", "comand_5", "comand_6", "comand_7", "comand_8");
+            "man50_70", "man50_70_1", "man50_70_2", "man50_70_3", "man50_70_4");
+    // Commander artwork remains in the assets, but is deliberately excluded from politician pools.
+    private static final List<String> ARAB_MALE_30_40 = List.of("arab30_40", "arab30_40_1", "arab30_40_2",
+            "arab30_40_3", "arab30_40_4", "arab30_40_5", "arab30_40_6", "arab30_40_7", "arab30_40_8");
+    private static final List<String> ARAB_MALE_50_70 = List.of("arab50_70", "arab50_70_1", "arab50_70_2",
+            "arab50_70_3", "arab50_70_4", "arab50_70_5");
+    private static final List<String> ASIAN_MALE_30_40 = List.of("asian30_40", "asian30_40_1", "asian30_40_2",
+            "asian30_40_3", "asian30_40_4", "asian30_40_5", "asian30_40_6", "asian30_40_7");
+    private static final List<String> ASIAN_MALE_50_70 = List.of("asian50_70", "asian50_70_1", "asian50_70_2",
+            "asian50_70_3", "asian50_70_4", "asian50_70_5");
+    private static final List<String> ASIAN_FEMALE_30_40 = List.of("asianW30_40", "asianW30_40_1");
+    private static final List<String> ASIAN_FEMALE_50_70 = List.of("asianW50_70", "asianW50_70_1");
     private static final List<String> FEMALE_30_40 = List.of(
             "woman30_40", "woman30_40_1", "woman30_40_2", "woman30_40_3", "woman30_40_4");
     private static final List<String> FEMALE_50_70 = List.of(
@@ -36,9 +46,12 @@ public final class PortraitData {
             if (isAnglo(nation)) result.addAll(older ? ANGLO_MALE_50_70 : ANGLO_MALE_30_40);
             if (nation == PoliticalData.Nation.USA) result.addAll(USA_MALE);
             if (nation == PoliticalData.Nation.RUSSIA) result.addAll(RUSSIA_MALE);
+            if (isArab(nation)) result.addAll(older ? ARAB_MALE_50_70 : ARAB_MALE_30_40);
+            if (isAsian(nation)) result.addAll(older ? ASIAN_MALE_50_70 : ASIAN_MALE_30_40);
         } else {
             result.addAll(older ? FEMALE_50_70 : FEMALE_30_40);
             if (isAnglo(nation) && !older) result.addAll(ANGLO_FEMALE_30_40);
+            if (isAsian(nation)) result.addAll(older ? ASIAN_FEMALE_50_70 : ASIAN_FEMALE_30_40);
         }
         return List.copyOf(result);
     }
@@ -55,6 +68,15 @@ public final class PortraitData {
     public static String fallback(PoliticalData.Nation nation, boolean female, int age) {
         return random(nation, female ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE,
                 age, new Random((nation.name() + female + age).hashCode()));
+    }
+
+    private static boolean isArab(PoliticalData.Nation nation) {
+        return PoliticalData.isArabNation(nation) || nation == PoliticalData.Nation.ISRAEL;
+    }
+
+    private static boolean isAsian(PoliticalData.Nation nation) {
+        return nation == PoliticalData.Nation.KAZAKHSTAN || nation == PoliticalData.Nation.KYRGYZSTAN
+                || nation == PoliticalData.Nation.UZBEKISTAN || nation == PoliticalData.Nation.MONGOLIA;
     }
 
     private static boolean isAnglo(PoliticalData.Nation nation) {
