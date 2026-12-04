@@ -3,7 +3,19 @@ package dev.kusyaka.elections_mod.data;
 public final class PoliticalDataTest {
     public static void main(String[] args) {
         int nationCount = PoliticalData.selectableNations().size();
-        if (nationCount != 61) throw new AssertionError("Expected 61 selectable nations, got " + nationCount);
+        int postSplitNationCount = PoliticalData.selectableNations(true).size();
+        if (nationCount != 60)
+            throw new AssertionError("Expected 60 selectable nations before the Yugoslavia split, got " + nationCount);
+        if (postSplitNationCount != 61)
+            throw new AssertionError("Expected 61 selectable nations after the Yugoslavia split, got " + postSplitNationCount);
+        if (!PoliticalData.selectableNations().contains(PoliticalData.Nation.YUGOSLAVIA)
+                || PoliticalData.selectableNations().contains(PoliticalData.Nation.SERBIA)
+                || PoliticalData.selectableNations().contains(PoliticalData.Nation.MONTENEGRO))
+            throw new AssertionError("Before the split, Yugoslavia must replace Serbia and Montenegro in the nation selector");
+        if (PoliticalData.selectableNations(true).contains(PoliticalData.Nation.YUGOSLAVIA)
+                || !PoliticalData.selectableNations(true).contains(PoliticalData.Nation.SERBIA)
+                || !PoliticalData.selectableNations(true).contains(PoliticalData.Nation.MONTENEGRO))
+            throw new AssertionError("After the split, Serbia and Montenegro must replace Yugoslavia in the nation selector");
         for (PoliticalData.Nation nation : PoliticalData.Nation.values()) {
             for (PoliticalData.Gender gender : PoliticalData.Gender.values()) {
                 int expected = nation == PoliticalData.Nation.BALTIC_STATES || isNewNation(nation) ? 10 : 30;
