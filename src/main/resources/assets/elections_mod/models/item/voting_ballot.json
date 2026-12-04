@@ -1,39 +1,4 @@
 {
-  "textures": {
-    "paper": "minecraft:block/white_wool",
-    "seal": "minecraft:block/red_wool",
-    "particle": "minecraft:block/white_wool"
-  },
-  "elements": [
-    {
-      "from": [4, 2, 7],
-      "to": [12, 14, 9],
-      "faces": {
-        "north": {"texture":"#paper"},
-        "east": {"texture":"#paper"},
-        "south": {"texture":"#paper"},
-        "west": {"texture":"#paper"},
-        "up": {"texture":"#paper"},
-        "down": {"texture":"#paper"}
-      }
-    },
-    {
-      "from": [6, 8, 6],
-      "to": [10, 10, 7],
-      "faces": {
-        "north": {"texture":"#seal"},
-        "east": {"texture":"#seal"},
-        "south": {"texture":"#seal"},
-        "west": {"texture":"#seal"},
-        "up": {"texture":"#seal"},
-        "down": {"texture":"#seal"}
-      }
-    }
-  ],
-  "display": {
-    "thirdperson_righthand": {"rotation":[0,-90,55],"translation":[0,4,1],"scale":[0.85,0.85,0.85]},
-    "firstperson_righthand": {"rotation":[0,-90,25],"translation":[1.13,3.2,1.13],"scale":[0.68,0.68,0.68]},
-    "gui": {"rotation":[25,45,0],"scale":[1.05,1.05,1.05]},
-    "ground": {"translation":[0,2,0],"scale":[0.75,0.75,0.75]}
-  }
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "elections_mod:item/voting_ballot" }
 }

@@ -1,9 +1,9 @@
 {
   "textures": {
-    "wood": "minecraft:block/spruce_planks",
-    "curtain": "minecraft:block/red_wool",
-    "top": "minecraft:block/oak_planks",
-    "particle": "minecraft:block/spruce_planks"
+    "wood": "elections_mod:block/voting_booth",
+    "curtain": "elections_mod:block/voting_booth",
+    "top": "elections_mod:block/voting_booth",
+    "particle": "elections_mod:block/voting_booth"
   },
   "elements": [
     { "from": [1, 0, 1], "to": [3, 15, 15], "faces": { "north": {"texture":"#wood"}, "east":{"texture":"#wood"}, "south":{"texture":"#wood"}, "west":{"texture":"#wood"}, "up":{"texture":"#wood"}, "down":{"texture":"#wood"} } },
