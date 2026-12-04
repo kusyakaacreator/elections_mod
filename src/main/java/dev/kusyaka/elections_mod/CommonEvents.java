@@ -43,7 +43,8 @@ public class CommonEvents {
                 calendar.officeRole(), player.getPersistentData().getCompound("elections_mod_profile").getString("name"),
                 player.getPersistentData().getCompound("elections_mod_profile").getInt("age"),
                 player.getPersistentData().getCompound("elections_mod_profile").getBoolean("female"),
-                calendar.rating(player.getUUID()), calendar.parliamentSeatCount()));
+                calendar.rating(player.getUUID()), calendar.parliamentSeatCount(),
+                player.getPersistentData().getCompound("elections_mod_profile").getString("portrait")));
         calendar.sendParliamentState(player);
         if (!player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
             ModNetwork.sendToPlayer(player, new OpenSetupS2CPacket(!storedProfile.getBoolean("retired")));

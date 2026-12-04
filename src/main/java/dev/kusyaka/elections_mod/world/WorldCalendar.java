@@ -646,7 +646,7 @@ public class WorldCalendar extends SavedData {
         CompoundTag profile = playerProfiles.get(player.getUUID());
         if (profile == null || !profile.getBoolean("complete")) return;
         if (politicalParties.isEmpty() || !politicalRosterNation.equals(profile.getString("nation"))) {
-            generatePoliticalRoster(profile, player.getRandom());
+            generatePoliticalRoster(profile, new Random(player.getRandom().nextLong()));
         } else {
             syncPlayerParty(profile);
         }
