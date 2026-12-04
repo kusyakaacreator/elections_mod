@@ -1,10 +1,10 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.5.2`.
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.6.2` (stage 1).
 
 ## Version history
 
-The mod version sequence started at `0.1.0`; the current source update is `0.5.2`. The Gradle archive version and generated mod metadata use this value.
+The mod version sequence started at `0.1.0`; the current source update is `0.6.2` (stage 1). The Gradle archive version and generated mod metadata use this value.
 
 ## Build
 
@@ -18,9 +18,9 @@ The distributable jar is written to `build/libs/`. ForgeGradle downloads Minecra
 
 ## Current gameplay
 
-On a player's first join to a world, character setup appears. Profiles and the world calendar are saved. The New Life item opens the creator again. The calendar begins on 01.01.2000; the time controller supports pause and x1–x5 (x1 advances one calendar day per real minute; x5 advances five days per real minute. Calendar updates run once per server tick with a duplicate-tick guard).
+On a player's first join to a world, character setup appears. Profiles and the world calendar are saved. The New Life item opens the creator again. The calendar begins on 01.01.2000; the time controller supports pause and x1–x4 (x1 advances one calendar day per real minute; x4 advances four days per real minute. Calendar updates run once per server tick with a duplicate-tick guard).
 
-Use the Voting block to register for the election. Nominations remain open for ten seconds, allowing several players to join; the election then starts. At a scheduled date this window opens automatically, and if no one registers the next election is four years later. During each round, click a candidate in the election screen to vote once; reopen the screen using the Voting block. A vote adds up to two percentage points, capped at 100%, with other shares reduced if necessary. Polls start at 0%; a candidate wins at 45%, otherwise the top two advance to a runoff on the next simulated day.
+Use the Voting block to register for the election. Nominations remain open for ten seconds, allowing several players to join; the election then starts. At a scheduled date this window opens automatically, and if no one registers the next election is four years later. During each round, click a candidate in the election screen to vote once; reopen the screen using the Voting block. A vote adds up to two percentage points, capped at 100%, with other shares reduced if necessary. Polls start at 0%; a candidate can finish the first round early at 45%, while the runoff early-finish threshold is 58%; otherwise the round ends when its timer expires.
 
 Thirty days before the scheduled election, players can select five campaign promises to improve their candidate's appeal. Twice a year each player receives a publicity choice, which randomly increases or decreases their approval rating. Use the Rating item to view approval. Characters age each year and leave politics between ages 68 and 77, after which the player creates a new character. Candidate incidents are rare, with a 0.5% chance per candidate at the start of each round.
 
@@ -77,3 +77,13 @@ Some larger systems requested for a future update are not part of 0.5.1: three-y
 ## Verification boundary for 0.5.2
 
 JSON locale files, model JSON, item/block texture dimensions, Java 17 compilation of the standalone political data and referendum math, and a targeted pure-Java smoke check are validated. The full JUnit suite, a complete ForgeGradle build, and an in-game test still need to run through GitHub Actions in a Java 17 / Forge 47.2.0 environment with dependencies available.
+
+
+## Update 0.6.2 — stage 1 (calendar and election core)
+
+- Removed the x5 time-speed option. The controller now offers pause and x1–x4; older saves with x5 are safely migrated to x4.
+- The calendar date no longer advances while a parliamentary election is active. The parliamentary election countdown continues, so the vote can finish without the in-game date moving.
+- Starting a new life resets the shared political timeline to 01.01.2000, clears the partial-day timer, returns speed to x1, and restores the chamber size to the default 180 seats. The new character's first birthday is recalculated from the reset date.
+- The second-round early-finish threshold is now 58% instead of 45%. If the round reaches its timer limit first, the leading candidate still wins.
+
+This is the first stage of 0.6.2, not the complete feature list requested for the update. A full Forge build and in-game test still need to run in GitHub Actions because Gradle 8.8 cannot be downloaded in this environment.

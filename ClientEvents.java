@@ -4,6 +4,7 @@ import dev.kusyaka.elections_mod.network.ModNetwork.CandidateState;
 import dev.kusyaka.elections_mod.network.ModNetwork.WorldSyncS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.ParliamentSyncS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.ParliamentPartyState;
+import dev.kusyaka.elections_mod.network.ModNetwork.OpenPublicityS2CPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -29,8 +30,14 @@ public class ClientEvents {
     public static volatile int rating = 50;
     public static volatile int parliamentSeats = 180;
     public static volatile boolean parliamentaryElectionActive;
+    public static volatile boolean parliamentaryElectionPending;
+    public static volatile boolean parliamentaryElectionCompleted;
     public static volatile int parliamentaryElectionTicks;
     public static volatile String parliamentaryElectionDate = "01.01.2000";
+    public static volatile String electionMenuPresidentialDate = "01.01.2004";
+    public static volatile long electionMenuDaysUntilPresidential;
+    public static volatile boolean electionMenuPresidentialActive;
+    public static volatile boolean electionMenuPresidentialRegistrationOpen;
     public static volatile List<ParliamentPartyState> parliamentParties = List.of();
     public static volatile String challengeOpponent = "";
     public static volatile int challengeOpponentSupport;
@@ -48,12 +55,44 @@ public class ClientEvents {
     public static volatile int electionTicks;
     public static volatile List<CandidateState> candidates = List.of();
     public static volatile CompoundTag partyDirectory = new CompoundTag();
+    public static volatile CompoundTag newsDirectory = new CompoundTag();
+    public static volatile boolean newsNotificationsEnabled = true;
+    public static volatile boolean dailyPublicityAvailable;
+    public static volatile boolean campaignPublicityAvailable;
+    public static volatile boolean dailyPublicityWindowOpen;
+    public static volatile boolean campaignPublicityWindowOpen;
+    public static volatile long daysUntilDailyPublicity;
+    public static volatile long daysUntilCampaignPublicity;
+    public static volatile int publicityRating = 50;
+    public static volatile boolean yugoslaviaSplit;
+    private static volatile String pendingReferendumRegion = "";
 
     public static void requestScreen(String screen) {
         if (screen.equals("setup") || screen.equals("creator")) pendingDecisions.clear();
         pendingScreen = screen;
     }
+    public static void requestElectionMenu(String presidentialDate, long daysUntilPresidential,
+                                           boolean presidentialActive, boolean presidentialRegistrationOpen,
+                                           String parliamentDate, boolean parliamentPending,
+                                           boolean parliamentActive, boolean parliamentCompleted) {
+        electionMenuPresidentialDate = presidentialDate == null ? "—" : presidentialDate;
+        electionMenuDaysUntilPresidential = Math.max(0, daysUntilPresidential);
+        electionMenuPresidentialActive = presidentialActive;
+        electionMenuPresidentialRegistrationOpen = presidentialRegistrationOpen;
+        parliamentaryElectionDate = parliamentDate == null ? "—" : parliamentDate;
+        parliamentaryElectionPending = parliamentPending;
+        parliamentaryElectionActive = parliamentActive;
+        parliamentaryElectionCompleted = parliamentCompleted;
+        pendingScreen = "elections";
+    }
+
+    public static void requestReferendum(String region) {
+        pendingReferendumRegion = region == null ? "" : region;
+        pendingScreen = "referendum";
+    }
+
     public static void requestDecision(boolean campaign, int publicityChoice) {
+        if (!campaign) return; // Legacy random PR prompts are disabled in 0.6.2.
         if (Minecraft.getInstance().screen instanceof DecisionScreen screen && screen.isCampaign() == campaign) return;
         if (pendingDecisions.stream().noneMatch(request -> request.campaign() == campaign)) {
             pendingDecisions.add(new DecisionRequest(campaign, publicityChoice));
@@ -69,6 +108,23 @@ public class ClientEvents {
         partyDirectory = directory == null ? new CompoundTag() : directory.copy();
     }
 
+    public static void updateNews(CompoundTag directory, boolean notificationsEnabled) {
+        newsDirectory = directory == null ? new CompoundTag() : directory.copy();
+        newsNotificationsEnabled = notificationsEnabled;
+        if (!(Minecraft.getInstance().screen instanceof NewsScreen)) pendingScreen = "news";
+    }
+
+    public static void updatePublicityMenu(OpenPublicityS2CPacket packet) {
+        dailyPublicityAvailable = packet.dailyAvailable();
+        campaignPublicityAvailable = packet.campaignAvailable();
+        dailyPublicityWindowOpen = packet.dailyWindowOpen();
+        campaignPublicityWindowOpen = packet.campaignWindowOpen();
+        daysUntilDailyPublicity = Math.max(0, packet.daysUntilDaily());
+        daysUntilCampaignPublicity = Math.max(0, packet.daysUntilCampaign());
+        publicityRating = Math.max(0, Math.min(100, packet.rating()));
+        pendingScreen = "publicity";
+    }
+
     private record DecisionRequest(boolean campaign, int publicityChoice) {}
 
     public static void updateWorld(WorldSyncS2CPacket packet) {
@@ -80,6 +136,7 @@ public class ClientEvents {
         parliamentSeats = packet.parliamentSeats();
         playerFemale = packet.playerFemale();
         playerPortrait = packet.playerPortrait();
+        yugoslaviaSplit = packet.yugoslaviaSplit();
         officeRole = packet.officeRole();
         nextElectionDate = packet.nextElectionDate();
         daysUntilElection = packet.daysUntilElection();
@@ -101,6 +158,7 @@ public class ClientEvents {
 
     public static void updateParliament(ParliamentSyncS2CPacket packet) {
         parliamentaryElectionActive = packet.active();
+        parliamentaryElectionCompleted = !packet.active() && !packet.parties().isEmpty();
         parliamentaryElectionTicks = packet.ticks();
         parliamentSeats = packet.seats();
         parliamentaryElectionDate = packet.date();
@@ -111,12 +169,25 @@ public class ClientEvents {
     public void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         pendingScreen = "";
         pendingDecisions.clear();
+        pendingReferendumRegion = "";
+        yugoslaviaSplit = false;
         playerName = "";
         playerPortrait = "";
         electionActive = false;
         candidates = List.of();
         partyDirectory = new CompoundTag();
+        newsDirectory = new CompoundTag();
+        newsNotificationsEnabled = true;
+        dailyPublicityAvailable = false;
+        campaignPublicityAvailable = false;
+        dailyPublicityWindowOpen = false;
+        campaignPublicityWindowOpen = false;
+        daysUntilDailyPublicity = 0;
+        daysUntilCampaignPublicity = 0;
+        publicityRating = 50;
         parliamentaryElectionActive = false;
+        parliamentaryElectionPending = false;
+        parliamentaryElectionCompleted = false;
         parliamentaryElectionTicks = 0;
         parliamentParties = List.of();
     }
@@ -140,10 +211,14 @@ public class ClientEvents {
             case "creator" -> minecraft.setScreen(new CharacterCreatorScreen(false));
             case "election" -> minecraft.setScreen(new ElectionScreen());
             case "parliament" -> minecraft.setScreen(new ParliamentElectionScreen());
+            case "elections" -> minecraft.setScreen(new ElectionsMenuScreen());
             case "challenge" -> minecraft.setScreen(new ElectionChallengeScreen());
             case "time" -> minecraft.setScreen(new TimeSpeedOverlay());
             case "rating" -> minecraft.setScreen(new RatingOverlay());
             case "parties" -> minecraft.setScreen(new PartiesScreen());
+            case "news" -> minecraft.setScreen(new NewsScreen());
+            case "publicity" -> minecraft.setScreen(new PublicityScreen());
+            case "referendum" -> minecraft.setScreen(new ReferendumScreen(pendingReferendumRegion));
         }
     }
 

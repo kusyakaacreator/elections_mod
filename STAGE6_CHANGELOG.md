@@ -1,28 +1,30 @@
-# elections_mod — Stage 6: portrait integration and localization pass
+# Elections Mod 0.6.2 — Stage 6: Autonomy elections and secession
 
-## Included
+## Implemented
 
-- Imported all 52 PNG portrait files from the supplied `skins.zip` into `assets/elections_mod/textures/gui/portraits/`.
-- Normalized every portrait to a 210×210 RGBA PNG, preserving its aspect ratio and centering it on a transparent square so all GUI texture calls use consistent UV dimensions.
-- Added `PortraitData`, which selects eligible portraits by gender and the available age groups (30–40 / 50–70), and uses the provided country-specific portraits where the pack supplies them: USA, Russia, and English-speaking countries.
-- Added a portrait selector to character creation. Changing nation, gender, or age revalidates the current choice; the randomize action also selects a portrait. The server validates the selected portrait against the character's nation/gender/age pool before saving it.
-- Added portrait IDs to player profiles, AI leaders, party leader/deputy/successor records, election candidates, parliamentary results, and the client sync packets. The network protocol version is now 10.
-- Added a save migration that supplies valid portraits to older player profiles, AI leaders, parties, and saved candidates which do not yet have a portrait or have an ineligible ID.
-- Replaced placeholder faces with the saved portrait in the character creator, election candidate list, parliament election screen, political directory, and player HUD.
-- Added a portrait localization label to all seven locale files and completed the remaining German, Spanish, Italian, and Polish legacy UI/news/PR strings. Identical spellings retained are international terms and proper country names.
-- Added `PortraitDataTest` and wired it into Gradle `check`.
+- Added recurring four-candidate autonomy elections for Crimea (host: Ukraine, every 5 years), Gagauzia (host: Moldova, every 4 years), and Vojvodina (host: Yugoslavia/Serbia, every 4 years).
+- Every autonomy ballot is generated with exactly four candidates. One candidate is always self-nominated and explicitly campaigns for independence; the other three represent regionalism, social reform, and continued union/conservatism.
+- Autonomy election candidates receive names, age/gender data, portraits, and individual support percentages generated for the host country's profile.
+- Added a two-week election period. The winning candidate is determined by support share; if the independence candidate wins, the region is permanently marked independent in the world save and receives an independence news entry and chat announcement.
+- Players with a profile in the relevant host country can endorse one candidate once per autonomy election. The endorsement increases the chosen candidate's support by four percentage points, redistributing the remaining support proportionally while keeping the total at 100%.
+- If the independence candidate does not win, the next election is scheduled on the four-/five-year cycle. Once a region becomes independent, its autonomy election cycle stops.
+- Added an autonomy election screen showing the four candidates, their portraits, positions, support, next election date, influence status, and post-independence switch button.
+- Added the "Switch to [new republic]" action. It changes the player's nation/profile, updates the saved player profile, and regenerates the political roster for the new republic when no other player remains in the former host country.
+- Crimea, Gagauzia, and Vojvodina remain hidden in the nation selector until their corresponding region is independent. Independent-region state is synchronized to all clients, including players who have not completed character setup, so new players can select a newly independent republic.
+- Added flag textures for Crimea, Gagauzia, and Vojvodina so the new republics render correctly in the nation picker.
+- Preserved the existing optional Montenegro independence event and the 2006 Yugoslavia-to-Serbia transition. When that transition occurs, any Vojvodina election is retargeted from Yugoslavia to Serbia without losing its candidate/support state.
+- Added complete autonomy-election, candidate platform, region/nation, news, and message translations to all seven locale files.
+- Bumped the network protocol to 15 for the expanded autonomy-state packet, which now separately carries all independent regions and regions the current player may switch to.
+- Added unit tests for four-candidate support math, autonomy-to-host mappings and election intervals, and nation-picker unlock behavior.
 
-## Verification
+## Verification completed
 
-- `PoliticalDataTest` passed (37 nation entries, gender-specific name pools, and 50 party-name endings).
-- `PortraitDataTest` passed (gender/country/age eligibility and fallback cases).
-- `VoteMathTest` passed.
-- `ParliamentMathTest` passed.
-- All 52 portrait PNGs were verified and confirmed as 210×210 RGBA resources; every portrait identifier used by `PortraitData` has a matching file.
-- All seven locale JSON files parse successfully and contain the same 386 keys.
-- A full Forge build and in-game smoke test are still pending. This environment cannot download the configured Gradle 8.8 distribution from `services.gradle.org`, so the mod JAR has not been compiled or verified in Minecraft here.
+- Pure-Java smoke tests passed for the Crimea, Gagauzia, Serbia/Vojvodina, and Yugoslavia/Vojvodina mappings, 4-point influence redistribution, total-support normalization, and winner selection.
+- All seven locale JSON files parse and contain every new autonomy-related key.
+- All three new flag resources exist and are 96x64 PNG files.
+- Network serialization order for the two independent-region lists is mirrored in packet encode/decode.
+- Source-level checks confirm the region election always generates four candidates and marks only the fourth candidate as self-nominated/separatist.
 
+## Not verified in this environment
 
-## Release version
-
-This source package is version `0.5.0`; the version sequence began at `0.1.0`.
+- A full Forge/Gradle build and in-game multiplayer smoke test could not be run because Gradle 8.8 and the Forge dependencies are not available in the local cache, and the environment cannot reach the Gradle distribution service. The packaged source should be validated by the user's GitHub Actions workflow before treating the build as successful.

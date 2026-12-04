@@ -1,21 +1,27 @@
-# elections_mod — Stage 5: nations, names, party names, and languages
+# elections_mod 0.6.2 — Stage 5: national portraits, names, flags and New Life texture
 
 ## Included
 
-- Added selectable nations: Belarus, Ukraine, Australia, Canada, New Zealand, United Kingdom, Germany, Spain, Italy, Poland, French-/German-speaking Switzerland, French-/German-speaking Belgium, French-/German-speaking Luxembourg, Austria, Hungary, Romania, Moldova, Czechia, Slovakia, Serbia, Croatia, Bosnia and Herzegovina, Georgia, Armenia, Türkiye, Greece, Bulgaria, Azerbaijan, Albania, Netherlands, and Baltic States.
-- Replaced the old three-nation cycle with one ordered Nation selector that cycles through the full catalog.
-- Added German (`de_de`), Spanish (`es_es`), Italian (`it_it`), and Polish (`pl_pl`) locale resources. Nation names, character-creator fields, ideologies, and generated party names are localized in these files; some older screens and event text still use the English fallback and are marked for the final localization pass. Existing Russian, English, and French resources include every nation label and all 50 party-name endings.
-- Added regional name data for all new nation groups. English-speaking countries reuse the English pool; Belarus and Ukraine reuse the Russian pool; French-/German-speaking Switzerland, Belgium, and Luxembourg use the corresponding French/German pools; Austria uses the German pool.
-- The Baltic States dataset has 10 male and 10 female first names and 10 male / 10 female surnames. Other regional pools provide 30 male and 30 female given names and 30 family names.
-- Party name generation now chooses among 50 localized endings per ideology.
-- Widened the nation network field from 8 to 40 UTF characters and validate nation IDs through the enum.
-- Political candidate generation now uses the selected nation instead of silently falling back to Russia for most nations.
-- Added an ordered nation picker screen that lists all 37 options, and made nation-key generation locale-independent.
-- Updated the network protocol to version 9 and widened the nation field to 40 characters.
-- Added a standalone PoliticalDataTest and wired it into Gradle `check`.
+- Imported all 21 images from the user-provided `skins3.zip` into `assets/elections_mod/textures/gui/portraits/`.
+- Normalized imported portrait textures to 210×210 RGBA, preserving the original pixel-art appearance and centering them on transparent canvases.
+- Added dedicated male/female and age-specific Latino portrait pools for Spain, Portugal, Brazil, Colombia, Venezuela and Argentina.
+- Corrected portrait filtering so Morocco, Egypt, Jordan and Lebanon use only the supplied Arab male portraits instead of mixing in the generic European male pool.
+- Corrected Central Asian portrait filtering for Kazakhstan, Kyrgyzstan, Uzbekistan and Mongolia. Male and female pools now use the supplied Asian portraits without mixing in generic European portraits.
+- Removed the automatic Arab portrait classification from Israel; Israel uses its regular nation pool rather than being treated as an Arab country by default.
+- Expanded every previously small ten-entry country pool to at least 25 unique male names, 25 unique female names and 25 unique surnames. Countries that already had larger pools were left intact.
+- Added ten distinct Belarusian male names, ten Belarusian female names and twenty Belarusian surname variants; Belarus keeps its existing shared Slavic pool as well.
+- Added ten distinct Ukrainian male names, ten Ukrainian female names and twenty Ukrainian surnames; Ukraine keeps its existing shared Slavic pool as well.
+- Deduplicated regional CSV pools while parsing to prevent repeated names and surnames from being selected.
+- Recreated all 63 current flag textures in a consistent clean 96×64 layout with corrected base colors, stripe proportions and simplified national emblems suitable for the small in-game selector. Federal Republic of Yugoslavia now uses the 2000-era blue-white-red tricolor rather than the former SFRY red-star flag.
+- Corrected flag resource aliases for French-/German-speaking Belgium, Luxembourg and Switzerland; legacy Baltic States saves continue to resolve to the Estonia flag.
+- Replaced the `New Life` item texture with a pixel-art doorway/light icon matching the palette and visual style of the other inventory items.
+- Expanded `PoliticalDataTest` and `PortraitDataTest` to cover the larger pools, dedicated Belarusian/Ukrainian additions, cultural portrait filtering and existence of every portrait resource referenced by the selector.
 
 ## Verification
 
-- `PoliticalDataTest` compiled with Java 17 and passed: all 37 nation entries return the expected gender-specific given-name counts (30, or 10 for Baltic States), surname pools are populated, and all 50 party-name endings are reachable.
-- All seven language JSON files parsed successfully and contain 37 nation labels plus 50 party-name endings.
-- Pending in this environment: the full Forge build still requires Gradle 8.8 and its Forge/Minecraft dependencies. The standalone data test can be compiled and run with JDK 17 without Forge dependencies.
+- `PoliticalDataTest` passed: 60 selectable nations in the pre-Yugoslavia-split state, 61 after the split, with at least 25 unique names for each gender and 25 unique surnames for every selectable nation; Belarus and Ukraine include their dedicated additions.
+- `PortraitDataTest` passed: Arab, Central Asian and Latino pools are age/gender appropriate, nonmatching generic portraits are excluded where dedicated packs exist, and every portrait ID referenced by every nation/gender/age pool resolves to a PNG file.
+- All 106 portrait PNG resources were verified as 210×210 RGBA images.
+- All 63 flag PNG resources were verified as 96×64 images; flag aliases used by the Nation enum were checked for matching files.
+- The New Life item texture was verified as a 16×16 RGBA PNG.
+- A full Forge/Gradle build and in-game smoke test remain pending because this environment cannot download the configured Gradle 8.8 distribution and Forge/Minecraft dependencies from the network.

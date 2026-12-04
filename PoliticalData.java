@@ -17,12 +17,35 @@ public final class PoliticalData {
         HUNGARY, ROMANIA, MOLDOVA, CZECHIA, SLOVAKIA,
         SERBIA, CROATIA, BOSNIA_HERZEGOVINA,
         GEORGIA, ARMENIA, TURKEY, GREECE, BULGARIA, AZERBAIJAN,
-        ALBANIA, NETHERLANDS, BALTIC_STATES
+        ALBANIA, NETHERLANDS,
+        ISRAEL, SLOVENIA, MOROCCO, EGYPT, JORDAN, LEBANON,
+        KAZAKHSTAN, KYRGYZSTAN, UZBEKISTAN, MONGOLIA, PORTUGAL,
+        MACEDONIA, MONTENEGRO, YUGOSLAVIA, DENMARK, FINLAND, SWEDEN, NORWAY, IRELAND,
+        BRAZIL, COLOMBIA, VENEZUELA, ARGENTINA, LATVIA, LITHUANIA, ESTONIA,
+        // Kept for old saves; no longer shown in the nation selector.
+        BALTIC_STATES
     }
     public enum Gender { MALE, FEMALE }
 
+    public static List<Nation> selectableNations() { return selectableNations(false); }
+
+    /** Before the 2006 Montenegro referendum, Serbia and Montenegro are represented by Yugoslavia. */
+    public static List<Nation> selectableNations(boolean yugoslaviaSplit) {
+        return java.util.Arrays.stream(Nation.values())
+                .filter(nation -> nation != Nation.BALTIC_STATES)
+                .filter(nation -> yugoslaviaSplit
+                        ? nation != Nation.YUGOSLAVIA
+                        : nation != Nation.SERBIA && nation != Nation.MONTENEGRO)
+                .toList();
+    }
+
     public static List<String> names(Nation nation, Gender gender) {
-        if (nation == Nation.BELARUS || nation == Nation.UKRAINE) return names(Nation.RUSSIA, gender);
+        if (nation == Nation.BELARUS) return append(names(Nation.RUSSIA, gender), gender == Gender.MALE
+                ? List.of("Аляксандр", "Алесь", "Андрэй", "Арцём", "Барыс", "Вадзім", "Валерый", "Віктар", "Дзмітрый", "Ігар")
+                : List.of("Алена", "Анастасія", "Вольга", "Ганна", "Кацярына", "Ірына", "Ларыса", "Людміла", "Марыя", "Наталля"));
+        if (nation == Nation.UKRAINE) return append(names(Nation.RUSSIA, gender), gender == Gender.MALE
+                ? List.of("Андрій", "Богдан", "Володимир", "Віталій", "Дмитро", "Іван", "Ігор", "Максим", "Михайло", "Олександр", "Мирослав")
+                : List.of("Анастасія", "Валентина", "Ганна", "Дарина", "Катерина", "Леся", "Людмила", "Марія", "Наталія", "Оксана", "Зоряна", "Соломія"));
         if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return names(Nation.USA, gender);
         if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return names(Nation.FRANCE, gender);
         if (nation != Nation.RUSSIA && nation != Nation.USA && nation != Nation.FRANCE) return NationNameData.names(nation, gender);
@@ -61,7 +84,12 @@ public final class PoliticalData {
     }
 
     public static List<String> surnames(Nation nation, Gender gender) {
-        if (nation == Nation.BELARUS || nation == Nation.UKRAINE) return surnames(Nation.RUSSIA, gender);
+        if (nation == Nation.BELARUS) return append(surnames(Nation.RUSSIA, gender), gender == Gender.MALE
+                ? List.of("Іваноў", "Каваленка", "Сідарэнка", "Краўчанка", "Ганчар", "Бяляеў", "Казлоў", "Мельнік", "Пятроў", "Мароз", "Жукоўскі", "Савіцкі", "Бандарэнка", "Лук'янаў", "Кісялёў", "Навіцкі", "Раманоўскі", "Шаўчэнка", "Ярмоленка", "Кавальчук")
+                : List.of("Іванова", "Каваленка", "Сідарэнка", "Краўчанка", "Ганчар", "Бяляева", "Казлова", "Мельнік", "Пятрова", "Мароз", "Жукоўская", "Савіцкая", "Бандарэнка", "Лук'янава", "Кісялёва", "Навіцкая", "Раманоўская", "Шаўчэнка", "Ярмоленка", "Кавальчук"));
+        if (nation == Nation.UKRAINE) return append(surnames(Nation.RUSSIA, gender), List.of(
+                "Шевченко", "Коваленко", "Бондаренко", "Бойко", "Ткаченко", "Кравченко", "Мельник", "Ковальчук", "Поліщук", "Мороз",
+                "Савченко", "Петренко", "Гриценко", "Лисенко", "Романюк", "Олійник", "Павлюк", "Козак", "Сидоренко", "Мазур"));
         if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return surnames(Nation.USA, gender);
         if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return surnames(Nation.FRANCE, gender);
         if (nation != Nation.RUSSIA && nation != Nation.USA && nation != Nation.FRANCE) return NationNameData.surnames(nation, gender);
@@ -99,12 +127,48 @@ public final class PoliticalData {
                 "Ferguson", "Gardner", "Henderson", "Hunter", "Kennedy");
     }
 
+    private static List<String> append(List<String> base, List<String> additions) {
+        java.util.ArrayList<String> combined = new java.util.ArrayList<>(base);
+        for (String value : additions) if (!combined.contains(value)) combined.add(value);
+        return List.copyOf(combined);
+    }
+
     public static List<String> ideologies(Nation nation) {
-        return nation == Nation.USA
-                ? List.of("republican_conservative", "republican_libertarian", "democrat_moderate", "democrat_progressive")
-                : List.of("liberalism", "socialism", "democracy", "populism", "green", "social_democracy",
+        if (nation == Nation.USA) {
+            return List.of("republican_conservative", "republican_libertarian",
+                    "democrat_moderate", "democrat_progressive");
+        }
+        if (nation == Nation.ISRAEL) {
+            return List.of("secular_centrism", "liberalism", "conservatism", "populism",
+                    "socialism", "religious_zionism", "national_conservatism",
+                    "national_liberalism", "social_democracy", "left_zionism",
+                    "ultraorthodox_conservatism");
+        }
+        if (isArabNation(nation)) {
+            java.util.ArrayList<String> ideologies = new java.util.ArrayList<>(List.of(
+                    "arab_socialism", "arab_liberalism", "arab_conservatism",
+                    "moderate_islamism", "arab_social_democracy", "arab_nationalism"));
+            if (nation != Nation.JORDAN) ideologies.add("shia_islamism");
+            if (nation == Nation.EGYPT) ideologies.add("salafism");
+            return List.copyOf(ideologies);
+        }
+        return List.of("liberalism", "socialism", "democracy", "populism", "green", "social_democracy",
                 "christian_democracy", "nationalism", "national_liberal", "social_liberal", "communism",
                 "conservatism", "right_populism", "left_populism", "centrism");
+    }
+
+    public static boolean isArabNation(Nation nation) {
+        return nation == Nation.MOROCCO || nation == Nation.EGYPT
+                || nation == Nation.JORDAN || nation == Nation.LEBANON;
+    }
+
+    /** Candidate ideology pool for the Israeli national election, including Arab party lists. */
+    public static List<String> electionIdeologies(Nation nation) {
+        if (nation != Nation.ISRAEL) return ideologies(nation);
+        return List.of("secular_centrism", "liberalism", "conservatism", "populism", "socialism",
+                "religious_zionism", "national_conservatism", "national_liberalism", "social_democracy",
+                "left_zionism", "ultraorthodox_conservatism", "arab_socialism", "arab_liberalism",
+                "arab_conservatism", "moderate_islamism", "arab_social_democracy", "arab_nationalism");
     }
 
     public static String randomParty(String ideology, Random random) {

@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'dev.kusyaka.elections_mod'
-version = '0.5.2'
+version = '0.6.2'
 base.archivesName = 'elections_mod'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -99,3 +99,12 @@ tasks.register('portraitDataTest', JavaExec) {
     mainClass = 'dev.kusyaka.elections_mod.data.PortraitDataTest'
 }
 check.dependsOn portraitDataTest
+
+
+// Stage 7 country election presets are a main-style smoke test, so wire it into CI explicitly.
+tasks.register('nationElectionDataTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.kusyaka.elections_mod.data.NationElectionDataTest'
+}
+check.dependsOn nationElectionDataTest

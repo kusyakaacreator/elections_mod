@@ -31,10 +31,8 @@ public class CommonEvents {
                 player.getPersistentData().put("elections_mod_profile", legacyProfile);
             }
         }
-        if (storedProfile.getInt("prPendingCount") > 0) {
-            storedProfile.putBoolean("prPromptSent", false);
-            calendar.setPlayerProfile(player.getUUID(), storedProfile);
-            player.getPersistentData().put("elections_mod_profile", storedProfile.copy());
+        if (player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
+            calendar.ensurePoliticalRoster(player);
         }
         ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(calendar.formattedDate(), calendar.speed(),
                 calendar.electionActive(), calendar.secondRound(), calendar.electionTicks(), calendar.candidates(),
@@ -43,8 +41,10 @@ public class CommonEvents {
                 calendar.officeRole(), player.getPersistentData().getCompound("elections_mod_profile").getString("name"),
                 player.getPersistentData().getCompound("elections_mod_profile").getInt("age"),
                 player.getPersistentData().getCompound("elections_mod_profile").getBoolean("female"),
-                calendar.rating(player.getUUID()), calendar.parliamentSeatCount()));
+                calendar.rating(player.getUUID()), calendar.parliamentSeatCount(),
+                player.getPersistentData().getCompound("elections_mod_profile").getString("portrait"), calendar.yugoslaviaSplit()));
         calendar.sendParliamentState(player);
+        calendar.sendReferendumIfEligible(player);
         if (!player.getPersistentData().getCompound("elections_mod_profile").getBoolean("complete")) {
             ModNetwork.sendToPlayer(player, new OpenSetupS2CPacket(!storedProfile.getBoolean("retired")));
         } else {
@@ -53,10 +53,10 @@ public class CommonEvents {
     }
 
     @SubscribeEvent
-    public void onLevelTick(TickEvent.LevelTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.level instanceof net.minecraft.server.level.ServerLevel level
-                && level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
-            WorldCalendar.get(level).tick(level);
-        }
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        net.minecraft.server.MinecraftServer server = event.getServer();
+        net.minecraft.server.level.ServerLevel overworld = server.overworld();
+        WorldCalendar.get(overworld).tick(overworld);
     }
 }
