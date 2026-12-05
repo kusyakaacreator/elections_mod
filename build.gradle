@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'dev.kusyaka.elections_mod'
-version = '0.6.2'
+version = '0.6.3'
 base.archivesName = 'elections_mod'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -108,3 +108,18 @@ tasks.register('nationElectionDataTest', JavaExec) {
     mainClass = 'dev.kusyaka.elections_mod.data.NationElectionDataTest'
 }
 check.dependsOn nationElectionDataTest
+
+
+tasks.register('calendarRateMathTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.kusyaka.elections_mod.world.CalendarRateMathTest'
+}
+check.dependsOn calendarRateMathTest
+
+tasks.register('parliamentColorsTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.kusyaka.elections_mod.data.ParliamentColorsTest'
+}
+check.dependsOn parliamentColorsTest

@@ -15,10 +15,8 @@ public final class ModCreativeTabs {
     public static final RegistryObject<CreativeModeTab> ELECTIONS = TABS.register("elections",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.elections_mod.main"))
-                    .icon(() -> new ItemStack(ModItems.VOTING_BOOTH.get()))
+                    .icon(() -> new ItemStack(ModItems.ELECTIONS.get()))
                     .displayItems((parameters, output) -> {
-                        output.accept(ModItems.VOTING_BOOTH.get());
-                        output.accept(ModItems.VOTING_BALLOT.get());
                         output.accept(ModItems.TIME_CONTROLLER.get());
                         output.accept(ModItems.RATING.get());
                         output.accept(ModItems.PARTIES.get());

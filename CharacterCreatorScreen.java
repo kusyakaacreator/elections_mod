@@ -2,21 +2,18 @@ package dev.kusyaka.elections_mod.client;
 
 import dev.kusyaka.elections_mod.data.PoliticalData;
 import dev.kusyaka.elections_mod.data.PortraitData;
+import dev.kusyaka.elections_mod.data.NationElectionData;
+import dev.kusyaka.elections_mod.client.NationFlags;
 import dev.kusyaka.elections_mod.network.ModNetwork;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.Random;
 
 public class CharacterCreatorScreen extends Screen {
-    private static final ResourceLocation STEVE_PORTRAIT =
-            new ResourceLocation("elections_mod", "textures/gui/portrait_steve.png");
-    private static final ResourceLocation ALEX_PORTRAIT =
-            new ResourceLocation("elections_mod", "textures/gui/portrait_alex.png");
 
     private PoliticalData.Nation nation = PoliticalData.Nation.RUSSIA;
     private PoliticalData.Gender gender = PoliticalData.Gender.MALE;
@@ -24,7 +21,7 @@ public class CharacterCreatorScreen extends Screen {
     private int surnameIndex;
     private int ideologyIndex;
     private int age = 35;
-    private String governmentSystem = "presidential_parliamentary";
+    private String governmentSystem = NationElectionData.forNation(PoliticalData.Nation.RUSSIA).defaultGovernmentSystem();
     private final boolean returnToStart;
     private EditBox partyName;
     private Button nationButton;
@@ -33,6 +30,7 @@ public class CharacterCreatorScreen extends Screen {
     private Button surnameButton;
     private Button ideologyButton;
     private Button portraitButton;
+    private Button governmentSystemButton;
     private String portraitId = "man30_40";
     private String generatedPartyToken = "";
     private String generatedPartyText = "";
@@ -136,11 +134,13 @@ public class CharacterCreatorScreen extends Screen {
         });
         setGeneratedParty();
         addRenderableWidget(partyName);
-        addRenderableWidget(Button.builder(governmentSystemLabel(), b -> {
+        governmentSystemButton = addRenderableWidget(Button.builder(governmentSystemLabel(), b -> {
             governmentSystem = governmentSystem.equals("presidential_parliamentary")
                     ? "parliamentary_presidential" : "presidential_parliamentary";
             b.setMessage(governmentSystemLabel());
         }).bounds(right, contentTop + rowStep * 3, campaignControlWidth, rowHeight).build());
+        governmentSystemButton.visible = nation != PoliticalData.Nation.USA;
+        if (nation == PoliticalData.Nation.USA) governmentSystem = "presidential_parliamentary";
         portraitButton = addRenderableWidget(Button.builder(portraitLabel(), b -> cyclePortrait())
                 .bounds(right, contentTop + rowStep * 4, campaignControlWidth, rowHeight).build());
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.confirm"), b -> submit())
@@ -152,6 +152,11 @@ public class CharacterCreatorScreen extends Screen {
 
     public void selectNation(PoliticalData.Nation selectedNation) {
         this.nation = selectedNation;
+        this.governmentSystem = NationElectionData.forNation(selectedNation).defaultGovernmentSystem();
+        if (governmentSystemButton != null) {
+            governmentSystemButton.visible = selectedNation != PoliticalData.Nation.USA;
+        }
+        if (governmentSystemButton != null) governmentSystemButton.setMessage(governmentSystemLabel());
         nameIndex = surnameIndex = ideologyIndex = 0;
         ensurePortrait();
         if (partyName != null) setGeneratedParty();
@@ -181,7 +186,9 @@ public class CharacterCreatorScreen extends Screen {
     }
 
     private Component portraitLabel() {
-        return Component.translatable("label.elections_mod.portrait", Component.literal(portraitId));
+        java.util.List<String> choices = PortraitData.available(nation, gender, age);
+        int variant = Math.max(0, choices.indexOf(portraitId)) + 1;
+        return Component.translatable("label.elections_mod.portrait_variant", variant);
     }
 
     private Component nationLabel() {
@@ -252,21 +259,7 @@ public class CharacterCreatorScreen extends Screen {
         drawPortrait(graphics, portraitDrawX, portraitY, portraitWidth, portraitHeight);
         int flagX = left + 10;
         int flagY = contentTop + Math.max(2, (rowHeight - 12) / 2);
-        if (nation == PoliticalData.Nation.RUSSIA) {
-            graphics.fill(flagX, flagY, flagX + 16, flagY + 4, 0xFFFFFFFF);
-            graphics.fill(flagX, flagY + 4, flagX + 16, flagY + 8, 0xFF2458A6);
-            graphics.fill(flagX, flagY + 8, flagX + 16, flagY + 12, 0xFFD52B1E);
-        } else if (nation == PoliticalData.Nation.USA) {
-            graphics.fill(flagX, flagY, flagX + 16, flagY + 12, 0xFFB22234);
-            for (int stripe = 0; stripe < 3; stripe++) {
-                graphics.fill(flagX, flagY + stripe * 4, flagX + 16, flagY + stripe * 4 + 2, 0xFFFFFFFF);
-            }
-            graphics.fill(flagX, flagY, flagX + 7, flagY + 7, 0xFF3C3B6E);
-        } else {
-            graphics.fill(flagX, flagY, flagX + 5, flagY + 12, 0xFF0055A4);
-            graphics.fill(flagX + 5, flagY, flagX + 11, flagY + 12, 0xFFFFFFFF);
-            graphics.fill(flagX + 11, flagY, flagX + 16, flagY + 12, 0xFFEF4135);
-        }
+        graphics.blit(NationFlags.location(nation), flagX, flagY, 0, 0, 18, 12, 96, 64);
     }
 
     private void drawPortrait(GuiGraphics g, int x, int y, int portraitWidth, int portraitHeight) {

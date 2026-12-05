@@ -9,13 +9,17 @@ public final class PortraitData {
     private PortraitData() {}
 
     private static final List<String> MALE_30_40 = List.of(
-            "man30_40", "man30_40_2", "man30_40_3", "man30_40_4", "man30_40_5",
-            "man30_40_6", "man30_40_7", "man30_40_8", "man30_40_9", "man30_40_10",
-            "man30_40_11", "man30_40_12", "man30_40_13", "man30_40_14", "man30_40_15",
-            "man30_40_16", "man30_40_17", "man30_40_18", "man30_40_19", "man30_40_20",
-            "man30_40_21", "man30_40_22");
+            "man30_40", "man30_40_3", "man30_40_4", "man30_40_5",
+            "man30_40_6", "man30_40_7", "man30_40_11", "man30_40_12", "man30_40_13",
+            "man30_40_14", "man30_40_15", "man30_40_17", "man30_40_18", "man30_40_19",
+            "man30_40_22");
     private static final List<String> MALE_50_70 = List.of(
-            "man50_70", "man50_70_1", "man50_70_2", "man50_70_3", "man50_70_4");
+            "man50_70", "man50_70_3", "man50_70_4");
+    // A few lighter, clean-shaven male portraits are reserved for Brazil's mixed population pool.
+    private static final List<String> BRAZIL_WHITE_MALE_30_40 = List.of(
+            "man30_40_2", "man30_40_8", "man30_40_9", "man30_40_10", "man30_40_16",
+            "man30_40_20", "man30_40_21");
+    private static final List<String> BRAZIL_WHITE_MALE_50_70 = List.of("man50_70", "man50_70_1", "man50_70_2");
     private static final List<String> ARAB_MALE_30_40 = List.of("arab30_40", "arab30_40_1", "arab30_40_2",
             "arab30_40_3", "arab30_40_4", "arab30_40_5", "arab30_40_6", "arab30_40_7", "arab30_40_8");
     private static final List<String> ARAB_MALE_50_70 = List.of("arab50_70", "arab50_70_1", "arab50_70_2",
@@ -48,6 +52,13 @@ public final class PortraitData {
 
     public static List<String> available(PoliticalData.Nation nation, PoliticalData.Gender gender, int age) {
         boolean older = age >= 50;
+        // Brazil gets a mixed pool: the existing Latino set plus selected lighter Brazilian portraits.
+        // Those lighter portraits are reserved from the generic pool and are not used by other nations.
+        if (nation == PoliticalData.Nation.BRAZIL && gender == PoliticalData.Gender.MALE) {
+            List<String> brazil = new ArrayList<>(older ? LATINO_MALE_50_70 : LATINO_MALE_30_40);
+            brazil.addAll(older ? BRAZIL_WHITE_MALE_50_70 : BRAZIL_WHITE_MALE_30_40);
+            return List.copyOf(brazil);
+        }
         // These cultures have dedicated supplied portraits; do not mix in generic European faces.
         if (isLatin(nation)) {
             if (gender == PoliticalData.Gender.MALE) return older ? LATINO_MALE_50_70 : LATINO_MALE_30_40;
@@ -73,7 +84,39 @@ public final class PortraitData {
 
     public static String random(PoliticalData.Nation nation, PoliticalData.Gender gender, int age, Random random) {
         List<String> pool = available(nation, gender, age);
+        // Generated male politicians are clean-shaven in at least 85% of draws;
+        // facial hair remains available as an occasional variant.
+        if (gender == PoliticalData.Gender.MALE && random.nextInt(100) < 85) {
+            List<String> cleanShaven = cleanShavenMalePool(nation, age, pool);
+            if (!cleanShaven.isEmpty()) return cleanShaven.get(random.nextInt(cleanShaven.size()));
+        }
         return pool.get(random.nextInt(pool.size()));
+    }
+
+    private static List<String> cleanShavenMalePool(PoliticalData.Nation nation, int age, List<String> available) {
+        boolean older = age >= 50;
+        List<String> preferred;
+        if (nation == PoliticalData.Nation.BRAZIL) {
+            preferred = older
+                    ? List.of("latino50_70", "latino50_70_1", "latino50_70_5", "man50_70")
+                    : List.of("latino30_40", "latino30_40_4", "latino30_40_8",
+                            "man30_40_2", "man30_40_10", "man30_40_16", "man30_40_20");
+        } else if (isLatin(nation)) {
+            preferred = older
+                    ? List.of("latino50_70", "latino50_70_1", "latino50_70_5")
+                    : List.of("latino30_40", "latino30_40_4", "latino30_40_8");
+        } else if (isArab(nation)) {
+            preferred = older ? List.of("arab50_70_1", "arab50_70_5")
+                    : List.of("arab30_40_1", "arab30_40_5");
+        } else if (isAsian(nation)) {
+            preferred = older ? List.of("asian50_70", "asian50_70_2", "asian50_70_4")
+                    : List.of("asian30_40_5", "asian30_40_7");
+        } else if (older) {
+            preferred = List.of("man50_70", "man50_70_us");
+        } else {
+            preferred = List.of("man30_40", "man30_40_3", "man30_40_us1");
+        }
+        return available.stream().filter(preferred::contains).toList();
     }
 
     public static boolean isAllowed(PoliticalData.Nation nation, PoliticalData.Gender gender, int age, String id) {
@@ -91,13 +134,20 @@ public final class PortraitData {
 
     private static boolean isAsian(PoliticalData.Nation nation) {
         return nation == PoliticalData.Nation.KAZAKHSTAN || nation == PoliticalData.Nation.KYRGYZSTAN
-                || nation == PoliticalData.Nation.UZBEKISTAN || nation == PoliticalData.Nation.MONGOLIA;
+                || nation == PoliticalData.Nation.UZBEKISTAN || nation == PoliticalData.Nation.MONGOLIA
+                || nation == PoliticalData.Nation.JAPAN;
     }
 
     private static boolean isLatin(PoliticalData.Nation nation) {
         return nation == PoliticalData.Nation.SPAIN || nation == PoliticalData.Nation.PORTUGAL
                 || nation == PoliticalData.Nation.BRAZIL || nation == PoliticalData.Nation.COLOMBIA
-                || nation == PoliticalData.Nation.VENEZUELA || nation == PoliticalData.Nation.ARGENTINA;
+                || nation == PoliticalData.Nation.VENEZUELA || nation == PoliticalData.Nation.ARGENTINA
+                || nation == PoliticalData.Nation.MEXICO || nation == PoliticalData.Nation.CHILE
+                || nation == PoliticalData.Nation.PERU || nation == PoliticalData.Nation.BOLIVIA
+                || nation == PoliticalData.Nation.URUGUAY || nation == PoliticalData.Nation.PANAMA
+                || nation == PoliticalData.Nation.GUATEMALA || nation == PoliticalData.Nation.DOMINICAN_REPUBLIC
+                || nation == PoliticalData.Nation.HAITI || nation == PoliticalData.Nation.SURINAME
+                || nation == PoliticalData.Nation.PARAGUAY || nation == PoliticalData.Nation.GUYANA;
     }
 
     private static boolean isAnglo(PoliticalData.Nation nation) {

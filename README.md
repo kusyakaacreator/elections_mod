@@ -1,10 +1,10 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.6.2` (stage 1).
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.6.3` (stage 1).
 
 ## Version history
 
-The mod version sequence started at `0.1.0`; the current source update is `0.6.2` (stage 1). The Gradle archive version and generated mod metadata use this value.
+The mod version sequence started at `0.1.0`; the current source update is `0.6.3` (stage 1). The Gradle archive version and generated mod metadata use this value.
 
 ## Build
 
@@ -18,17 +18,17 @@ The distributable jar is written to `build/libs/`. ForgeGradle downloads Minecra
 
 ## Current gameplay
 
-On a player's first join to a world, character setup appears. Profiles and the world calendar are saved. The New Life item opens the creator again. The calendar begins on 01.01.2000; the time controller supports pause and x1–x4 (x1 advances one calendar day per real minute; x4 advances four days per real minute. Calendar updates run once per server tick with a duplicate-tick guard).
+On a player's first join to a world, character setup appears. Profiles and the world calendar are saved. The New Life item opens the creator again. The calendar begins on 01.01.2000; the time controller supports pause and x1–x3 (x1 advances one calendar day per real second, x2 two days per second, and x3 three days per second. Calendar updates run once per server tick with a duplicate-tick guard).
 
-Use the Voting block to register for the election. Nominations remain open for ten seconds, allowing several players to join; the election then starts. At a scheduled date this window opens automatically, and if no one registers the next election is four years later. During each round, click a candidate in the election screen to vote once; reopen the screen using the Voting block. A vote adds up to two percentage points, capped at 100%, with other shares reduced if necessary. Polls start at 0%; a candidate can finish the first round early at 45%, while the runoff early-finish threshold is 58%; otherwise the round ends when its timer expires.
+Use the Elections item to open the election selector. The legacy Voting block and its registry entries are retained for existing worlds, but the Voting item is no longer shown in the creative inventory. Nominations remain open for ten seconds, allowing several players to join; the election then starts. At a scheduled date this window opens automatically, and if no one registers the next election is four years later. During each round, click a candidate in the election screen to vote once; reopen the screen using the Elections item while the parliamentary election is active. Completed parliamentary election screens stay locked until the next scheduled parliamentary election; historical results remain available from the Parties directory. A vote adds up to two percentage points, capped at 100%, with other shares reduced if necessary. Polls start at 0%; a candidate can finish the first round early at 45%, while the runoff early-finish threshold is 58%; otherwise the round ends when its timer expires.
 
-Thirty days before the scheduled election, players can select five campaign promises to improve their candidate's appeal. Twice a year each player receives a publicity choice, which randomly increases or decreases their approval rating. Use the Rating item to view approval. Characters age each year and leave politics between ages 68 and 77, after which the player creates a new character. Candidate incidents are rare, with a 0.5% chance per candidate at the start of each round.
+Thirty days before the scheduled election, players can select five campaign promises to improve their candidate's appeal. Publicity is handled by the separate Publicity item and its daily cooldown rules. Use the Rating item to view approval. Characters age each year and leave politics between ages 68 and 77, after which the player creates a new character. Candidate incidents are rare, with a 0.5% chance per candidate at the start of each round.
 
-Interface, ideology, party, and system strings have Russian, English, French, German, Spanish, Italian, and Polish language resources. Character names use nation- and gender-specific lists across 61 selectable nation entries. The player can choose a portrait during character creation; AI leaders and candidates receive an eligible portrait from the supplied portrait set.
+Interface, ideology, party, and system strings have Russian, English, French, German, Spanish, Italian, and Polish language resources. Character names use nation- and gender-specific lists across 75 selectable nation entries before the historical Yugoslavia split, and 76 after Serbia and Montenegro become separate entries. The player can choose a portrait during character creation; AI leaders and candidates receive an eligible portrait from the supplied portrait set.
 
-## Political directory (Stages 2–3)
+## Political directory and news (Stages 2–4)
 
-The **Parties** item opens a server-synchronized political directory with six sections: parties and ideologies, leaders/deputies/successors, opponent ratings, opposition activity, relations toward the player's party, and a news feed. Players can join or leave opposition, propose coalitions with other parties, and leave coalitions. Other parties may accept or reject proposals based partly on their relations. Political news and world events are generated as the in-game calendar advances; the latest 40 entries are saved with the world. The roster and news persist across ordinary relaunches; starting a new life generates a new political roster.
+The **Parties** item opens a server-synchronized political directory with tabs for parties and ideologies, leaders/deputies/successors, opponent ratings, opposition activity, relations toward the player's party, and election results. Players can join or leave opposition, propose coalitions with other parties, and leave coalitions. Other parties may accept or reject proposals based partly on their relations. The separate **News** item contains political news and world events; the latest 200 entries are saved with the world. The roster and news persist across ordinary relaunches; starting a new life generates a new political roster.
 
 ## Parliamentary elections (Stage 4)
 
@@ -87,3 +87,14 @@ JSON locale files, model JSON, item/block texture dimensions, Java 17 compilatio
 - The second-round early-finish threshold is now 58% instead of 45%. If the round reaches its timer limit first, the leading candidate still wins.
 
 This is the first stage of 0.6.2, not the complete feature list requested for the update. A full Forge build and in-game test still need to run in GitHub Actions because Gradle 8.8 cannot be downloaded in this environment.
+
+
+## Update 0.6.3 — Stage 1
+
+Stage 1 updates the calendar to x1 = one in-game day per real second, x2 = two days per second, and x3 = three days per second. Legacy saved calendar progress is migrated to the new 20-server-tick day scale. The old x4/x5 saved speed values are clamped to x3.
+
+Parliamentary election screens are now available only while the election is active; after completion, the Elections menu explains when the next parliamentary election will take place. Historical results remain in the Parties directory. The player party can cycle through an unused chamber color during an active parliamentary election; party colors are saved to world data and NPC party colors are assigned stable palette slots. Time-speed changes are synchronized to all connected clients. The directory lists all current party leaders and retains historical presidential candidates; the Parties, Ratings, Opposition, and Relations tabs support mouse-wheel scrolling.
+
+Party-set identifiers in political news are resolved to localized party names rather than exposing internal file-like identifiers. The legacy Voting item is hidden from the creative inventory (its registry IDs and existing placed blocks remain for save compatibility). The supplied Elections Mod logo is installed in Forge metadata.
+
+Pure-Java calendar-rate, seat-allocation, and chamber-color smoke tests pass; all seven locale JSON files parse successfully and contain the same 607 translation keys. Full ForgeGradle compilation and an in-game multiplayer test remain pending: Gradle 8.8 could not be downloaded in the current environment.

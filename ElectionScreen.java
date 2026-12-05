@@ -5,13 +5,8 @@ import dev.kusyaka.elections_mod.network.ModNetwork;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 public class ElectionScreen extends Screen {
-    private static final ResourceLocation STEVE_FACE =
-            new ResourceLocation("elections_mod", "textures/gui/portrait_steve_face.png");
-    private static final ResourceLocation ALEX_FACE =
-            new ResourceLocation("elections_mod", "textures/gui/portrait_alex_face.png");
     private int age;
     private int scrollOffset;
 
