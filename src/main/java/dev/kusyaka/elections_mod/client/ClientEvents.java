@@ -297,34 +297,35 @@ public class ClientEvents {
         int screenWidth = event.getWindow().getGuiScaledWidth();
         int screenHeight = event.getWindow().getGuiScaledHeight();
         int right = screenWidth - 10;
-        int dateWidth = 205;
+        int dateWidth = Math.min(205, Math.max(124, screenWidth * 34 / 100));
         if (!playerName.isBlank()) {
-            int freeRight = right - dateWidth - 12;
-            int cardWidth = Math.min(410, screenWidth - 20);
-            int cardLeft = screenWidth < 700 ? (screenWidth - cardWidth) / 2
-                    : Math.max(10, (freeRight - cardWidth) / 2);
-            int cardTop = screenWidth < 700 ? 42 : 8;
-            int cardHeight = 66;
+            // Compact identity card in the upper-left corner. It no longer expands
+            // across the centre of the game view or competes with the calendar card.
+            int cardLeft = 8;
+            int cardTop = 8;
+            int cardWidth = Math.max(96, Math.min(224, screenWidth - dateWidth - 30));
+            int cardHeight = 50;
             graphics.fill(cardLeft, cardTop, cardLeft + cardWidth, cardTop + cardHeight, 0xD91B2635);
-            graphics.fill(cardLeft, cardTop, cardLeft + 3, cardTop + cardHeight, 0xFF67C6D9);
+            graphics.fill(cardLeft, cardTop, cardLeft + 2, cardTop + cardHeight, 0xFF67C6D9);
             ResourceLocation face = PortraitTextures.location(playerPortrait, playerFemale);
-            graphics.blit(face, cardLeft + 9, cardTop + 10, 44, 44, 0, 0, 210, 210, 210, 210);
-            int textX = cardLeft + 61;
-            int maxTextWidth = Math.max(80, cardWidth - 72);
+            graphics.blit(face, cardLeft + 7, cardTop + 9, 32, 32, 0, 0, 210, 210, 210, 210);
+            int textX = cardLeft + 45;
+            int maxTextWidth = Math.max(48, cardWidth - 52);
             var font = Minecraft.getInstance().font;
-            graphics.drawString(font, font.plainSubstrByWidth(playerName, maxTextWidth), textX, cardTop + 6, 0xFFEAF2F5, false);
-            graphics.drawString(font, Component.translatable("hud.elections_mod.age", playerAge),
-                    textX, cardTop + 19, 0xFF9FB5C0, false);
-            Component gender = Component.translatable(playerFemale ? "gender.elections_mod.female" : "gender.elections_mod.male");
+            graphics.drawString(font, font.plainSubstrByWidth(playerName, maxTextWidth),
+                    textX, cardTop + 6, 0xFFEAF2F5, false);
             Component ideology = playerIdeology.isBlank() ? Component.translatable("hud.elections_mod.unknown_ideology")
                     : Component.translatable("ideology.elections_mod." + playerIdeology);
-            Component details = gender.copy().append(Component.literal(" · ")).append(ideology);
-            graphics.drawString(font, font.plainSubstrByWidth(details.getString(), maxTextWidth), textX, cardTop + 33, 0xFF8FC4D2, false);
             Component party = resolveHudParty(playerParty);
             if (playerHoldsOffice) {
                 party = party.copy().append(Component.literal(" · ")).append(Component.translatable("office.elections_mod." + officeRole));
             }
-            graphics.drawString(font, font.plainSubstrByWidth(party.getString(), maxTextWidth), textX, cardTop + 47, 0xFFFFD66E, false);
+            String secondLine = Component.translatable("hud.elections_mod.age", playerAge).getString()
+                    + " · " + ideology.getString();
+            graphics.drawString(font, font.plainSubstrByWidth(secondLine, maxTextWidth),
+                    textX, cardTop + 19, 0xFF9FB5C0, false);
+            graphics.drawString(font, font.plainSubstrByWidth(party.getString(), maxTextWidth),
+                    textX, cardTop + 33, 0xFFFFD66E, false);
         }
         graphics.fill(right - dateWidth, 8, right, 36, 0xD91B2635);
         graphics.fill(right - dateWidth, 8, right - dateWidth + 2, 36, 0xFF67C6D9);

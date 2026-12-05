@@ -18,15 +18,15 @@ public final class NationRegions {
         if (nation == null) throw new IllegalArgumentException("nation must not be null");
         return switch (nation) {
             case USA, CANADA, MEXICO -> Region.NORTH_AMERICA;
-            case PANAMA, GUATEMALA -> Region.CENTRAL_AMERICA;
-            case DOMINICAN_REPUBLIC, HAITI, JAMAICA -> Region.CARIBBEAN;
-            case BRAZIL, COLOMBIA, VENEZUELA, ARGENTINA, CHILE, PERU, BOLIVIA,
+            case PANAMA, GUATEMALA, HONDURAS, NICARAGUA, BELIZE, COSTA_RICA, EL_SALVADOR -> Region.CENTRAL_AMERICA;
+            case DOMINICAN_REPUBLIC, HAITI, JAMAICA, BARBADOS, DOMINICA, TRINIDAD_AND_TOBAGO -> Region.CARIBBEAN;
+            case BRAZIL, COLOMBIA, VENEZUELA, ARGENTINA, CHILE, PERU, BOLIVIA, ECUADOR,
                     URUGUAY, SURINAME, PARAGUAY, GUYANA -> Region.SOUTH_AMERICA;
-            case AUSTRALIA, NEW_ZEALAND -> Region.OCEANIA;
-            case MOROCCO, EGYPT -> Region.AFRICA;
+            case AUSTRALIA, NEW_ZEALAND, PAPUA_NEW_GUINEA -> Region.OCEANIA;
+            case MOROCCO, EGYPT, TUNISIA, ALGERIA -> Region.AFRICA;
             case ISRAEL, JORDAN, LEBANON, TURKEY, CYPRUS -> Region.MIDDLE_EAST;
             case ARMENIA, GEORGIA, AZERBAIJAN, KAZAKHSTAN, KYRGYZSTAN, UZBEKISTAN,
-                    MONGOLIA, JAPAN -> Region.ASIA;
+                    MONGOLIA, JAPAN, SOUTH_KOREA, PHILIPPINES -> Region.ASIA;
             case CRIMEA, GAGAUZIA, VOJVODINA -> Region.AUTONOMIES;
             default -> Region.EUROPE;
         };

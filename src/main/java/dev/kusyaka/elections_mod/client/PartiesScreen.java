@@ -14,7 +14,7 @@ import java.util.List;
 
 /** Political directory shown by the Parties item. News are displayed in their own item. */
 public class PartiesScreen extends Screen {
-    private static final int TAB_COUNT = 6;
+    private static final int TAB_COUNT = 7;
     private int selectedTab;
     private int panelLeft;
     private int panelTop;
@@ -24,10 +24,13 @@ public class PartiesScreen extends Screen {
     private int contentRight;
     private int contentTop;
     private int contentBottom;
+    private String oppositionTargetId = "";
     private String coalitionTargetId = "";
     private int scrollOffset;
     private final List<Button> tabButtons = new ArrayList<>();
     private Button oppositionButton;
+    private Button oppositionTargetButton;
+    private Button applyOppositionTargetButton;
     private Button coalitionTargetButton;
     private Button coalitionButton;
     private Button leaveCoalitionButton;
@@ -48,9 +51,10 @@ public class PartiesScreen extends Screen {
         contentLeft = panelLeft + tabsWidth + 18;
         contentRight = panelRight - 16;
         contentTop = panelTop + 58;
-        contentBottom = panelBottom - 72;
+        // Reserve three compact rows for opposition/coalition actions so controls never overlap the list.
+        contentBottom = panelBottom - 105;
 
-        String[] tabKeys = {"parties", "leaders", "ratings", "opposition", "relations", "results"};
+        String[] tabKeys = {"parties", "leaders", "ratings", "opposition", "relations", "results", "my_party"};
         tabButtons.clear();
         for (int i = 0; i < TAB_COUNT; i++) {
             final int tab = i;
@@ -64,26 +68,39 @@ public class PartiesScreen extends Screen {
             tabButtons.add(addRenderableWidget(button));
         }
 
-        int available = Math.max(150, contentRight - contentLeft);
+        int available = Math.max(120, contentRight - contentLeft);
         int gap = 5;
-        int first = Math.max(54, (available - gap * 2) / 3);
-        int second = Math.max(54, (available - first - gap * 2) / 2);
-        int third = Math.max(54, available - first - second - gap * 2);
-        int rowY = panelBottom - 63;
+        int half = Math.max(56, (available - gap) / 2);
+        int rowY = panelBottom - 76;
         oppositionButton = addRenderableWidget(Button.builder(Component.empty(), b ->
-                ModNetwork.sendPoliticalAction(0, ""))
-                .bounds(contentLeft, rowY, first, 22).build());
+                ModNetwork.sendPoliticalAction(0, oppositionTargetId))
+                .bounds(contentLeft, rowY, half, 21).build());
+        oppositionTargetButton = addRenderableWidget(Button.builder(Component.empty(), b -> cycleOppositionTarget())
+                .bounds(contentLeft + half + gap, rowY, half, 21).build());
+        applyOppositionTargetButton = addRenderableWidget(Button.builder(Component.translatable("parties.action.apply_opposition_target"), b -> {
+            if (!oppositionTargetId.isBlank()) ModNetwork.sendPoliticalAction(3, oppositionTargetId);
+        }).bounds(contentLeft, rowY + 24, half, 21).build());
         coalitionTargetButton = addRenderableWidget(Button.builder(Component.empty(), b -> cycleCoalitionTarget())
-                .bounds(contentLeft + first + gap, rowY, second, 22).build());
+                .bounds(contentLeft + half + gap, rowY + 24, half, 21).build());
         coalitionButton = addRenderableWidget(Button.builder(Component.translatable("parties.action.coalition"), b -> {
             if (!coalitionTargetId.isBlank()) ModNetwork.sendPoliticalAction(1, coalitionTargetId);
-        }).bounds(contentLeft + first + second + gap * 2, rowY, third, 22).build());
+        }).bounds(contentLeft, rowY + 48, half, 21).build());
         leaveCoalitionButton = addRenderableWidget(Button.builder(Component.translatable("parties.action.leave_coalition"), b ->
                 ModNetwork.sendPoliticalAction(2, ""))
-                .bounds(contentLeft, rowY + 26, Math.min(178, available), 22).build());
+                .bounds(contentLeft + half + gap, rowY + 48, half, 21).build());
 
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
                 .bounds(panelRight - 88, panelTop + 12, 76, 24).build());
+        List<CompoundTag> allTargets = oppositionTargets();
+        String governmentId = ClientEvents.partyDirectory.getString("currentRulingPartyId");
+        if (allTargets.stream().noneMatch(p -> p.getString("id").equals(oppositionTargetId))) {
+            oppositionTargetId = allTargets.stream().anyMatch(p -> p.getString("id").equals(governmentId))
+                    ? governmentId : allTargets.isEmpty() ? "" : allTargets.get(0).getString("id");
+        }
+        List<CompoundTag> initialTargets = coalitionPartners();
+        if (initialTargets.stream().noneMatch(p -> p.getString("id").equals(coalitionTargetId))) {
+            coalitionTargetId = initialTargets.isEmpty() ? "" : initialTargets.get(0).getString("id");
+        }
         refreshTabButtons();
         refreshActionButtons();
     }
@@ -95,16 +112,26 @@ public class PartiesScreen extends Screen {
     private void refreshActionButtons() {
         boolean show = selectedTab == 3;
         oppositionButton.visible = show;
+        oppositionTargetButton.visible = show;
+        applyOppositionTargetButton.visible = show;
         coalitionTargetButton.visible = show;
         coalitionButton.visible = show;
         leaveCoalitionButton.visible = show;
         boolean inOpposition = ClientEvents.partyDirectory.getBoolean("playerOpposition");
         oppositionButton.setMessage(Component.translatable(inOpposition
                 ? "parties.action.leave_opposition" : "parties.action.join_opposition"));
+        oppositionTargetButton.setMessage(Component.translatable("parties.action.opposition_target",
+                partyName(findParty(oppositionTargetId))));
+        coalitionTargetButton.setMessage(Component.translatable("parties.action.coalition_target",
+                partyName(findParty(coalitionTargetId))));
+        oppositionTargetButton.active = !oppositionTargets().isEmpty();
+        oppositionButton.active = inOpposition || (!oppositionTargetId.isBlank() && findParty(oppositionTargetId) != null);
+        applyOppositionTargetButton.active = inOpposition && !oppositionTargetId.isBlank()
+                && findParty(oppositionTargetId) != null;
         leaveCoalitionButton.active = !ClientEvents.partyDirectory.getString("playerCoalition").isBlank();
-        String targetName = partyName(findParty(coalitionTargetId));
-        coalitionTargetButton.setMessage(Component.translatable("parties.action.coalition_target", targetName));
-        coalitionButton.active = !coalitionTargetId.isBlank();
+        CompoundTag coalitionTarget = findParty(coalitionTargetId);
+        coalitionButton.active = coalitionTarget != null
+                && !coalitionTarget.getString("id").equals(ClientEvents.partyDirectory.getString("currentRulingPartyId"));
     }
 
     private List<CompoundTag> parties() {
@@ -114,7 +141,12 @@ public class PartiesScreen extends Screen {
         return result;
     }
 
-    private List<CompoundTag> rivals() {
+    private List<CompoundTag> oppositionTargets() {
+        String ownId = ClientEvents.partyDirectory.getString("playerPartyId");
+        return parties().stream().filter(p -> !p.getString("id").equals(ownId)).toList();
+    }
+
+    private List<CompoundTag> coalitionPartners() {
         String ownId = ClientEvents.partyDirectory.getString("playerPartyId");
         String governmentId = ClientEvents.partyDirectory.getString("currentRulingPartyId");
         return parties().stream().filter(p -> !p.getString("id").equals(ownId)
@@ -126,8 +158,22 @@ public class PartiesScreen extends Screen {
         return parties().stream().filter(p -> p.getString("id").equals(id)).findFirst().orElse(null);
     }
 
+    private void cycleOppositionTarget() {
+        List<CompoundTag> available = oppositionTargets();
+        if (available.isEmpty()) {
+            oppositionTargetId = "";
+        } else {
+            int current = -1;
+            for (int i = 0; i < available.size(); i++) {
+                if (available.get(i).getString("id").equals(oppositionTargetId)) current = i;
+            }
+            oppositionTargetId = available.get((current + 1) % available.size()).getString("id");
+        }
+        refreshActionButtons();
+    }
+
     private void cycleCoalitionTarget() {
-        List<CompoundTag> available = rivals();
+        List<CompoundTag> available = coalitionPartners();
         if (available.isEmpty()) {
             coalitionTargetId = "";
         } else {
@@ -191,6 +237,7 @@ public class PartiesScreen extends Screen {
             case 3 -> renderOpposition(graphics, allParties);
             case 4 -> renderRelations(graphics, allParties);
             case 5 -> renderElectionResults(graphics);
+            case 6 -> renderMyParty(graphics, allParties);
             default -> { }
         }
     }
@@ -342,13 +389,15 @@ public class PartiesScreen extends Screen {
 
     private void renderRelations(GuiGraphics graphics, List<CompoundTag> list) {
         renderHeading(graphics, "parties_tab.elections_mod.relations");
+        String ownId = ClientEvents.partyDirectory.getString("playerPartyId");
+        List<CompoundTag> relations = list.stream().filter(p -> !p.getString("id").equals(ownId)).toList();
         int rowHeight = 36;
         int visibleRows = Math.max(1, (contentBottom - contentTop) / rowHeight);
-        int start = clampScroll(list.size(), visibleRows);
-        int end = Math.min(list.size(), start + visibleRows);
+        int start = clampScroll(relations.size(), visibleRows);
+        int end = Math.min(relations.size(), start + visibleRows);
         int rowY = contentTop;
         for (int i = start; i < end; i++) {
-            CompoundTag party = list.get(i);
+            CompoundTag party = relations.get(i);
             drawRow(graphics, rowY, rowHeight - 2);
             graphics.drawString(font, font.plainSubstrByWidth(partyName(party), contentRight - contentLeft - 140),
                     contentLeft + 9, rowY + 4, 0xFFEAF2F5, false);
@@ -362,8 +411,91 @@ public class PartiesScreen extends Screen {
             graphics.drawString(font, relationText, contentRight - 65, rowY + 9, textColorForValue(relation), false);
             rowY += rowHeight;
         }
-        drawScrollStatus(graphics, start, end, list.size());
-        if (list.isEmpty()) drawEmpty(graphics);
+        drawScrollStatus(graphics, start, end, relations.size());
+        if (relations.isEmpty()) drawEmpty(graphics);
+    }
+
+    private void renderMyParty(GuiGraphics graphics, List<CompoundTag> list) {
+        renderHeading(graphics, "parties_tab.elections_mod.my_party");
+        String ownId = ClientEvents.partyDirectory.getString("playerPartyId");
+        CompoundTag own = list.stream().filter(p -> p.getString("id").equals(ownId)).findFirst().orElse(null);
+        if (own == null) { drawEmpty(graphics); return; }
+
+        int x = contentLeft;
+        int y = contentTop;
+        int width = contentRight - contentLeft;
+        drawRow(graphics, y, 58);
+        graphics.drawString(font, partyName(own), x + 9, y + 7, 0xFFEAF2F5, false);
+        graphics.drawString(font, Component.translatable("parties.my_party.ideology", ideologyName(own)),
+                x + 9, y + 23, 0xFF9FB5C0, false);
+        graphics.drawString(font, Component.translatable("parties.my_party.rating", own.getInt("rating")),
+                x + 9, y + 39, 0xFFFFD477, false);
+        graphics.drawString(font, Component.translatable("parties.my_party.current_support", supportPercent(own)),
+                x + Math.max(120, width / 2), y + 39, 0xFF8FD3B0, false);
+        y += 68;
+
+        double last = own.contains("lastElectionSupport") ? own.getDouble("lastElectionSupport") : -1.0;
+        double previous = own.contains("previousElectionSupport") ? own.getDouble("previousElectionSupport") : -1.0;
+        String lastDate = own.getString("lastElectionDate");
+        String previousDate = own.getString("previousElectionDate");
+        drawRow(graphics, y, 58);
+        graphics.drawString(font, Component.translatable("parties.my_party.last_result"), x + 9, y + 7, 0xFF7ED2E2, false);
+        String lastValue = last < 0 ? "—" : Math.round(last * 100) + "%";
+        graphics.drawString(font, Component.translatable("parties.my_party.result_line", lastValue,
+                lastDate.isBlank() ? "—" : lastDate), x + 9, y + 24, 0xFFEAF2F5, false);
+        if (previous >= 0 && last >= 0) {
+            int delta = (int)Math.round((last - previous) * 100.0);
+            graphics.drawString(font, Component.translatable("parties.my_party.election_change", delta,
+                    previousDate.isBlank() ? "—" : previousDate), x + 9, y + 40,
+                    delta >= 0 ? 0xFF8FD3B0 : 0xFFE59B9B, false);
+        } else {
+            graphics.drawString(font, Component.translatable("parties.my_party.no_previous_result"),
+                    x + 9, y + 40, 0xFF9FB5C0, false);
+        }
+        y += 68;
+
+        int lastYearRating = own.contains("previousYearRating") ? own.getInt("previousYearRating") : own.getInt("rating");
+        int ratingChange = own.getInt("rating") - lastYearRating;
+        int lastYearSupport = own.contains("previousYearSupportPercent")
+                ? own.getInt("previousYearSupportPercent") : supportPercent(own);
+        int supportChange = supportPercent(own) - lastYearSupport;
+        drawRow(graphics, y, 58);
+        graphics.drawString(font, Component.translatable("parties.my_party.yearly_change"), x + 9, y + 7, 0xFF7ED2E2, false);
+        graphics.drawString(font, Component.translatable("parties.my_party.rating_change", ratingChange),
+                x + 9, y + 24, ratingChange >= 0 ? 0xFF8FD3B0 : 0xFFE59B9B, false);
+        graphics.drawString(font, Component.translatable("parties.my_party.support_change", supportChange),
+                x + 9, y + 40, supportChange >= 0 ? 0xFF8FD3B0 : 0xFFE59B9B, false);
+        y += 68;
+
+        graphics.drawString(font, Component.translatable("parties.my_party.parliament_seats", own.getInt("parliamentSeats")),
+                x + 4, y, 0xFFEAF2F5, false);
+        String position = own.getBoolean("opposition")
+                ? Component.translatable("parties.my_party.position_opposition").getString()
+                : ownId.equals(ClientEvents.partyDirectory.getString("currentRulingPartyId"))
+                    ? Component.translatable("parties.my_party.position_government").getString()
+                    : Component.translatable("parties.my_party.position_neutral").getString();
+        graphics.drawString(font, Component.translatable("parties.my_party.position", position),
+                x + 4, y + 16, 0xFF9FB5C0, false);
+        y += 39;
+        graphics.drawString(font, Component.translatable("parties.my_party.history"), x + 4, y, 0xFF7ED2E2, false);
+        ListTag history = own.getList("electionHistory", 10);
+        if (history.isEmpty()) {
+            graphics.drawString(font, Component.translatable("parties.my_party.no_history"),
+                    x + 4, y + 15, 0xFF9FB5C0, false);
+        } else {
+            int shown = Math.min(4, history.size());
+            for (int i = 0; i < shown; i++) {
+                CompoundTag entry = history.getCompound(history.size() - 1 - i);
+                String date = entry.getString("date");
+                int support = (int)Math.round(entry.getDouble("support") * 100.0);
+                int seats = entry.getInt("seats");
+                Component historyLine = entry.getString("type").equals("executive")
+                        ? Component.translatable("parties.my_party.history_executive", date, support,
+                            Component.translatable("office.elections_mod." + entry.getString("office")))
+                        : Component.translatable("parties.my_party.history_entry", date, support, seats);
+                graphics.drawString(font, historyLine, x + 4, y + 15 + i * 13, 0xFFEAF2F5, false);
+            }
+        }
     }
 
     private int clampScroll(int size, int visibleRows) {
@@ -406,12 +538,19 @@ public class PartiesScreen extends Screen {
                 visible = Math.max(1, (contentBottom - contentTop - 5) / 39);
             }
             case 4 -> {
-                count = parties().size();
+                String ownId = ClientEvents.partyDirectory.getString("playerPartyId");
+                count = (int) parties().stream().filter(p -> !p.getString("id").equals(ownId)).count();
                 visible = Math.max(1, (contentBottom - contentTop) / 36);
             }
             case 5 -> {
                 count = ClientEvents.partyDirectory.getList("parliamentaryResults", 10).size();
                 visible = Math.max(1, (contentBottom - resultsListTop()) / 15);
+            }
+            case 6 -> {
+                String ownId = ClientEvents.partyDirectory.getString("playerPartyId");
+                CompoundTag own = parties().stream().filter(p -> p.getString("id").equals(ownId)).findFirst().orElse(null);
+                count = own == null ? 0 : own.getList("electionHistory", 10).size();
+                visible = Math.max(1, Math.min(4, count));
             }
             default -> { return super.mouseScrolled(mouseX, mouseY, delta); }
         }

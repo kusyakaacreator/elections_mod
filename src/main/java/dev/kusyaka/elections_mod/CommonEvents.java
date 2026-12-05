@@ -42,6 +42,7 @@ public class CommonEvents {
                 player.getPersistentData().put("elections_mod_profile", canonicalProfile.copy());
             }
             calendar.ensurePoliticalRoster(player);
+            calendar.notifyMissedExecutiveElection(player);
         }
         player.refreshTabListName();
         ModNetwork.sendToPlayer(player, new WorldSyncS2CPacket(calendar.formattedDate(), calendar.speed(),

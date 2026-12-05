@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'dev.kusyaka.elections_mod'
-version = '0.6.3'
+version = '0.6.4'
 base.archivesName = 'elections_mod'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -123,3 +123,12 @@ tasks.register('parliamentColorsTest', JavaExec) {
     mainClass = 'dev.kusyaka.elections_mod.data.ParliamentColorsTest'
 }
 check.dependsOn parliamentColorsTest
+
+
+// 0.6.4 executive inauguration and parliamentary election timing regression test.
+tasks.register('executiveElectionTimelineTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.kusyaka.elections_mod.world.ExecutiveElectionTimelineTest'
+}
+check.dependsOn executiveElectionTimelineTest

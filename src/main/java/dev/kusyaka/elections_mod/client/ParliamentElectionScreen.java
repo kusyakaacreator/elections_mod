@@ -83,19 +83,16 @@ public class ParliamentElectionScreen extends Screen {
             int color = ParliamentColors.color(party.colorIndex());
             g.fill(x, rowY, x + width, rowY + rowHeight - 2, 0xCC1B2A36);
             g.fill(x, rowY, x + 2, rowY + rowHeight - 2, color);
-            int portraitW = Math.min(16, Math.max(10, width / 5));
-            int portraitH = Math.min(24, rowHeight - 4);
-            int portraitX = right ? x + width - portraitW - 3 : x + 4;
-            g.blit(PortraitTextures.location(party.portrait(), party.female()), portraitX, rowY + 2,
-                    portraitW, portraitH, 0, 0, 210, 210, 210, 210);
-            int textX = right ? x + 3 : portraitX + portraitW + 4;
-            int textWidth = Math.max(18, width - portraitW - 9);
+            // Keep the parliamentary chart text-first. Portraits consumed too much
+            // horizontal space and obscured the vote percentage / seat count.
+            int textX = x + 7;
+            int textWidth = Math.max(28, width - 14);
             String name = font.plainSubstrByWidth(party.leader(), textWidth);
             g.drawString(font, name, textX, rowY + 3, 0xFFEAF1F4, false);
             int pct = Math.round(party.support() * 100);
             String detail = Component.translatable("parliament.elections_mod.party_seats_detail",
                     partyName(party.partyId()), pct, party.seats()).getString();
-            g.drawString(font, font.plainSubstrByWidth(detail, textWidth), textX, rowY + 13, color, false);
+            g.drawString(font, font.plainSubstrByWidth(detail, textWidth), textX, rowY + 14, color, false);
         }
     }
 

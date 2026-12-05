@@ -1,10 +1,10 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.6.3` (stage 1).
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.6.4` (development).
 
 ## Version history
 
-The mod version sequence started at `0.1.0`; the current source update is `0.6.3` (stage 1). The Gradle archive version and generated mod metadata use this value.
+The mod version sequence started at `0.1.0`; the current source update is `0.6.4` (development). The Gradle archive version and generated mod metadata use this value.
 
 ## Build
 
@@ -24,7 +24,7 @@ Use the Elections item to open the election selector. The legacy Voting block an
 
 Thirty days before the scheduled election, players can select five campaign promises to improve their candidate's appeal. Publicity is handled by the separate Publicity item and its daily cooldown rules. Use the Rating item to view approval. Characters age each year and leave politics between ages 68 and 77, after which the player creates a new character. Candidate incidents are rare, with a 0.5% chance per candidate at the start of each round.
 
-Interface, ideology, party, and system strings have Russian, English, French, German, Spanish, Italian, and Polish language resources. Character names use nation- and gender-specific lists across 75 selectable nation entries before the historical Yugoslavia split, and 76 after Serbia and Montenegro become separate entries. The player can choose a portrait during character creation; AI leaders and candidates receive an eligible portrait from the supplied portrait set.
+Interface, ideology, party, and system strings have Russian, English, French, German, Spanish, Italian, and Polish language resources. Character names use nation- and gender-specific lists across 89 selectable nation entries before the historical Yugoslavia split, and 90 after Serbia and Montenegro become separate entries. This includes the expanded 0.6.4 country pool. The player can choose a portrait during character creation; AI leaders and candidates receive an eligible portrait from the supplied portrait set.
 
 ## Political directory and news (Stages 2–4)
 
@@ -32,11 +32,11 @@ The **Parties** item opens a server-synchronized political directory with tabs f
 
 ## Parliamentary elections (Stage 4)
 
-After a presidential / prime-minister election is completed, a parliamentary election is scheduled one in-game month later. The party that won the national election receives a 35% support-weight advantage in version 0.5.1 (previously 22%). Party ratings also affect parliamentary vote shares. The chamber size can be entered in the start menu from 120 to 350 seats (default 180); seats are distributed proportionally using the largest-remainder method. During the election, the screen displays party leaders, vote percentages, integer seat counts and a seat diagram in the centre.
+After a presidential / prime-minister election, the elected official is inaugurated one in-game month later. The parliamentary election is then scheduled five in-game months after the inauguration (six months after the executive election). If the first executive round has no winner, the runoff is held one in-game week after the first round. The party that won the national election receives a 35% support-weight advantage in version 0.5.1 (previously 22%). Party ratings also affect parliamentary vote shares. The chamber size can be entered in the start menu from 120 to 350 seats (default 180); seats are distributed proportionally using the largest-remainder method. During the election, the screen displays party leaders as text, vote percentages, integer seat counts and a seat diagram in the centre; leader portraits are omitted to keep the data readable.
 
 A player who loses the second round by a landslide (36% or less against a winner with at least 42%) can optionally challenge the result. A successful challenge has a 0.2% chance; declining has no penalty.
 
-The Stage 4 source includes a standalone seat-allocation test. A complete Forge build and in-game test remain pending because Gradle 8.8 could not be downloaded in the current environment.
+The 0.6.4 source includes standalone schedule, portrait-pool, nation-profile, and referendum regression tests. A complete Forge build and in-game test remain pending because Gradle 8.8 could not be downloaded in the current environment.
 
 
 ## Expanded nations and languages (Stage 5)
@@ -50,11 +50,11 @@ Older saves remain compatible: existing nation IDs are unchanged, while newly ad
 
 ## Portraits and final localization pass (Stage 6)
 
-All 52 images from the supplied portrait pack are included under `textures/gui/portraits/` and normalized to 210×210 RGBA textures. The character creator lets the player cycle through portraits that match gender, available age group, and the supported country-specific portrait pools. The selected portrait is validated on the server and synchronized to election screens, parliament results, the political directory, and the player HUD. Existing saves are migrated by assigning an eligible portrait when one is missing.
+The original portrait pack is included under `textures/gui/portraits/` and normalized to 210×210 RGBA textures. The 0.6.4 update adds 13 Caucasus portraits from the newly supplied pack, with mixed Caucasus and white male pools for Georgia, Armenia, Azerbaijan, and selected Russian profiles. The character creator lets the player cycle through portraits that match gender, available age group, and the supported country-specific portrait pools. The selected portrait is validated on the server and synchronized to election screens, parliament results, the political directory, and the player HUD. Existing saves are migrated by assigning an eligible portrait when one is missing.
 
-The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 386 translation keys. A small number of identical spellings are intentional country names and international loanwords.
+The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 718 translation keys. A small number of identical spellings are intentional country names and international loanwords.
 
-`PortraitDataTest`, `PoliticalDataTest`, `VoteMathTest`, and `ParliamentMathTest` pass when compiled with the JDK. All 52 portrait textures and all locale JSON files were validated. The complete Forge build and in-game smoke test remain pending because Gradle 8.8 cannot be downloaded in the current environment.
+`PortraitDataTest`, `PoliticalDataTest`, `VoteMathTest`, and `ParliamentMathTest` pass when compiled with the JDK. All 119 portrait textures, all 95 flag textures, and all locale JSON files were validated. The complete Forge build and in-game smoke test remain pending because Gradle 8.8 cannot be downloaded in the current environment.
 
 
 ## Update 0.5.1 notes
@@ -98,3 +98,30 @@ Parliamentary election screens are now available only while the election is acti
 Party-set identifiers in political news are resolved to localized party names rather than exposing internal file-like identifiers. The legacy Voting item is hidden from the creative inventory (its registry IDs and existing placed blocks remain for save compatibility). The supplied Elections Mod logo is installed in Forge metadata.
 
 Pure-Java calendar-rate, seat-allocation, and chamber-color smoke tests pass; all seven locale JSON files parse successfully and contain the same 607 translation keys. Full ForgeGradle compilation and an in-game multiplayer test remain pending: Gradle 8.8 could not be downloaded in the current environment.
+
+
+## Update 0.6.4 — consolidated feature set
+
+- The HUD identity panel is compact and pinned to the upper-left corner; the in-game date panel remains in the upper-right.
+- Publicity actions are displayed in two columns. Choosing an idea stages it; **Next** changes the page only; **Done** submits the selected idea. The footer is reserved separately from the option grid, including at smaller GUI sizes.
+- The player-information directory includes a **My Party** tab with current rating/support, prior executive and parliamentary results, year-over-year changes, current parliamentary seats and government/opposition position. The Relations tab excludes the player's own party.
+- The Opposition tab has separate party selectors for the target of the player's opposition and the target coalition partner. A selected opposition target is applied explicitly; the server validates that it is a different existing party.
+- Character creation stores a day/month birthday. Legacy profiles migrate from their prior `nextBirthday` value; February 29 is clamped to February 28 in non-leap years.
+- If a player was neither a candidate nor a voter in the most recently completed executive election, the winner and result are reported once on that player's next login.
+- Fourteen additional selectable countries are included: Ecuador, Honduras, Tunisia, Algeria, Nicaragua, Belize, Costa Rica, El Salvador, South Korea, Philippines, Papua New Guinea, Barbados, Dominica, and Trinidad and Tobago. Nation selection is grouped geographically.
+- The new historical referendum scenarios are listed in `ReferendumEventData`: Dagestan (Russia, 2007), Yakutia (Russia, 2008), Bashkortostan (Russia, 2011), Bougainville (Papua New Guinea, 2009), Palestine (Israel, 2012), Wales (UK, March 2014), Texas (USA, June 2014), Scotland (UK, July 2014), Northern Ireland (UK, November 2014), Ruthenia (Ukraine, 2008), and Quebec (Canada, 2016). Each requested scenario uses an independent 1-in-100 roll. The referendum queue and per-country roll markers are persisted so adding another multiplayer profile does not erase already-scheduled events.
+- The referendum result combines a local-resident share and a rest-of-country citizen share at equal weight. Players whose profile nation matches the host country can vote once to support unity, support independence, or abstain. A player's choice adjusts the corresponding side of the simulated electorate.
+- In multiplayer, active player nations other than the current domestic roster receive generated international headlines about simulated election results, laws and major world events. These are fictional in-game events, not reports of real-world news or a full independent political simulation for every foreign country.
+- Caucasus portrait pools are mixed with the supplied white male portraits for Georgia, Armenia, Azerbaijan and Russia; a small white male subset is included in Spain and Portugal. The current portrait resource directory contains 119 PNG files.
+
+### 0.6.4 Stage 2 integration notes
+
+The consolidated 0.6.4 implementation also includes the compact corner HUD, two-column publicity picker with separate page / submit actions, text-only parliamentary party rows, the My Party history tab, own-party exclusion from Relations, explicit opposition and coalition target selectors, day/month birthday selection, and a one-time winner notice for players who missed the executive election. The 14 additional country profiles, queued 1% referendum scenarios, mixed simulated electorates, player influence and generated cross-country multiplayer headlines are documented in `UPDATE_0.6.4_STAGE2.md` and `UPDATE_0.6.4_ROADMAP.md`.
+
+### 0.6.4 simulation boundaries
+
+A successful regional referendum records the region as independent in saved world data and the political/news feed. The mod does not currently include a geographic province-ownership layer, so the vote does not detach terrain or generate a separately simulated independent state's full government. Local residents and other citizens are represented by separate simulated support shares, not by a census-sized list of individual NPC voters. Historical referendum dates are approximate month-level dates where the request specified early/mid/late in a year.
+
+### 0.6.4 validation boundary
+
+The pure-Java data/math tests, date schedule checks, portrait references, resource image validation, and all seven locale JSON files have been checked locally. All seven locale files currently contain the same 718 keys. A full ForgeGradle build and a Minecraft client/server smoke test still need to run in GitHub Actions or another environment with the Java 17 and Forge 47.2.0 dependencies available.

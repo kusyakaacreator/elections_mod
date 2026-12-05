@@ -42,6 +42,23 @@ public final class PortraitDataTest {
             check(PortraitData.available(nation, PoliticalData.Gender.MALE, 65).contains("latino50_70"), "Missing older Latino male pool: " + nation);
             check(PortraitData.available(nation, PoliticalData.Gender.FEMALE, 65).contains("latinow50_70"), "Missing older Latina female pool: " + nation);
         }
+        for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.GEORGIA,
+                PoliticalData.Nation.ARMENIA, PoliticalData.Nation.AZERBAIJAN}) {
+            var caucasusMale = PortraitData.available(nation, PoliticalData.Gender.MALE, 35);
+            var caucasusFemale = PortraitData.available(nation, PoliticalData.Gender.FEMALE, 35);
+            check(caucasusMale.stream().anyMatch(id -> id.startsWith("kavkaz30_40")),
+                    "Caucasus male portraits must be available: " + nation);
+            check(caucasusMale.contains("man30_40"), "White male portraits must remain in the mixed pool: " + nation);
+            check(caucasusFemale.contains("kavkazW30_40"), "Caucasus female portraits must be available: " + nation);
+        }
+        check(PortraitData.available(PoliticalData.Nation.RUSSIA, PoliticalData.Gender.MALE, 35).stream()
+                        .anyMatch(id -> id.startsWith("kavkaz30_40")),
+                "Russian male portrait pool must include Caucasus faces for Caucasus regions within Russia");
+        for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.SPAIN, PoliticalData.Nation.PORTUGAL}) {
+            var iberianMale = PortraitData.available(nation, PoliticalData.Gender.MALE, 35);
+            check(iberianMale.contains("latino30_40"), "Iberian pool must retain Latino portraits: " + nation);
+            check(iberianMale.contains("man30_40_3"), "Iberian pool must include a small number of white male portraits: " + nation);
+        }
         var brazilYounger = PortraitData.available(PoliticalData.Nation.BRAZIL, PoliticalData.Gender.MALE, 35);
         check(brazilYounger.contains("latino30_40") && brazilYounger.contains("man30_40_2")
                         && brazilYounger.contains("man30_40_21"),

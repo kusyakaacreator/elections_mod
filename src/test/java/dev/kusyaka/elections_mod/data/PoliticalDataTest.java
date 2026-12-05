@@ -4,10 +4,10 @@ public final class PoliticalDataTest {
     public static void main(String[] args) {
         int nationCount = PoliticalData.selectableNations().size();
         int postSplitNationCount = PoliticalData.selectableNations(true).size();
-        if (nationCount != 75)
-            throw new AssertionError("Expected 75 selectable nations before the Yugoslavia split, got " + nationCount);
-        if (postSplitNationCount != 76)
-            throw new AssertionError("Expected 76 selectable nations after the Yugoslavia split, got " + postSplitNationCount);
+        if (nationCount != 89)
+            throw new AssertionError("Expected 89 selectable nations before the Yugoslavia split, got " + nationCount);
+        if (postSplitNationCount != 90)
+            throw new AssertionError("Expected 90 selectable nations after the Yugoslavia split, got " + postSplitNationCount);
         if (!PoliticalData.selectableNations().contains(PoliticalData.Nation.YUGOSLAVIA)
                 || PoliticalData.selectableNations().contains(PoliticalData.Nation.SERBIA)
                 || PoliticalData.selectableNations().contains(PoliticalData.Nation.MONTENEGRO))
@@ -21,7 +21,11 @@ public final class PoliticalDataTest {
                 PoliticalData.Nation.PANAMA, PoliticalData.Nation.GUATEMALA, PoliticalData.Nation.DOMINICAN_REPUBLIC,
                 PoliticalData.Nation.HAITI, PoliticalData.Nation.JAMAICA, PoliticalData.Nation.SURINAME,
                 PoliticalData.Nation.PARAGUAY, PoliticalData.Nation.GUYANA, PoliticalData.Nation.CYPRUS,
-                PoliticalData.Nation.JAPAN};
+                PoliticalData.Nation.JAPAN, PoliticalData.Nation.ECUADOR, PoliticalData.Nation.HONDURAS,
+                PoliticalData.Nation.TUNISIA, PoliticalData.Nation.ALGERIA, PoliticalData.Nation.NICARAGUA,
+                PoliticalData.Nation.BELIZE, PoliticalData.Nation.COSTA_RICA, PoliticalData.Nation.EL_SALVADOR,
+                PoliticalData.Nation.SOUTH_KOREA, PoliticalData.Nation.PHILIPPINES, PoliticalData.Nation.PAPUA_NEW_GUINEA,
+                PoliticalData.Nation.BARBADOS, PoliticalData.Nation.DOMINICA, PoliticalData.Nation.TRINIDAD_AND_TOBAGO};
         for (PoliticalData.Nation nation : stage7Nations) {
             if (!PoliticalData.selectableNations().contains(nation)) throw new AssertionError("New nation is not selectable: " + nation);
             if (PoliticalData.ideologies(nation).size() < 5) throw new AssertionError("Missing country ideology pool: " + nation);

@@ -25,6 +25,8 @@ public final class PoliticalData {
         MEXICO, CHILE, PERU, BOLIVIA, URUGUAY, PANAMA, GUATEMALA,
         DOMINICAN_REPUBLIC, HAITI, JAMAICA, SURINAME, PARAGUAY, GUYANA, CYPRUS, JAPAN,
         LATVIA, LITHUANIA, ESTONIA,
+        ECUADOR, HONDURAS, TUNISIA, ALGERIA, NICARAGUA, BELIZE, COSTA_RICA, EL_SALVADOR,
+        SOUTH_KOREA, PHILIPPINES, PAPUA_NEW_GUINEA, BARBADOS, DOMINICA, TRINIDAD_AND_TOBAGO,
         // Kept for old saves; no longer shown in the nation selector.
         BALTIC_STATES,
         // Breakaway republics: hidden from the picker until the corresponding autonomy becomes independent.
@@ -181,6 +183,7 @@ public final class PoliticalData {
         }
         // Country-specific political families for the Stage 7 nations.
         return switch (nation) {
+            case ECUADOR, HONDURAS, NICARAGUA, BELIZE, COSTA_RICA, EL_SALVADOR -> List.of("liberalism", "social_democracy", "nationalism", "conservatism", "populism", "christian_democracy", "green", "democracy");
             case MEXICO -> List.of("liberalism", "social_democracy", "nationalism", "conservatism", "populism", "christian_democracy", "green", "democracy");
             case CHILE -> List.of("socialism", "social_democracy", "christian_democracy", "liberalism", "conservatism", "communism", "nationalism", "green");
             case PERU -> List.of("liberalism", "social_democracy", "conservatism", "nationalism", "populism", "socialism", "centrism", "green");
@@ -195,7 +198,8 @@ public final class PoliticalData {
             case PARAGUAY -> List.of("conservatism", "christian_democracy", "liberalism", "social_democracy", "nationalism", "populism", "socialism");
             case GUYANA -> List.of("social_democracy", "socialism", "liberalism", "conservatism", "nationalism", "green", "populism");
             case CYPRUS -> List.of("liberalism", "conservatism", "social_democracy", "christian_democracy", "nationalism", "centrism", "socialism");
-            case JAPAN -> List.of("liberalism", "conservatism", "social_democracy", "socialism", "nationalism", "green", "communism", "centrism", "democracy");
+            case JAPAN, SOUTH_KOREA, PHILIPPINES -> List.of("liberalism", "conservatism", "social_democracy", "socialism", "nationalism", "green", "communism", "centrism", "democracy");
+            case PAPUA_NEW_GUINEA, BARBADOS, DOMINICA, TRINIDAD_AND_TOBAGO -> List.of("liberalism", "conservatism", "social_democracy", "socialism", "nationalism", "green", "centrism", "democracy");
             default -> List.of("liberalism", "socialism", "democracy", "populism", "green", "social_democracy",
                 "christian_democracy", "nationalism", "national_liberal", "social_liberal", "communism",
                 "conservatism", "right_populism", "left_populism", "centrism");
@@ -204,7 +208,8 @@ public final class PoliticalData {
 
     public static boolean isArabNation(Nation nation) {
         return nation == Nation.MOROCCO || nation == Nation.EGYPT
-                || nation == Nation.JORDAN || nation == Nation.LEBANON;
+                || nation == Nation.JORDAN || nation == Nation.LEBANON
+                || nation == Nation.TUNISIA || nation == Nation.ALGERIA;
     }
 
     /** Candidate ideology pool for the Israeli national election, including Arab party lists. */

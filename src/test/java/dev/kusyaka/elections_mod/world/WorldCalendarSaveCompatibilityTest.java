@@ -20,7 +20,7 @@ class WorldCalendarSaveCompatibilityTest {
         assertEquals("01.01.2000", calendar.formattedDate());
         assertEquals(3, calendar.speed());
         CompoundTag saved = calendar.save(new CompoundTag());
-        assertEquals(14, saved.getInt("calendarVersion"));
+        assertEquals(15, saved.getInt("calendarVersion"));
         assertEquals(19, saved.getInt("dayTicks"));
         assertEquals("2010-01-01", saved.getString("nextPartyFormationCheckDate"));
     }
@@ -87,4 +87,28 @@ class WorldCalendarSaveCompatibilityTest {
         CompoundTag saved = calendar.save(new CompoundTag());
         assertEquals(77, saved.getCompound("playerProfiles").getCompound(playerId.toString()).getInt("rating"));
     }
+
+    @Test
+    void pendingRunoffAndInaugurationDatesSurviveWorldSave() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("date", "2004-01-15");
+        tag.putBoolean("secondRoundPending", true);
+        tag.putString("secondRoundDate", "2004-01-22");
+        tag.putBoolean("inaugurationPending", true);
+        tag.putString("inaugurationDate", "2004-02-15");
+        tag.putString("presidentElectUuid", "00000000-0000-0000-0000-000000000777");
+        tag.putString("presidentElectName", "Test Candidate");
+        tag.putString("presidentElectPartyId", "partyset:centrism:1");
+        tag.putString("presidentElectRole", "president");
+
+        WorldCalendar calendar = WorldCalendar.load(tag);
+        CompoundTag saved = calendar.save(new CompoundTag());
+        assertTrue(saved.getBoolean("secondRoundPending"));
+        assertEquals("2004-01-22", saved.getString("secondRoundDate"));
+        assertTrue(saved.getBoolean("inaugurationPending"));
+        assertEquals("2004-02-15", saved.getString("inaugurationDate"));
+        assertEquals("Test Candidate", saved.getString("presidentElectName"));
+        assertEquals("partyset:centrism:1", saved.getString("presidentElectPartyId"));
+    }
+
 }

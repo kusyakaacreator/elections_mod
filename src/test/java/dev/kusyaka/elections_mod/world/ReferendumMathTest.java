@@ -17,4 +17,16 @@ class ReferendumMathTest {
         assertFalse(ReferendumMath.separatistsWin(50, 0));
         assertFalse(ReferendumMath.separatistsWin(45, 5));
     }
+
+    @Test void countsLocalResidentsAndOtherCitizensEqually() {
+        assertEquals(60, ReferendumMath.mixElectorates(70, 50));
+        assertEquals(50, ReferendumMath.mixElectorates(30, 70));
+    }
+
+    @Test void playersCanInfluenceEitherSideOfTheReferendum() {
+        assertEquals(55, ReferendumMath.governmentShare(50, 10, 5));
+        assertEquals(40, ReferendumMath.governmentShare(50, 0, 10));
+        assertTrue(ReferendumMath.separatistsWin(50, 0, 10));
+        assertFalse(ReferendumMath.separatistsWin(50, 10, 0));
+    }
 }

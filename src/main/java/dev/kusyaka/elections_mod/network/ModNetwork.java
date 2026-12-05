@@ -3,6 +3,7 @@ package dev.kusyaka.elections_mod.network;
 import dev.kusyaka.elections_mod.ElectionsMod;
 import dev.kusyaka.elections_mod.data.PoliticalData;
 import dev.kusyaka.elections_mod.data.PortraitData;
+import dev.kusyaka.elections_mod.world.BirthdayCalendar;
 import dev.kusyaka.elections_mod.world.WorldCalendar;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -20,7 +21,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "17";
+    private static final String PROTOCOL = "18";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -124,14 +125,17 @@ public final class ModNetwork {
     }
 
     public record SetupC2SPacket(String nation, String gender, String given, String family, int age,
-                                 String ideology, String party, String governmentSystem, String portrait, boolean newLife) {
+                                 int birthdayDay, int birthdayMonth, String ideology, String party,
+                                 String governmentSystem, String portrait, boolean newLife) {
         public SetupC2SPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(40), buffer.readUtf(8), buffer.readUtf(64), buffer.readUtf(64), buffer.readVarInt(),
-                    buffer.readUtf(64), buffer.readUtf(64), buffer.readUtf(32), buffer.readUtf(48), buffer.readBoolean());
+                    buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(64), buffer.readUtf(64),
+                    buffer.readUtf(32), buffer.readUtf(48), buffer.readBoolean());
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeUtf(nation, 40); buffer.writeUtf(gender, 8); buffer.writeUtf(given, 64);
-            buffer.writeUtf(family, 64); buffer.writeVarInt(age); buffer.writeUtf(ideology, 64);
+            buffer.writeUtf(family, 64); buffer.writeVarInt(age); buffer.writeVarInt(birthdayDay);
+            buffer.writeVarInt(birthdayMonth); buffer.writeUtf(ideology, 64);
             buffer.writeUtf(party, 64); buffer.writeUtf(governmentSystem, 32); buffer.writeUtf(portrait, 48); buffer.writeBoolean(newLife);
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
@@ -165,6 +169,7 @@ public final class ModNetwork {
             }
             if (!PoliticalData.ideologies(parsedNation).contains(ideology) || given.isBlank() || family.isBlank()
                     || party.isBlank() || !validPartyToken || age < 18 || age > 100
+                    || !BirthdayCalendar.isValidDayMonth(birthdayDay, birthdayMonth)
                     || !PortraitData.isAllowed(parsedNation, parsedGender, age, portrait)
                     || (!governmentSystem.equals("presidential_parliamentary")
                     && !governmentSystem.equals("parliamentary_presidential"))) {
@@ -180,6 +185,10 @@ public final class ModNetwork {
             profile.putBoolean("female", parsedGender == PoliticalData.Gender.FEMALE);
             profile.putString("name", safeGiven + " " + safeFamily);
             profile.putInt("age", age);
+            profile.putInt("birthdayDay", birthdayDay);
+            profile.putInt("birthdayMonth", birthdayMonth);
+            profile.putString("nextBirthday", BirthdayCalendar.nextBirthday(WorldCalendar.get(player.level()).currentDate(),
+                    birthdayDay, birthdayMonth).toString());
             profile.putString("portrait", portrait);
             profile.putInt("rating", 50);
             profile.putString("ideology", ideology);
@@ -253,7 +262,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(action); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null && action >= 0 && action <= 2) {
+            if (player != null && action >= 0 && action <= 3) {
                 WorldCalendar.get(player.level()).handleElectionMenuAction(player, action);
             }
         }
@@ -288,12 +297,13 @@ public final class ModNetwork {
         }
     }
 
-    public record ReferendumVoteC2SPacket(boolean supportUnity) {
-        public ReferendumVoteC2SPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean()); }
-        public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(supportUnity); }
+    /** choice: 0 = unity, 1 = independence, 2 = abstain. */
+    public record ReferendumVoteC2SPacket(int choice) {
+        public ReferendumVoteC2SPacket(FriendlyByteBuf buffer) { this(buffer.readVarInt()); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(choice); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null) WorldCalendar.get(player.level()).submitReferendumVote(player, supportUnity);
+            if (player != null) WorldCalendar.get(player.level()).submitReferendumVote(player, choice);
         }
     }
 
@@ -545,7 +555,7 @@ public final class ModNetwork {
             if (player != null) WorldCalendar.get(player.level()).setPublicityAction(player, campaign, actionIndex);
         }
     }
-    /** action: 0 toggle opposition, 1 propose coalition, 2 leave coalition. */
+    /** action: 0 toggle opposition, 1 propose coalition, 2 leave coalition, 3 change opposition target. */
     public record PoliticalActionC2SPacket(int action, String targetPartyId) {
         public PoliticalActionC2SPacket(FriendlyByteBuf buffer) {
             this(buffer.readVarInt(), buffer.readUtf(128));
@@ -556,7 +566,7 @@ public final class ModNetwork {
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null && action >= 0 && action <= 2) {
+            if (player != null && action >= 0 && action <= 3) {
                 WorldCalendar.get(player.level()).performPoliticalAction(player, action, targetPartyId);
             }
         }

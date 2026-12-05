@@ -29,10 +29,33 @@ class NationProfileIntegrationTest {
     }
 
     @Test
+    void allFourteenNew064CountriesHaveNamesIdeologiesPortraitsAndElectionPresets() {
+        List<PoliticalData.Nation> added = List.of(
+                PoliticalData.Nation.ECUADOR, PoliticalData.Nation.HONDURAS,
+                PoliticalData.Nation.TUNISIA, PoliticalData.Nation.ALGERIA,
+                PoliticalData.Nation.NICARAGUA, PoliticalData.Nation.BELIZE,
+                PoliticalData.Nation.COSTA_RICA, PoliticalData.Nation.EL_SALVADOR,
+                PoliticalData.Nation.SOUTH_KOREA, PoliticalData.Nation.PHILIPPINES,
+                PoliticalData.Nation.PAPUA_NEW_GUINEA, PoliticalData.Nation.BARBADOS,
+                PoliticalData.Nation.DOMINICA, PoliticalData.Nation.TRINIDAD_AND_TOBAGO);
+        assertEquals(14, added.size());
+        for (PoliticalData.Nation nation : added) {
+            assertFalse(PoliticalData.names(nation, PoliticalData.Gender.MALE).isEmpty(), nation + " male names");
+            assertFalse(PoliticalData.names(nation, PoliticalData.Gender.FEMALE).isEmpty(), nation + " female names");
+            assertFalse(PoliticalData.surnames(nation, PoliticalData.Gender.MALE).isEmpty(), nation + " surnames");
+            assertFalse(PoliticalData.ideologies(nation).isEmpty(), nation + " ideologies");
+            assertFalse(PortraitData.available(nation, PoliticalData.Gender.MALE, 35).isEmpty(), nation + " male portraits");
+            assertFalse(PortraitData.available(nation, PoliticalData.Gender.FEMALE, 60).isEmpty(), nation + " female portraits");
+            assertTrue(NationElectionData.forNation(nation).parliamentSeats() >= 40, nation + " election preset");
+        }
+    }
+
+    @Test
     void nationCountsRemainStableWithHistoricalYugoslaviaAndUnlockedRegions() {
-        assertEquals(75, PoliticalData.selectableNations(false).size());
-        assertEquals(76, PoliticalData.selectableNations(true).size());
-        assertEquals(78, PoliticalData.selectableNations(false, java.util.Set.of("crimea", "gagauzia", "vojvodina")).size());
-        assertEquals(79, PoliticalData.selectableNations(true, java.util.Set.of("crimea", "gagauzia", "vojvodina")).size());
+        // The 0.6.4 expansion adds fourteen selectable country entries.
+        assertEquals(89, PoliticalData.selectableNations(false).size());
+        assertEquals(90, PoliticalData.selectableNations(true).size());
+        assertEquals(92, PoliticalData.selectableNations(false, java.util.Set.of("crimea", "gagauzia", "vojvodina")).size());
+        assertEquals(93, PoliticalData.selectableNations(true, java.util.Set.of("crimea", "gagauzia", "vojvodina")).size());
     }
 }

@@ -70,6 +70,14 @@ public class NewsScreen extends Screen {
             graphics.fill(panelLeft + 10, y, panelRight - 10, y + rowHeight - 3, 0xCC213241);
             graphics.fill(panelLeft + 10, y, panelLeft + 12, y + rowHeight - 3, 0xFF42677A);
             graphics.drawString(font, entry.getString("date"), panelLeft + 20, y + 5, 0xFF7ED2E2, false);
+            String originNation = entry.getString("originNation");
+            if (!originNation.isBlank()) {
+                String nationKey = "nation.elections_mod." + originNation.toLowerCase(java.util.Locale.ROOT);
+                Component sourceLabel = Component.translatable(entry.getBoolean("foreignNews")
+                        ? "news.elections_mod.foreign_source" : "news.elections_mod.domestic_source",
+                        Component.translatable(nationKey));
+                graphics.drawString(font, sourceLabel, Math.max(panelLeft + 180, panelRight - 220), y + 5, 0xFF9FB5C0, false);
+            }
             int textY = y + 17;
             for (FormattedCharSequence line : lines) {
                 graphics.drawString(font, line, panelLeft + 20, textY, 0xFFEAF2F5, false);
@@ -102,9 +110,13 @@ public class NewsScreen extends Screen {
         }
         String first = entry.getString("arg1");
         String second = entry.getString("arg2");
+        String third = entry.getString("arg3");
+        String fourth = entry.getString("arg4");
         if (first.isBlank()) return Component.translatable(key);
         if (second.isBlank()) return Component.translatable(key, resolveArgument(first));
-        return Component.translatable(key, resolveArgument(first), resolveArgument(second));
+        if (third.isBlank()) return Component.translatable(key, resolveArgument(first), resolveArgument(second));
+        if (fourth.isBlank()) return Component.translatable(key, resolveArgument(first), resolveArgument(second), resolveArgument(third));
+        return Component.translatable(key, resolveArgument(first), resolveArgument(second), resolveArgument(third), resolveArgument(fourth));
     }
 
     private CompoundTag findParty(String id) {
@@ -122,7 +134,9 @@ public class NewsScreen extends Screen {
     }
 
     private Component resolveArgument(String value) {
-        if (value.startsWith("party.elections_mod.") || value.startsWith("region.elections_mod.")) {
+        if (value.startsWith("party.elections_mod.") || value.startsWith("region.elections_mod.")
+                || value.startsWith("office.elections_mod.") || value.startsWith("nation.elections_mod.")
+                || value.startsWith("publicity.elections_mod.") || value.startsWith("news.world.")) {
             return Component.translatable(value);
         }
         if (value.startsWith("dynamic_party:")) return partyName(findParty(value));

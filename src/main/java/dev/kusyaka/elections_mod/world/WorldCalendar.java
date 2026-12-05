@@ -49,6 +49,7 @@ public class WorldCalendar extends SavedData {
     private int lastProcessedServerTick = Integer.MIN_VALUE;
     private boolean electionActive;
     private boolean secondRoundPending;
+    private LocalDate secondRoundDate = date;
     private boolean secondRound;
     private boolean hasElectionCompleted;
     private boolean electionInvitationIssued;
@@ -58,6 +59,13 @@ public class WorldCalendar extends SavedData {
     private boolean playerHoldsOffice;
     private String officeHolderUuid = "";
     private String officeRole = "president";
+    // The election winner does not take office immediately: inauguration is one month later.
+    private boolean inaugurationPending;
+    private LocalDate inaugurationDate = date;
+    private String presidentElectUuid = "";
+    private String presidentElectName = "";
+    private String presidentElectPartyId = "";
+    private String presidentElectRole = "president";
     private LocalDate electionStartDate = date;
     private final List<Candidate> candidates = new ArrayList<>();
     private final Map<UUID, CompoundTag> playerProfiles = new HashMap<>();
@@ -76,6 +84,7 @@ public class WorldCalendar extends SavedData {
     private final List<CompoundTag> politicalNews = new ArrayList<>();
     private String newsNotificationCountDate = "2000-01-01";
     private int newsNotificationCount;
+    private LocalDate nextInternationalNewsDate = LocalDate.of(2000, 2, 15);
     private int parliamentSeatCount = 180;
     private boolean parliamentaryElectionPending;
     private LocalDate parliamentaryElectionDate = date;
@@ -96,11 +105,17 @@ public class WorldCalendar extends SavedData {
     private String latestPresidentialOffice = "president";
     private int latestPresidentialWinnerSupport;
     private int latestPresidentialOppositionSupport;
+    private String latestExecutiveResultDate = "";
+    private String latestExecutiveResultWinner = "";
+    private String latestExecutiveResultOffice = "president";
+    private int latestExecutiveResultSupport;
+    private final Set<UUID> latestExecutiveElectionParticipants = new LinkedHashSet<>();
     private String latestParliamentaryDate = "";
     private String latestParliamentaryNextDate = "";
 
-    // Optional 10% separatist referendum event for the selected host nation.
+    // Per-country roll markers: multiplayer profiles may represent several nations in one world.
     private boolean separatistReferendumRollDone;
+    private final Set<String> referendumNationsRolled = new LinkedHashSet<>();
     private boolean separatistReferendumScheduled;
     private boolean separatistReferendumActive;
     private boolean separatistReferendumResolved;
@@ -109,7 +124,13 @@ public class WorldCalendar extends SavedData {
     private LocalDate separatistReferendumDate = date;
     private LocalDate separatistReferendumCloseDate = date;
     private int separatistReferendumBaseUnity = 50;
+    // The simulated electorate includes local residents and citizens from the rest of the host country.
+    private int separatistReferendumLocalUnity = 50;
+    private int separatistReferendumOtherCitizensUnity = 50;
     private int separatistReferendumUnityBonus;
+    private int separatistReferendumIndependenceBonus;
+    private boolean separatistReferendumFromQueue;
+    private final List<CompoundTag> scheduledRegionalReferendums = new ArrayList<>();
     private final Set<UUID> separatistReferendumVoters = new LinkedHashSet<>();
     private final Set<String> independentRegions = new LinkedHashSet<>();
     // Separate, recurring four-candidate elections for Crimea, Gagauzia and Vojvodina.
@@ -146,6 +167,7 @@ public class WorldCalendar extends SavedData {
         calendar.dayTicks = CalendarRateMath.migrateProgress(tag.getInt("dayTicks"), tag.getInt("calendarVersion"));
         calendar.electionActive = tag.getBoolean("electionActive");
         calendar.secondRoundPending = tag.getBoolean("secondRoundPending");
+        calendar.secondRoundDate = readSavedDate(tag, "secondRoundDate", calendar.date);
         calendar.secondRound = tag.getBoolean("secondRound");
         calendar.hasElectionCompleted = tag.getBoolean("hasElectionCompleted");
         calendar.electionInvitationIssued = tag.getBoolean("electionInvitationIssued");
@@ -180,6 +202,12 @@ public class WorldCalendar extends SavedData {
         calendar.playerHoldsOffice = tag.getBoolean("playerHoldsOffice");
         calendar.officeHolderUuid = tag.getString("officeHolderUuid");
         if (tag.contains("officeRole")) calendar.officeRole = tag.getString("officeRole");
+        calendar.inaugurationPending = tag.getBoolean("inaugurationPending");
+        calendar.inaugurationDate = readSavedDate(tag, "inaugurationDate", calendar.date);
+        calendar.presidentElectUuid = tag.getString("presidentElectUuid");
+        calendar.presidentElectName = tag.getString("presidentElectName");
+        calendar.presidentElectPartyId = tag.getString("presidentElectPartyId");
+        if (tag.contains("presidentElectRole")) calendar.presidentElectRole = tag.getString("presidentElectRole");
         calendar.electionStartDate = readSavedDate(tag, "electionStartDate", calendar.date);
         calendar.nextElection = readSavedDate(tag, "nextElection", calendar.date.plusYears(4));
         ListTag list = tag.getList("candidates", 10);
@@ -194,6 +222,11 @@ public class WorldCalendar extends SavedData {
             calendar.politicalParties.add(party);
         }
         calendar.politicalRosterNation = tag.getString("politicalRosterNation");
+        // Migrate a legacy world with one global roll marker to its saved roster nation.
+        if (calendar.referendumNationsRolled.isEmpty() && calendar.separatistReferendumRollDone
+                && !calendar.politicalRosterNation.isBlank()) {
+            calendar.referendumNationsRolled.add(calendar.politicalRosterNation);
+        }
         // Older saves without explicit election schedule fields inherit the selected nation's profile.
         if (!tag.contains("nextElection")) calendar.nextElection = calendar.date.plusYears(calendar.leadershipTermYears());
         if (!tag.contains("nextParliamentaryElectionDate")) {
@@ -219,6 +252,7 @@ public class WorldCalendar extends SavedData {
         for (int i = 0; i < news.size(); i++) calendar.politicalNews.add(news.getCompound(i).copy());
         if (tag.contains("newsNotificationCountDate")) calendar.newsNotificationCountDate = tag.getString("newsNotificationCountDate");
         calendar.newsNotificationCount = Math.max(0, Math.min(3, tag.getInt("newsNotificationCount")));
+        calendar.nextInternationalNewsDate = readSavedDate(tag, "nextInternationalNewsDate", calendar.date.plusDays(45));
         calendar.parliamentSeatCount = tag.contains("parliamentSeatCount")
                 ? Math.max(40, Math.min(650, tag.getInt("parliamentSeatCount"))) : 180;
         calendar.parliamentaryElectionPending = tag.getBoolean("parliamentaryElectionPending");
@@ -252,9 +286,24 @@ public class WorldCalendar extends SavedData {
                 ? tag.getString("latestPresidentialOffice") : "president";
         calendar.latestPresidentialWinnerSupport = tag.getInt("latestPresidentialWinnerSupport");
         calendar.latestPresidentialOppositionSupport = tag.getInt("latestPresidentialOppositionSupport");
+        calendar.latestExecutiveResultDate = tag.getString("latestExecutiveResultDate");
+        calendar.latestExecutiveResultWinner = tag.getString("latestExecutiveResultWinner");
+        calendar.latestExecutiveResultOffice = tag.contains("latestExecutiveResultOffice")
+                ? tag.getString("latestExecutiveResultOffice") : "president";
+        calendar.latestExecutiveResultSupport = Math.max(0, Math.min(100, tag.getInt("latestExecutiveResultSupport")));
+        ListTag lastExecutiveParticipants = tag.getList("latestExecutiveElectionParticipants", 8);
+        for (int i = 0; i < lastExecutiveParticipants.size(); i++) {
+            try { calendar.latestExecutiveElectionParticipants.add(UUID.fromString(lastExecutiveParticipants.getString(i))); }
+            catch (IllegalArgumentException exception) { LOGGER.warn("Skipping invalid latest election participant UUID: {}", lastExecutiveParticipants.getString(i)); }
+        }
         calendar.latestParliamentaryDate = tag.getString("latestParliamentaryDate");
         calendar.latestParliamentaryNextDate = tag.getString("latestParliamentaryNextDate");
         calendar.separatistReferendumRollDone = tag.getBoolean("separatistReferendumRollDone");
+        ListTag referendumNations = tag.getList("referendumNationsRolled", 8);
+        for (int i = 0; i < referendumNations.size(); i++) {
+            String nationName = referendumNations.getString(i);
+            if (!nationName.isBlank()) calendar.referendumNationsRolled.add(nationName);
+        }
         calendar.separatistReferendumScheduled = tag.getBoolean("separatistReferendumScheduled");
         calendar.separatistReferendumActive = tag.getBoolean("separatistReferendumActive");
         calendar.separatistReferendumResolved = tag.getBoolean("separatistReferendumResolved");
@@ -263,7 +312,17 @@ public class WorldCalendar extends SavedData {
         calendar.separatistReferendumDate = readSavedDate(tag, "separatistReferendumDate", calendar.date);
         calendar.separatistReferendumCloseDate = readSavedDate(tag, "separatistReferendumCloseDate", calendar.date);
         calendar.separatistReferendumBaseUnity = Math.max(0, Math.min(100, tag.getInt("separatistReferendumBaseUnity")));
+        calendar.separatistReferendumLocalUnity = tag.contains("separatistReferendumLocalUnity")
+                ? Math.max(0, Math.min(100, tag.getInt("separatistReferendumLocalUnity"))) : calendar.separatistReferendumBaseUnity;
+        calendar.separatistReferendumOtherCitizensUnity = tag.contains("separatistReferendumOtherCitizensUnity")
+                ? Math.max(0, Math.min(100, tag.getInt("separatistReferendumOtherCitizensUnity"))) : calendar.separatistReferendumBaseUnity;
         calendar.separatistReferendumUnityBonus = Math.max(0, Math.min(ReferendumMath.MAX_GOVERNMENT_BONUS, tag.getInt("separatistReferendumUnityBonus")));
+        calendar.separatistReferendumIndependenceBonus = Math.max(0, Math.min(ReferendumMath.MAX_GOVERNMENT_BONUS, tag.getInt("separatistReferendumIndependenceBonus")));
+        calendar.separatistReferendumFromQueue = tag.getBoolean("separatistReferendumFromQueue");
+        ListTag regionalReferendums = tag.getList("scheduledRegionalReferendums", 10);
+        for (int i = 0; i < regionalReferendums.size(); i++) {
+            calendar.scheduledRegionalReferendums.add(regionalReferendums.getCompound(i).copy());
+        }
         ListTag referendumVoters = tag.getList("separatistReferendumVoters", 8);
         for (int i = 0; i < referendumVoters.size(); i++) {
             try { calendar.separatistReferendumVoters.add(UUID.fromString(referendumVoters.getString(i))); }
@@ -332,7 +391,7 @@ public class WorldCalendar extends SavedData {
         }
         boolean migratedProfiles = calendar.migrateSavedProfiles();
         calendar.ensureSavedPortraits();
-        if (migratedNationData || migratedProfiles || tag.getInt("calendarVersion") < 14) calendar.setDirty();
+        if (migratedNationData || migratedProfiles || tag.getInt("calendarVersion") < 18) calendar.setDirty();
         return calendar;
     }
 
@@ -429,6 +488,20 @@ public class WorldCalendar extends SavedData {
                 profile.putInt("age", 35);
                 changed = true;
             }
+            if (!profile.contains("birthdayDay") || !profile.contains("birthdayMonth")
+                    || !BirthdayCalendar.isValidDayMonth(profile.getInt("birthdayDay"), profile.getInt("birthdayMonth"))) {
+                LocalDate legacyBirthday = isValidDate(profile.getString("nextBirthday"))
+                        ? LocalDate.parse(profile.getString("nextBirthday")) : date.plusYears(1);
+                profile.putInt("birthdayDay", legacyBirthday.getDayOfMonth());
+                profile.putInt("birthdayMonth", legacyBirthday.getMonthValue());
+                changed = true;
+            }
+            String computedNextBirthday = BirthdayCalendar.nextBirthday(date,
+                    profile.getInt("birthdayDay"), profile.getInt("birthdayMonth")).toString();
+            if (!computedNextBirthday.equals(profile.getString("nextBirthday"))) {
+                profile.putString("nextBirthday", computedNextBirthday);
+                changed = true;
+            }
             if (!profile.contains("rating")) {
                 profile.putInt("rating", 50);
                 changed = true;
@@ -480,12 +553,13 @@ public class WorldCalendar extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag) {
-        tag.putInt("calendarVersion", 14);
+        tag.putInt("calendarVersion", 18);
         tag.putString("date", date.toString());
         tag.putInt("speed", speed);
         tag.putInt("dayTicks", dayTicks);
         tag.putBoolean("electionActive", electionActive);
         tag.putBoolean("secondRoundPending", secondRoundPending);
+        tag.putString("secondRoundDate", secondRoundDate.toString());
         tag.putBoolean("secondRound", secondRound);
         tag.putBoolean("hasElectionCompleted", hasElectionCompleted);
         tag.putBoolean("electionInvitationIssued", electionInvitationIssued);
@@ -503,6 +577,12 @@ public class WorldCalendar extends SavedData {
         tag.putBoolean("playerHoldsOffice", playerHoldsOffice);
         tag.putString("officeHolderUuid", officeHolderUuid);
         tag.putString("officeRole", officeRole);
+        tag.putBoolean("inaugurationPending", inaugurationPending);
+        tag.putString("inaugurationDate", inaugurationDate.toString());
+        tag.putString("presidentElectUuid", presidentElectUuid);
+        tag.putString("presidentElectName", presidentElectName);
+        tag.putString("presidentElectPartyId", presidentElectPartyId);
+        tag.putString("presidentElectRole", presidentElectRole);
         tag.putString("electionStartDate", electionStartDate.toString());
         tag.putString("nextElection", nextElection.toString());
         ListTag list = new ListTag();
@@ -523,6 +603,7 @@ public class WorldCalendar extends SavedData {
         tag.put("politicalNews", news);
         tag.putString("newsNotificationCountDate", newsNotificationCountDate);
         tag.putInt("newsNotificationCount", newsNotificationCount);
+        tag.putString("nextInternationalNewsDate", nextInternationalNewsDate.toString());
         tag.putInt("parliamentSeatCount", parliamentSeatCount);
         tag.putBoolean("parliamentaryElectionPending", parliamentaryElectionPending);
         tag.putString("parliamentaryElectionDate", parliamentaryElectionDate.toString());
@@ -545,9 +626,19 @@ public class WorldCalendar extends SavedData {
         tag.putString("latestPresidentialOffice", latestPresidentialOffice);
         tag.putInt("latestPresidentialWinnerSupport", latestPresidentialWinnerSupport);
         tag.putInt("latestPresidentialOppositionSupport", latestPresidentialOppositionSupport);
+        tag.putString("latestExecutiveResultDate", latestExecutiveResultDate);
+        tag.putString("latestExecutiveResultWinner", latestExecutiveResultWinner);
+        tag.putString("latestExecutiveResultOffice", latestExecutiveResultOffice);
+        tag.putInt("latestExecutiveResultSupport", latestExecutiveResultSupport);
+        ListTag lastExecutiveParticipants = new ListTag();
+        latestExecutiveElectionParticipants.forEach(id -> lastExecutiveParticipants.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));
+        tag.put("latestExecutiveElectionParticipants", lastExecutiveParticipants);
         tag.putString("latestParliamentaryDate", latestParliamentaryDate);
         tag.putString("latestParliamentaryNextDate", latestParliamentaryNextDate);
         tag.putBoolean("separatistReferendumRollDone", separatistReferendumRollDone);
+        ListTag referendumNations = new ListTag();
+        referendumNationsRolled.forEach(nation -> referendumNations.add(net.minecraft.nbt.StringTag.valueOf(nation)));
+        tag.put("referendumNationsRolled", referendumNations);
         tag.putBoolean("separatistReferendumScheduled", separatistReferendumScheduled);
         tag.putBoolean("separatistReferendumActive", separatistReferendumActive);
         tag.putBoolean("separatistReferendumResolved", separatistReferendumResolved);
@@ -556,7 +647,14 @@ public class WorldCalendar extends SavedData {
         tag.putString("separatistReferendumDate", separatistReferendumDate.toString());
         tag.putString("separatistReferendumCloseDate", separatistReferendumCloseDate.toString());
         tag.putInt("separatistReferendumBaseUnity", separatistReferendumBaseUnity);
+        tag.putInt("separatistReferendumLocalUnity", separatistReferendumLocalUnity);
+        tag.putInt("separatistReferendumOtherCitizensUnity", separatistReferendumOtherCitizensUnity);
         tag.putInt("separatistReferendumUnityBonus", separatistReferendumUnityBonus);
+        tag.putInt("separatistReferendumIndependenceBonus", separatistReferendumIndependenceBonus);
+        tag.putBoolean("separatistReferendumFromQueue", separatistReferendumFromQueue);
+        ListTag regionalReferendums = new ListTag();
+        scheduledRegionalReferendums.forEach(entry -> regionalReferendums.add(entry.copy()));
+        tag.put("scheduledRegionalReferendums", regionalReferendums);
         ListTag referendumVoters = new ListTag();
         separatistReferendumVoters.forEach(id -> referendumVoters.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));
         tag.put("separatistReferendumVoters", referendumVoters);
@@ -590,6 +688,8 @@ public class WorldCalendar extends SavedData {
     public String formattedDate() {
         return "%02d.%02d.%04d".formatted(date.getDayOfMonth(), date.getMonthValue(), date.getYear());
     }
+
+    public LocalDate currentDate() { return date; }
 
     public int speed() { return speed; }
     public boolean electionActive() { return electionActive; }
@@ -737,8 +837,10 @@ public class WorldCalendar extends SavedData {
         }
     }
 
-    public void submitReferendumVote(ServerPlayer player, boolean supportUnity) {
-        if (!separatistReferendumActive || separatistReferendumVoters.contains(player.getUUID())) {
+    /** choice: 0 = preserve unity, 1 = support independence, 2 = abstain. */
+    public void submitReferendumVote(ServerPlayer player, int choice) {
+        if (!separatistReferendumActive || separatistReferendumVoters.contains(player.getUUID())
+                || choice < 0 || choice > 2) {
             player.sendSystemMessage(Component.translatable("message.elections_mod.referendum_vote_closed"));
             return;
         }
@@ -749,15 +851,20 @@ public class WorldCalendar extends SavedData {
             return;
         }
         separatistReferendumVoters.add(player.getUUID());
-        if (supportUnity) {
+        if (choice == 0) {
             separatistReferendumUnityBonus = Math.min(ReferendumMath.MAX_GOVERNMENT_BONUS,
                     separatistReferendumUnityBonus + ReferendumMath.BONUS_PER_PLAYER);
             player.sendSystemMessage(Component.translatable("message.elections_mod.referendum_unity_saved"));
+        } else if (choice == 1) {
+            separatistReferendumIndependenceBonus = Math.min(ReferendumMath.MAX_GOVERNMENT_BONUS,
+                    separatistReferendumIndependenceBonus + ReferendumMath.BONUS_PER_PLAYER);
+            player.sendSystemMessage(Component.translatable("message.elections_mod.referendum_independence_saved"));
         } else {
             player.sendSystemMessage(Component.translatable("message.elections_mod.referendum_abstained"));
         }
         setDirty();
     }
+
     public void setParliamentSeats(int seats, MinecraftServer server) {
         parliamentSeatCount = Math.max(40, Math.min(650, seats));
         setDirty();
@@ -817,14 +924,24 @@ public class WorldCalendar extends SavedData {
         CompoundTag profile = playerProfiles.get(player.getUUID());
         boolean notifications = profile == null || !profile.contains("newsNotifications")
                 || profile.getBoolean("newsNotifications");
-        ModNetwork.sendToPlayer(player, new ModNetwork.OpenNewsS2CPacket(newsJournal(), notifications));
+        ModNetwork.sendToPlayer(player, new ModNetwork.OpenNewsS2CPacket(newsJournal(profile), notifications));
     }
 
-    private CompoundTag newsJournal() {
+    private CompoundTag newsJournal(CompoundTag profile) {
         CompoundTag result = new CompoundTag();
         ListTag entries = new ListTag();
-        politicalNews.forEach(entry -> entries.add(entry.copy()));
+        String viewerNation = profile == null ? "" : profile.getString("nation");
+        for (CompoundTag source : politicalNews) {
+            CompoundTag entry = source.copy();
+            String originNation = entry.getString("originNation");
+            if (originNation.isBlank()) originNation = politicalRosterNation;
+            entry.putString("originNation", originNation);
+            entry.putBoolean("foreignNews", !viewerNation.isBlank() && !originNation.isBlank()
+                    && !viewerNation.equals(originNation));
+            entries.add(entry);
+        }
         result.put("entries", entries);
+        result.putString("viewerNation", viewerNation);
         return result;
     }
 
@@ -834,7 +951,7 @@ public class WorldCalendar extends SavedData {
         profile.putBoolean("newsNotifications", enabled);
         player.getPersistentData().put("elections_mod_profile", profile.copy());
         setDirty();
-        ModNetwork.sendToPlayer(player, new ModNetwork.OpenNewsS2CPacket(newsJournal(), enabled));
+        ModNetwork.sendToPlayer(player, new ModNetwork.OpenNewsS2CPacket(newsJournal(profile), enabled));
     }
 
     public void openPublicityMenu(ServerPlayer player) {
@@ -877,7 +994,8 @@ public class WorldCalendar extends SavedData {
         String publicityNewsKey = change > 0 ? "news.publicity." + category + ".positive"
                 : change < 0 ? "news.publicity." + category + ".negative"
                 : "news.publicity." + category + ".neutral";
-        addPoliticalNews(publicityNewsKey, profile.getString("name"), Integer.toString(Math.abs(change)));
+        addPoliticalNewsFromNation(publicityNewsKey, profile.getString("name"),
+                Integer.toString(Math.abs(change)), "", "", profile.getString("nation"));
         player.sendSystemMessage(Component.translatable("message.elections_mod.publicity_result", change, newRating));
         setDirty();
         sync(player.getServer());
@@ -975,7 +1093,15 @@ public class WorldCalendar extends SavedData {
     }
 
     public void setPlayerProfile(UUID playerId, CompoundTag profile, boolean newLife) {
-        if (!profile.contains("nextBirthday")) profile.putString("nextBirthday", date.plusYears(1).toString());
+        if (!profile.contains("birthdayDay") || !profile.contains("birthdayMonth")
+                || !BirthdayCalendar.isValidDayMonth(profile.getInt("birthdayDay"), profile.getInt("birthdayMonth"))) {
+            LocalDate legacyBirthday = isValidDate(profile.getString("nextBirthday"))
+                    ? LocalDate.parse(profile.getString("nextBirthday")) : date.plusYears(1);
+            profile.putInt("birthdayDay", legacyBirthday.getDayOfMonth());
+            profile.putInt("birthdayMonth", legacyBirthday.getMonthValue());
+        }
+        profile.putString("nextBirthday", BirthdayCalendar.nextBirthday(date,
+                profile.getInt("birthdayDay"), profile.getInt("birthdayMonth")).toString());
         if (!profile.contains("retirementAge")) profile.putInt("retirementAge", 68 + new Random().nextInt(10));
         if (!profile.contains("rating")) profile.putInt("rating", 50);
         if (!profile.contains("newsNotifications")) profile.putBoolean("newsNotifications", true);
@@ -989,7 +1115,8 @@ public class WorldCalendar extends SavedData {
             resetPreviousLife(playerId);
             profile.remove("lastDailyPrDate");
             profile.remove("lastElectionPrDate");
-            profile.putString("nextBirthday", date.plusYears(1).toString());
+            profile.putString("nextBirthday", BirthdayCalendar.nextBirthday(date,
+                    profile.getInt("birthdayDay"), profile.getInt("birthdayMonth")).toString());
             playerProfiles.put(playerId, profile.copy());
             generatePoliticalRoster(profile, new Random());
         } else if (politicalParties.isEmpty() || !politicalRosterNation.equals(profile.getString("nation"))) {
@@ -1012,7 +1139,13 @@ public class WorldCalendar extends SavedData {
         yugoslaviaSplit = false;
         for (CompoundTag existingProfile : playerProfiles.values()) {
             if (existingProfile.getBoolean("complete")) {
-                existingProfile.putString("nextBirthday", date.plusYears(1).toString());
+                if (!existingProfile.contains("birthdayDay") || !existingProfile.contains("birthdayMonth")
+                        || !BirthdayCalendar.isValidDayMonth(existingProfile.getInt("birthdayDay"), existingProfile.getInt("birthdayMonth"))) {
+                    existingProfile.putInt("birthdayDay", 1);
+                    existingProfile.putInt("birthdayMonth", 1);
+                }
+                existingProfile.putString("nextBirthday", BirthdayCalendar.nextBirthday(date,
+                        existingProfile.getInt("birthdayDay"), existingProfile.getInt("birthdayMonth")).toString());
             }
         }
         if (playerProfiles.size() > 1) {
@@ -1027,6 +1160,7 @@ public class WorldCalendar extends SavedData {
             // A new life starts a new political generation for this world.
             electionActive = false;
             secondRoundPending = false;
+            secondRoundDate = date;
             secondRound = false;
             hasElectionCompleted = false;
             electionInvitationIssued = false;
@@ -1045,6 +1179,12 @@ public class WorldCalendar extends SavedData {
             politicalNews.clear();
             newsNotificationCountDate = date.toString();
             newsNotificationCount = 0;
+            nextInternationalNewsDate = date.plusDays(45);
+            latestExecutiveResultDate = "";
+            latestExecutiveResultWinner = "";
+            latestExecutiveResultOffice = "president";
+            latestExecutiveResultSupport = 0;
+            latestExecutiveElectionParticipants.clear();
             resetReferendumState();
             resetAutonomyElectionState();
             independentRegions.clear();
@@ -1056,6 +1196,12 @@ public class WorldCalendar extends SavedData {
             playerHoldsOffice = false;
             officeHolderUuid = "";
             officeRole = "president";
+            inaugurationPending = false;
+            inaugurationDate = date;
+            presidentElectUuid = "";
+            presidentElectName = "";
+            presidentElectPartyId = "";
+            presidentElectRole = "president";
             parliamentaryElectionPending = false;
             parliamentaryElectionActive = false;
             parliamentaryElectionTicks = 0;
@@ -1067,6 +1213,7 @@ public class WorldCalendar extends SavedData {
         }
         electionActive = false;
         secondRoundPending = false;
+        secondRoundDate = date;
         secondRound = false;
         hasElectionCompleted = false;
         electionInvitationIssued = false;
@@ -1086,6 +1233,12 @@ public class WorldCalendar extends SavedData {
         politicalNews.clear();
         newsNotificationCountDate = date.toString();
         newsNotificationCount = 0;
+        nextInternationalNewsDate = date.plusDays(45);
+        latestExecutiveResultDate = "";
+        latestExecutiveResultWinner = "";
+        latestExecutiveResultOffice = "president";
+        latestExecutiveResultSupport = 0;
+        latestExecutiveElectionParticipants.clear();
         resetReferendumState();
         resetAutonomyElectionState();
         independentRegions.clear();
@@ -1095,6 +1248,12 @@ public class WorldCalendar extends SavedData {
         playerHoldsOffice = false;
         officeHolderUuid = "";
         officeRole = "president";
+        inaugurationPending = false;
+        inaugurationDate = date;
+        presidentElectUuid = "";
+        presidentElectName = "";
+        presidentElectPartyId = "";
+        presidentElectRole = "president";
         nextElection = date.plusYears(leadershipTermYears());
         parliamentaryElectionPending = false;
         parliamentaryElectionActive = false;
@@ -1201,6 +1360,7 @@ public class WorldCalendar extends SavedData {
         politicalNews.clear();
         newsNotificationCountDate = date.toString();
         newsNotificationCount = 0;
+        nextInternationalNewsDate = date.plusDays(30 + random.nextInt(31));
         addPoliticalNews("news.politics.government_announcement", currentRulingPartyId, "");
         addPoliticalNews("news.world.diplomacy", "", "");
         schedulePotentialReferendum(nation, random);
@@ -1263,7 +1423,7 @@ public class WorldCalendar extends SavedData {
             if (PoliticalData.Nation.MACEDONIA.name().equals(profile.getString("nation"))) {
                 ensureMacedonianDpa(new Random(player.getRandom().nextLong()));
             }
-            if (!separatistReferendumRollDone) {
+            if (!referendumNationsRolled.contains(profile.getString("nation"))) {
                 try { schedulePotentialReferendum(PoliticalData.Nation.valueOf(profile.getString("nation")), new Random(player.getRandom().nextLong())); }
                 catch (IllegalArgumentException ignored) { }
             }
@@ -1413,11 +1573,19 @@ public class WorldCalendar extends SavedData {
     }
 
     private void addPoliticalNews(String key, String arg1, String arg2) {
+        addPoliticalNewsFromNation(key, arg1, arg2, "", "", politicalRosterNation);
+    }
+
+    private void addPoliticalNewsFromNation(String key, String arg1, String arg2,
+                                            String arg3, String arg4, String originNation) {
         CompoundTag entry = new CompoundTag();
         entry.putString("date", formattedDate());
         entry.putString("key", key);
         entry.putString("arg1", arg1 == null ? "" : arg1);
         entry.putString("arg2", arg2 == null ? "" : arg2);
+        entry.putString("arg3", arg3 == null ? "" : arg3);
+        entry.putString("arg4", arg4 == null ? "" : arg4);
+        entry.putString("originNation", originNation == null ? "" : originNation);
         appendPoliticalNews(entry);
     }
 
@@ -1431,6 +1599,7 @@ public class WorldCalendar extends SavedData {
         entry.putString("ideology", party.getString("ideology"));
         entry.putString("purposeKey", party.getString("purposeKey"));
         entry.putString("reasonKey", party.getString("reasonKey"));
+        entry.putString("originNation", politicalRosterNation);
         appendPoliticalNews(entry);
     }
 
@@ -1627,15 +1796,26 @@ public class WorldCalendar extends SavedData {
         }
 
         if (action == 0) {
-            if (ownPartyId.equals(currentRulingPartyId)) {
-                player.sendSystemMessage(Component.translatable("message.elections_mod.cannot_oppose_own_government"));
-                return;
-            }
             boolean joining = !ownParty.getBoolean("opposition");
+            if (joining) {
+                if (ownPartyId.equals(currentRulingPartyId)) {
+                    player.sendSystemMessage(Component.translatable("message.elections_mod.cannot_oppose_own_government"));
+                    return;
+                }
+                String targetId = targetPartyId == null || targetPartyId.isBlank() ? currentRulingPartyId : targetPartyId;
+                CompoundTag target = findParty(targetId);
+                if (target == null || target == ownParty) {
+                    player.sendSystemMessage(Component.translatable("message.elections_mod.invalid_opposition_target"));
+                    return;
+                }
+                ownParty.putString("oppositionTarget", targetId);
+            } else {
+                ownParty.putString("oppositionTarget", "");
+                removeFromCoalition(ownParty);
+            }
             ownParty.putBoolean("opposition", joining);
-            ownParty.putString("oppositionTarget", joining ? currentRulingPartyId : "");
-            if (!joining) removeFromCoalition(ownParty);
-            addPoliticalNews(joining ? "news.politics.opposition_joined" : "news.politics.opposition_left", ownPartyId, "");
+            addPoliticalNews(joining ? "news.politics.opposition_joined" : "news.politics.opposition_left", ownPartyId,
+                    joining ? ownParty.getString("oppositionTarget") : "");
             player.sendSystemMessage(Component.translatable(joining
                     ? "message.elections_mod.opposition_joined" : "message.elections_mod.opposition_left"));
         } else if (action == 1) {
@@ -1688,6 +1868,20 @@ public class WorldCalendar extends SavedData {
             removeFromCoalition(ownParty);
             addPoliticalNews("news.politics.coalition_left", ownPartyId, "");
             player.sendSystemMessage(Component.translatable("message.elections_mod.coalition_left"));
+        } else if (action == 3) {
+            if (!ownParty.getBoolean("opposition")) {
+                player.sendSystemMessage(Component.translatable("message.elections_mod.join_opposition_first"));
+                return;
+            }
+            CompoundTag target = findParty(targetPartyId);
+            if (target == null || target == ownParty) {
+                player.sendSystemMessage(Component.translatable("message.elections_mod.invalid_opposition_target"));
+                return;
+            }
+            ownParty.putString("oppositionTarget", targetPartyId);
+            addPoliticalNews("news.politics.opposition_target_changed", ownPartyId, targetPartyId);
+            player.sendSystemMessage(Component.translatable("message.elections_mod.opposition_target_changed",
+                    Component.literal(target.getString("leader"))));
         } else {
             player.sendSystemMessage(Component.translatable("message.elections_mod.political_action_failed"));
             return;
@@ -1698,6 +1892,7 @@ public class WorldCalendar extends SavedData {
 
     private void resetReferendumState() {
         separatistReferendumRollDone = false;
+        referendumNationsRolled.clear();
         separatistReferendumScheduled = false;
         separatistReferendumActive = false;
         separatistReferendumResolved = false;
@@ -1706,7 +1901,12 @@ public class WorldCalendar extends SavedData {
         separatistReferendumDate = date;
         separatistReferendumCloseDate = date;
         separatistReferendumBaseUnity = 50;
+        separatistReferendumLocalUnity = 50;
+        separatistReferendumOtherCitizensUnity = 50;
         separatistReferendumUnityBonus = 0;
+        separatistReferendumIndependenceBonus = 0;
+        separatistReferendumFromQueue = false;
+        scheduledRegionalReferendums.clear();
         separatistReferendumVoters.clear();
     }
 
@@ -1735,36 +1935,106 @@ public class WorldCalendar extends SavedData {
     }
 
     private void schedulePotentialReferendum(PoliticalData.Nation nation, Random random) {
-        resetReferendumState();
-        String region = switch (nation) {
+        if (!referendumNationsRolled.add(nation.name())) return;
+        separatistReferendumRollDone = true;
+
+        // Preserve the legacy 10% scenarios from earlier releases, but store them in
+        // the same queue so another multiplayer country cannot overwrite the pending event.
+        String legacyRegion = switch (nation) {
             case RUSSIA -> "tatarstan";
             case SPAIN -> "catalonia";
             case BOSNIA_HERZEGOVINA -> "republika_srpska";
             case UNITED_KINGDOM -> "scotland";
-            // Preserve the existing historical Montenegro split event; Vojvodina has
-            // its own recurring four-candidate autonomy election alongside it.
             case YUGOSLAVIA, SERBIA -> "montenegro";
             default -> "";
         };
-        if (region.isBlank()) return;
-        if (separatistReferendumRollDone) return;
-        separatistReferendumRollDone = true;
-        setDirty();
-        LocalDate voteDate = region.equals("montenegro")
-                ? LocalDate.of(2006, 5, 21) : LocalDate.of(2005, 6, 1);
-        if (!date.isBefore(voteDate) || random.nextInt(100) >= 10) return;
-        separatistReferendumScheduled = true;
-        separatistReferendumRegion = region;
-        separatistReferendumHostNation = nation.name();
-        separatistReferendumDate = voteDate;
-        separatistReferendumCloseDate = voteDate.plusDays(3);
-        separatistReferendumBaseUnity = 40 + random.nextInt(21);
-        separatistReferendumUnityBonus = 0;
-        separatistReferendumVoters.clear();
+        if (!legacyRegion.isBlank()) {
+            LocalDate legacyDate = legacyRegion.equals("montenegro")
+                    ? LocalDate.of(2006, 5, 21) : LocalDate.of(2005, 6, 1);
+            if (date.isBefore(legacyDate) && random.nextInt(100) < 10) {
+                addScheduledReferendum(nation, legacyRegion, legacyDate, random, true);
+            }
+        }
+
+        // Each user-requested historical event gets an independent 1-in-100 roll.
+        // Queued events are retained across new multiplayer profiles and processed in date order.
+        for (ReferendumEventData.Event event : ReferendumEventData.forNation(nation)) {
+            if (!date.isBefore(event.date()) || !ReferendumEventData.roll(random::nextInt)) continue;
+            addScheduledReferendum(event.hostNation(), event.regionId(), event.date(), random, false);
+        }
+        scheduledRegionalReferendums.sort(Comparator.comparing(entry -> LocalDate.parse(entry.getString("date"))));
         setDirty();
     }
 
+    private void addScheduledReferendum(PoliticalData.Nation hostNation, String regionId,
+                                       LocalDate eventDate, Random random, boolean legacy) {
+        boolean alreadyQueued = scheduledRegionalReferendums.stream().anyMatch(entry ->
+                entry.getString("hostNation").equals(hostNation.name())
+                        && entry.getString("region").equals(regionId)
+                        && entry.getString("date").equals(eventDate.toString()));
+        boolean currentlyActive = separatistReferendumScheduled
+                && separatistReferendumHostNation.equals(hostNation.name())
+                && separatistReferendumRegion.equals(regionId)
+                && separatistReferendumDate.equals(eventDate);
+        if (alreadyQueued || currentlyActive || independentRegions.contains(regionId)) return;
+        CompoundTag scheduled = new CompoundTag();
+        scheduled.putString("region", regionId);
+        scheduled.putString("hostNation", hostNation.name());
+        scheduled.putString("date", eventDate.toString());
+        scheduled.putString("closeDate", eventDate.plusDays(3).toString());
+        int localUnity = 40 + random.nextInt(21);
+        int otherCitizensUnity = 40 + random.nextInt(21);
+        scheduled.putInt("localUnity", localUnity);
+        scheduled.putInt("otherCitizensUnity", otherCitizensUnity);
+        scheduled.putInt("baseUnity", ReferendumMath.mixElectorates(localUnity, otherCitizensUnity));
+        scheduled.putBoolean("legacy", legacy);
+        scheduled.putBoolean("resolved", false);
+        scheduledRegionalReferendums.add(scheduled);
+    }
+
+    private boolean activateNextQueuedReferendum() {
+        if (separatistReferendumActive || (separatistReferendumScheduled && !separatistReferendumResolved)) return false;
+        CompoundTag next = scheduledRegionalReferendums.stream()
+                .filter(entry -> !entry.getBoolean("resolved"))
+                .min(Comparator.comparing(entry -> LocalDate.parse(entry.getString("date"))))
+                .orElse(null);
+        if (next == null) return false;
+        separatistReferendumScheduled = true;
+        separatistReferendumResolved = false;
+        separatistReferendumActive = false;
+        separatistReferendumFromQueue = true;
+        separatistReferendumRegion = next.getString("region");
+        separatistReferendumHostNation = next.getString("hostNation");
+        separatistReferendumDate = readSavedDate(next, "date", date);
+        separatistReferendumCloseDate = readSavedDate(next, "closeDate", separatistReferendumDate.plusDays(3));
+        separatistReferendumBaseUnity = Math.max(0, Math.min(100, next.getInt("baseUnity")));
+        separatistReferendumLocalUnity = next.contains("localUnity")
+                ? Math.max(0, Math.min(100, next.getInt("localUnity"))) : separatistReferendumBaseUnity;
+        separatistReferendumOtherCitizensUnity = next.contains("otherCitizensUnity")
+                ? Math.max(0, Math.min(100, next.getInt("otherCitizensUnity"))) : separatistReferendumBaseUnity;
+        separatistReferendumUnityBonus = 0;
+        separatistReferendumIndependenceBonus = 0;
+        separatistReferendumVoters.clear();
+        setDirty();
+        return true;
+    }
+
+    private void markQueuedReferendumResolved() {
+        if (!separatistReferendumFromQueue) return;
+        for (CompoundTag entry : scheduledRegionalReferendums) {
+            if (entry.getString("region").equals(separatistReferendumRegion)
+                    && entry.getString("hostNation").equals(separatistReferendumHostNation)
+                    && entry.getString("date").equals(separatistReferendumDate.toString())) {
+                entry.putBoolean("resolved", true);
+                break;
+            }
+        }
+    }
+
     private void processSeparatistReferendum(MinecraftServer server) {
+        if (!separatistReferendumActive && (!separatistReferendumScheduled || separatistReferendumResolved)) {
+            if (!activateNextQueuedReferendum()) return;
+        }
         if (!separatistReferendumScheduled || separatistReferendumResolved) return;
         if (!separatistReferendumActive && !date.isBefore(separatistReferendumDate)) {
             separatistReferendumActive = true;
@@ -1778,10 +2048,12 @@ public class WorldCalendar extends SavedData {
             refreshPoliticalDirectory(server);
         }
         if (separatistReferendumActive && !date.isBefore(separatistReferendumCloseDate)) {
-            int unity = ReferendumMath.governmentShare(separatistReferendumBaseUnity, separatistReferendumUnityBonus);
+            int unity = ReferendumMath.governmentShare(separatistReferendumBaseUnity,
+                    separatistReferendumUnityBonus, separatistReferendumIndependenceBonus);
             boolean separatistsWon = unity < 50;
             separatistReferendumActive = false;
             separatistReferendumResolved = true;
+            markQueuedReferendumResolved();
             if (separatistsWon) {
                 independentRegions.add(separatistReferendumRegion);
                 addPoliticalNews("news.separatism.independence", separatistReferendumRegion, "");
@@ -1800,6 +2072,14 @@ public class WorldCalendar extends SavedData {
             setDirty();
             refreshPoliticalDirectory(server);
             sync(server);
+            if (separatistReferendumFromQueue) {
+                separatistReferendumScheduled = false;
+                separatistReferendumResolved = false;
+                separatistReferendumFromQueue = false;
+                separatistReferendumRegion = "";
+                separatistReferendumHostNation = "";
+                separatistReferendumVoters.clear();
+            }
         }
     }
 
@@ -1928,6 +2208,50 @@ public class WorldCalendar extends SavedData {
         setDirty();
     }
 
+    /**
+     * Produces periodic, country-tagged headlines for other nations represented by
+     * player profiles in this multiplayer world. Their election/law stories are
+     * shared with everyone, so each player's journal distinguishes domestic/foreign items.
+     */
+    private void generateInternationalNews(MinecraftServer server) {
+        if (date.isBefore(nextInternationalNewsDate) || playerProfiles.isEmpty()) return;
+        Set<PoliticalData.Nation> activeNations = new LinkedHashSet<>();
+        for (CompoundTag profile : playerProfiles.values()) {
+            if (!profile.getBoolean("complete")) continue;
+            try {
+                PoliticalData.Nation nation = PoliticalData.Nation.valueOf(profile.getString("nation"));
+                if (!nation.name().equals(politicalRosterNation)) activeNations.add(nation);
+            } catch (IllegalArgumentException ignored) { }
+        }
+        for (PoliticalData.Nation nation : activeNations) {
+            Random random = new Random(date.toEpochDay() * 31L + nation.name().hashCode() * 17L
+                    + politicalGenerationId.hashCode());
+            int type = random.nextInt(100);
+            String nationKey = "nation.elections_mod." + nation.name().toLowerCase(java.util.Locale.ROOT);
+            if (type < 42) {
+                PoliticalData.Gender gender = PoliticalDemographics.randomPoliticianGender(random);
+                String winner = PoliticalData.randomName(nation, gender, random);
+                String ideology = PoliticalData.ideologies(nation).get(random.nextInt(PoliticalData.ideologies(nation).size()));
+                String party = PoliticalData.randomParty(ideology, random);
+                int support = 51 + random.nextInt(25);
+                addPoliticalNewsFromNation("news.international.election_result", nationKey, winner,
+                        party, Integer.toString(support), nation.name());
+            } else if (type < 82) {
+                int index = random.nextInt(PublicityData.size(true));
+                String lawKey = PublicityData.get(true, index).translationKey();
+                addPoliticalNewsFromNation("news.international.law_passed", nationKey, lawKey, "", "", nation.name());
+            } else {
+                String[] events = {"news.world.economy_positive", "news.world.infrastructure", "news.world.science",
+                        "news.world.education", "news.world.environment", "news.world.transport",
+                        "news.world.energy", "news.world.industry", "news.world.agriculture", "news.world.public_transport"};
+                String eventKey = events[random.nextInt(events.length)];
+                addPoliticalNewsFromNation("news.international.world_event", nationKey, eventKey, "", "", nation.name());
+            }
+        }
+        nextInternationalNewsDate = date.plusDays(30 + new Random(date.toEpochDay() ^ politicalGenerationId.hashCode()).nextInt(31));
+        setDirty();
+    }
+
     private void generateDailyNews(MinecraftServer server) {
         if (politicalParties.isEmpty()) return;
         Random random = new Random(date.toEpochDay() * 0x9E3779B97F4A7C15L + politicalGenerationId.hashCode());
@@ -2029,6 +2353,7 @@ public class WorldCalendar extends SavedData {
     private void startElection(ServerPlayer player) {
         playerVotes.clear();
         if (secondRoundPending) {
+            secondRoundDate = date;
             candidates.sort(Comparator.comparingDouble(Candidate::support).reversed());
             while (candidates.size() > 2) candidates.remove(candidates.size() - 1);
             candidates.forEach(candidate -> {
@@ -2110,6 +2435,7 @@ public class WorldCalendar extends SavedData {
             return;
         }
         playerVotes.put(player.getUUID(), candidateId);
+        electionParticipants.add(player.getUUID());
         updateSupport();
         setDirty();
         broadcastElectionState(player.getServer());
@@ -2212,7 +2538,11 @@ public class WorldCalendar extends SavedData {
 
     private void advanceDay(MinecraftServer server) {
         date = date.plusDays(1);
+        if (date.getMonthValue() == 1 && date.getDayOfMonth() == 1) captureYearlyPartySnapshots();
         setDirty();
+        if (inaugurationPending && !date.isBefore(inaugurationDate)) {
+            completeInauguration(server);
+        }
         processSeparatistReferendum(server);
         processAutonomyElection(server);
         if (macedoniaWarPending && !macedoniaWarHasStarted && !date.isBefore(macedoniaWarDate)) {
@@ -2224,6 +2554,7 @@ public class WorldCalendar extends SavedData {
             refreshPoliticalDirectory(server);
         }
         generateDailyNews(server);
+        generateInternationalNews(server);
         processPartyFormation(server);
         for (CompoundTag leader : botLeaders) {
             if (date.isBefore(LocalDate.parse(leader.getString("nextBirthday")))) continue;
@@ -2243,7 +2574,8 @@ public class WorldCalendar extends SavedData {
             ServerPlayer online = server.getPlayerList().getPlayer(entry.getKey());
             if (profile.contains("nextBirthday") && !date.isBefore(LocalDate.parse(profile.getString("nextBirthday")))) {
                 profile.putInt("age", profile.getInt("age") + 1);
-                profile.putString("nextBirthday", date.plusYears(1).toString());
+                profile.putString("nextBirthday", BirthdayCalendar.nextBirthday(date,
+                        profile.getInt("birthdayDay"), profile.getInt("birthdayMonth")).toString());
                 if (profile.getInt("age") >= profile.getInt("retirementAge")) {
                     server.getPlayerList().broadcastSystemMessage(Component.translatable(
                             "message.elections_mod.retired", Component.literal(profile.getString("name")))
@@ -2267,17 +2599,46 @@ public class WorldCalendar extends SavedData {
                 sendPendingDecisions(online);
             }
         }
-        if (parliamentaryCycleInitialized && !parliamentaryElectionPending && !parliamentaryElectionActive
-                && !date.isBefore(nextParliamentaryElectionDate)) {
+        if (parliamentaryCycleInitialized && !inaugurationPending && !parliamentaryElectionPending
+                && !parliamentaryElectionActive && !date.isBefore(nextParliamentaryElectionDate)) {
             scheduleParliamentaryElection(server);
         }
         if (parliamentaryElectionPending && !date.isBefore(parliamentaryElectionDate)
                 && !parliamentaryElectionActive) {
             startParliamentaryElection(server);
         }
-        if (secondRoundPending && !server.getPlayerList().getPlayers().isEmpty()) {
+        if (secondRoundPending && !date.isBefore(secondRoundDate)
+                && !server.getPlayerList().getPlayers().isEmpty()) {
             startElection(server.getPlayerList().getPlayers().get(0));
         }
+    }
+
+    /** Stores a comparable annual snapshot for the player's My Party overview. */
+    private void captureYearlyPartySnapshots() {
+        if (politicalParties.isEmpty()) return;
+        Map<String, Double> weights = new HashMap<>();
+        double total = 0.0;
+        for (CompoundTag party : politicalParties) {
+            double weight = 0.45 + Math.max(0, Math.min(100, party.getInt("rating"))) / 100.0 * 1.85;
+            if (party.getString("id").equals(currentRulingPartyId)) weight *= 1.35;
+            if (!party.getString("coalitionId").isBlank()) weight *= 1.04;
+            weights.put(party.getString("id"), weight);
+            total += weight;
+        }
+        if (total <= 0.0) return;
+        for (CompoundTag party : politicalParties) {
+            String id = party.getString("id");
+            int supportPercent = (int)Math.round(weights.getOrDefault(id, 0.0) / total * 100.0);
+            if (party.contains("annualSnapshotDate")) {
+                party.putInt("previousYearRating", party.getInt("annualRatingSnapshot"));
+                party.putInt("previousYearSupportPercent", party.getInt("annualSupportSnapshot"));
+                party.putString("previousYearSnapshotDate", party.getString("annualSnapshotDate"));
+            }
+            party.putInt("annualRatingSnapshot", Math.max(0, Math.min(100, party.getInt("rating"))));
+            party.putInt("annualSupportSnapshot", supportPercent);
+            party.putString("annualSnapshotDate", date.toString());
+        }
+        setDirty();
     }
 
     private ServerPlayer retirePlayer(MinecraftServer server, UUID playerId) {
@@ -2414,35 +2775,34 @@ public class WorldCalendar extends SavedData {
         if (wasSecondRound) offerLandslideChallenge(winner, server);
         double requiredWinningSupport = wasSecondRound ? 0.58 : 0.45;
         boolean finalResult = wasSecondRound || (winner != null && winner.support() >= requiredWinningSupport);
-        if (finalResult) savePresidentialResult(server, winner, candidates.size() > 1 ? candidates.get(1) : null);
-        else rememberPresidentialCandidates();
+        if (finalResult) {
+            savePresidentialResult(server, winner, candidates.size() > 1 ? candidates.get(1) : null);
+            rememberMissedElectionResult(server, winner);
+        } else rememberPresidentialCandidates();
         if (winner != null && winner.support() >= requiredWinningSupport) {
-            setCurrentRulingParty(winner.party());
             server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.winner",
                     Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%"),
                     Component.translatable("office.elections_mod." + officeRole)).withStyle(ChatFormatting.GOLD), false);
             celebratePlayerWinner(server, winner);
-            nextElection = date.plusYears(leadershipTermYears());
+            scheduleInauguration(winner, server);
             hasElectionCompleted = true;
             electionInvitationIssued = false;
             electionInviteTicks = 0;
-            officeHolderUuid = winner.player() ? winner.playerUuid() : "";
-            playerHoldsOffice = !officeHolderUuid.isEmpty();
             candidates.clear();
             electionParticipants.clear();
             secondRound = false;
         } else if (!secondRound) {
             secondRoundPending = true;
-            server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.second_round").withStyle(ChatFormatting.YELLOW), false);
+            secondRoundDate = ExecutiveElectionTimeline.secondRoundDate(date);
+            server.getPlayerList().broadcastSystemMessage(Component.translatable(
+                    "message.elections_mod.second_round_scheduled", Component.literal(formatDate(secondRoundDate)))
+                    .withStyle(ChatFormatting.YELLOW), false);
         } else {
-            if (winner != null) setCurrentRulingParty(winner.party());
             if (winner != null) server.getPlayerList().broadcastSystemMessage(Component.translatable("message.elections_mod.winner",
                     Component.literal(winner.name()), Component.literal(Math.round(winner.support() * 100) + "%"),
                     Component.translatable("office.elections_mod." + officeRole)).withStyle(ChatFormatting.GOLD), false);
             celebratePlayerWinner(server, winner);
-            officeHolderUuid = winner != null && winner.player() ? winner.playerUuid() : "";
-            playerHoldsOffice = !officeHolderUuid.isEmpty();
-            nextElection = date.plusYears(leadershipTermYears());
+            if (winner != null) scheduleInauguration(winner, server);
             hasElectionCompleted = true;
             electionInvitationIssued = false;
             electionInviteTicks = 0;
@@ -2451,14 +2811,45 @@ public class WorldCalendar extends SavedData {
             secondRound = false;
         }
         if (hasElectionCompleted && !secondRoundPending) {
-            if (!parliamentaryCycleInitialized && !parliamentaryElectionPending && !parliamentaryElectionActive) {
-                scheduleParliamentaryElection(server);
-            }
             resolveMacedonianElection(winner);
         }
         setDirty();
         broadcastElectionState(server);
         refreshPoliticalDirectory(server);
+    }
+
+    private void rememberMissedElectionResult(MinecraftServer server, Candidate winner) {
+        latestExecutiveResultDate = date.toString();
+        latestExecutiveResultWinner = winner == null ? "—" : winner.name();
+        latestExecutiveResultOffice = officeRole;
+        latestExecutiveResultSupport = winner == null ? 0 : (int)Math.round(winner.support() * 100.0);
+        latestExecutiveElectionParticipants.clear();
+        latestExecutiveElectionParticipants.addAll(electionParticipants);
+        // Everyone currently online receives the broadcast produced in finishElection;
+        // mark it as delivered so they do not receive a duplicate reminder on relog.
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+            CompoundTag profile = playerProfiles.get(online.getUUID());
+            if (profile != null && profile.getBoolean("complete")) {
+                profile.putString("lastNotifiedExecutiveResult", latestExecutiveResultDate);
+            }
+        }
+        setDirty();
+    }
+
+    /** Sends the most recent result once to an eligible player who was not an election participant. */
+    public void notifyMissedExecutiveElection(ServerPlayer player) {
+        CompoundTag profile = playerProfiles.get(player.getUUID());
+        if (profile == null || !profile.getBoolean("complete") || latestExecutiveResultDate.isBlank()
+                || latestExecutiveElectionParticipants.contains(player.getUUID())
+                || latestExecutiveResultDate.equals(profile.getString("lastNotifiedExecutiveResult"))) return;
+        player.sendSystemMessage(Component.translatable("message.elections_mod.missed_election_winner",
+                Component.literal(latestExecutiveResultWinner), latestExecutiveResultSupport,
+                Component.translatable("office.elections_mod." + latestExecutiveResultOffice))
+                .withStyle(ChatFormatting.GOLD));
+        profile.putString("lastNotifiedExecutiveResult", latestExecutiveResultDate);
+        playerProfiles.put(player.getUUID(), profile.copy());
+        player.getPersistentData().put("elections_mod_profile", profile.copy());
+        setDirty();
     }
 
     private void rememberPresidentialCandidates() {
@@ -2495,7 +2886,8 @@ public class WorldCalendar extends SavedData {
     private void savePresidentialResult(MinecraftServer server, Candidate winner, Candidate opposition) {
         latestPresidentialDate = "%02d.%02d.%04d".formatted(electionStartDate.getDayOfMonth(),
                 electionStartDate.getMonthValue(), electionStartDate.getYear());
-        LocalDate nextDate = date.plusYears(4);
+        LocalDate nextDate = ExecutiveElectionTimeline.nextExecutiveElectionDate(
+                ExecutiveElectionTimeline.inaugurationDate(date), leadershipTermYears());
         latestPresidentialNextDate = "%02d.%02d.%04d".formatted(nextDate.getDayOfMonth(), nextDate.getMonthValue(), nextDate.getYear());
         latestPresidentialWinner = winner == null ? "—" : winner.name();
         latestPresidentialWinnerParty = winner == null ? "" : winner.party();
@@ -2530,6 +2922,32 @@ public class WorldCalendar extends SavedData {
             entry.putDouble("support", candidate.support());
             entry.putString("round", secondRound ? "second" : "first");
             entry.putBoolean("winner", winner != null && candidate.id().equals(winner.id()));
+            CompoundTag partyRecord = findParty(candidate.party());
+            if (partyRecord != null) {
+                ListTag history = partyRecord.getList("electionHistory", 10);
+                String historyDate = latestPresidentialDate;
+                boolean alreadySaved = false;
+                for (int historyIndex = 0; historyIndex < history.size(); historyIndex++) {
+                    CompoundTag saved = history.getCompound(historyIndex);
+                    if (saved.getString("type").equals("executive") && saved.getString("date").equals(historyDate)
+                            && saved.getString("office").equals(officeRole)) {
+                        alreadySaved = true;
+                        break;
+                    }
+                }
+                if (!alreadySaved) {
+                    CompoundTag snapshot = new CompoundTag();
+                    snapshot.putString("type", "executive");
+                    snapshot.putString("date", historyDate);
+                    snapshot.putString("office", officeRole);
+                    snapshot.putDouble("support", candidate.support());
+                    snapshot.putInt("rating", partyRecord.getInt("rating"));
+                    snapshot.putInt("seats", -1);
+                    history.add(snapshot);
+                    while (history.size() > 8) history.remove(0);
+                    partyRecord.put("electionHistory", history);
+                }
+            }
         }
         // Keep a manageable, persistent history across multiple election cycles.
         while (presidentialCandidateHistory.size() > 160) presidentialCandidateHistory.remove(0);
@@ -2547,11 +2965,53 @@ public class WorldCalendar extends SavedData {
         setDirty();
     }
 
+    private void scheduleInauguration(Candidate winner, MinecraftServer server) {
+        if (winner == null) return;
+        inaugurationPending = true;
+        inaugurationDate = ExecutiveElectionTimeline.inaugurationDate(date);
+        presidentElectUuid = winner.player() ? winner.playerUuid() : "";
+        presidentElectName = winner.name();
+        presidentElectPartyId = winner.party();
+        presidentElectRole = officeRole;
+        // The next executive election is measured from the start of the new term,
+        // not from the election day or the later parliamentary election.
+        nextElection = ExecutiveElectionTimeline.nextExecutiveElectionDate(inaugurationDate, leadershipTermYears());
+        addPoliticalNews("news.politics.inauguration_scheduled", winner.name(), formatDate(inaugurationDate));
+        server.getPlayerList().broadcastSystemMessage(Component.translatable(
+                "message.elections_mod.inauguration_scheduled", Component.literal(winner.name()),
+                Component.translatable("office.elections_mod." + presidentElectRole),
+                Component.literal(formatDate(inaugurationDate))).withStyle(ChatFormatting.AQUA), false);
+        setDirty();
+    }
+
+    private void completeInauguration(MinecraftServer server) {
+        if (!inaugurationPending) return;
+        inaugurationPending = false;
+        officeRole = presidentElectRole;
+        officeHolderUuid = presidentElectUuid;
+        playerHoldsOffice = !officeHolderUuid.isBlank();
+        setCurrentRulingParty(presidentElectPartyId);
+        addPoliticalNews("news.politics.inauguration", presidentElectName, "office.elections_mod." + officeRole);
+        server.getPlayerList().broadcastSystemMessage(Component.translatable(
+                "message.elections_mod.inauguration_today", Component.literal(presidentElectName),
+                Component.translatable("office.elections_mod." + officeRole)).withStyle(ChatFormatting.GOLD), false);
+        // Parliament is elected five months after the executive takes office.
+        scheduleParliamentaryElection(server, ExecutiveElectionTimeline.parliamentaryElectionDate(date));
+        setDirty();
+        broadcastElectionState(server);
+        refreshPoliticalDirectory(server);
+    }
+
     private void scheduleParliamentaryElection(MinecraftServer server) {
+        scheduleParliamentaryElection(server, date.plusMonths(1));
+    }
+
+    private void scheduleParliamentaryElection(MinecraftServer server, LocalDate targetDate) {
         parliamentaryElectionPending = true;
         parliamentaryElectionActive = false;
         parliamentaryElectionTicks = 0;
-        parliamentaryElectionDate = date.plusMonths(1);
+        parliamentaryElectionDate = targetDate;
+        nextParliamentaryElectionDate = targetDate;
         addPoliticalNews("news.politics.parliament_scheduled", parliamentaryElectionDate().toString(), "");
         server.getPlayerList().broadcastSystemMessage(Component.translatable(
                 "message.elections_mod.parliament_scheduled", Component.literal(parliamentaryElectionDate()))
@@ -2643,8 +3103,22 @@ public class WorldCalendar extends SavedData {
             for (CompoundTag result : parliamentaryResults) {
                 for (CompoundTag party : politicalParties) {
                     if (party.getString("id").equals(result.getString("id"))) {
+                        if (party.contains("lastElectionSupport")) {
+                            party.putDouble("previousElectionSupport", party.getDouble("lastElectionSupport"));
+                            party.putString("previousElectionDate", party.getString("lastElectionDate"));
+                        }
                         party.putInt("parliamentSeats", result.getInt("seats"));
                         party.putDouble("lastElectionSupport", result.getDouble("support"));
+                        party.putString("lastElectionDate", formattedDate());
+                        ListTag partyHistory = party.getList("electionHistory", 10);
+                        CompoundTag snapshot = new CompoundTag();
+                        snapshot.putString("date", formattedDate());
+                        snapshot.putDouble("support", result.getDouble("support"));
+                        snapshot.putInt("seats", result.getInt("seats"));
+                        snapshot.putInt("rating", result.getInt("rating"));
+                        partyHistory.add(snapshot);
+                        while (partyHistory.size() > 8) partyHistory.remove(0);
+                        party.put("electionHistory", partyHistory);
                     }
                 }
                 server.getPlayerList().broadcastSystemMessage(Component.translatable(
