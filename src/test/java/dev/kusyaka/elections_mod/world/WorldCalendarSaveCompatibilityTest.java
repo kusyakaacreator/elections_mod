@@ -20,7 +20,7 @@ class WorldCalendarSaveCompatibilityTest {
         assertEquals("01.01.2000", calendar.formattedDate());
         assertEquals(3, calendar.speed());
         CompoundTag saved = calendar.save(new CompoundTag());
-        assertEquals(15, saved.getInt("calendarVersion"));
+        assertEquals(18, saved.getInt("calendarVersion"));
         assertEquals(19, saved.getInt("dayTicks"));
         assertEquals("2010-01-01", saved.getString("nextPartyFormationCheckDate"));
     }
@@ -51,7 +51,6 @@ class WorldCalendarSaveCompatibilityTest {
         assertTrue(migrated.contains("nextBirthday"));
         assertTrue(migrated.contains("retirementAge"));
     }
-
 
     @Test
     void legacyNpcLeaderGetsSafeBirthdayAndRetirementFields() {
@@ -110,5 +109,4 @@ class WorldCalendarSaveCompatibilityTest {
         assertEquals("Test Candidate", saved.getString("presidentElectName"));
         assertEquals("partyset:centrism:1", saved.getString("presidentElectPartyId"));
     }
-
 }
