@@ -319,12 +319,12 @@ public class ClientEvents {
             Component ideology = playerIdeology.isBlank() ? Component.translatable("hud.elections_mod.unknown_ideology")
                     : Component.translatable("ideology.elections_mod." + playerIdeology);
             Component details = gender.copy().append(Component.literal(" · ")).append(ideology);
-            graphics.drawString(font, font.plainSubstrByWidth(details, maxTextWidth), textX, cardTop + 33, 0xFF8FC4D2, false);
+            graphics.drawString(font, font.plainSubstrByWidth(details.getString(), maxTextWidth), textX, cardTop + 33, 0xFF8FC4D2, false);
             Component party = resolveHudParty(playerParty);
             if (playerHoldsOffice) {
                 party = party.copy().append(Component.literal(" · ")).append(Component.translatable("office.elections_mod." + officeRole));
             }
-            graphics.drawString(font, font.plainSubstrByWidth(party, maxTextWidth), textX, cardTop + 47, 0xFFFFD66E, false);
+            graphics.drawString(font, font.plainSubstrByWidth(party.getString(), maxTextWidth), textX, cardTop + 47, 0xFFFFD66E, false);
         }
         graphics.fill(right - dateWidth, 8, right, 36, 0xD91B2635);
         graphics.fill(right - dateWidth, 8, right - dateWidth + 2, 36, 0xFF67C6D9);

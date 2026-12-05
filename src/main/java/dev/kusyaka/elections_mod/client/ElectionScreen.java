@@ -54,8 +54,9 @@ public class ElectionScreen extends Screen {
             int lineStep = Math.max(8, Math.min(11, (rowHeight - 2) / 3));
             int textY = y + Math.max(0, (rowHeight - lineStep * 3) / 2);
             int portraitHeight = Math.min(30, Math.max(16, rowHeight - 4));
-            drawPortrait(g, panelLeft + 10, y + (rowHeight - portraitHeight) / 2, candidate.portrait(), candidate.female(),
-                    portraitHeight, portraitHeight);
+            g.blit(PortraitTextures.location(candidate.portrait(), candidate.female()),
+                    panelLeft + 10, y + (rowHeight - portraitHeight) / 2,
+                    portraitHeight, portraitHeight, 0, 0, 210, 210, 210, 210);
             g.drawString(font, Component.translatable("election.elections_mod.candidate_age",
                     Component.literal(candidate.name() + (candidate.player() ? " ★" : "")), candidate.age()),
                     panelLeft + 43, textY, 0xFFE9F0F3, false);
