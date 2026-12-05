@@ -42,6 +42,28 @@ public final class PortraitDataTest {
             check(PortraitData.available(nation, PoliticalData.Gender.MALE, 65).contains("latino50_70"), "Missing older Latino male pool: " + nation);
             check(PortraitData.available(nation, PoliticalData.Gender.FEMALE, 65).contains("latinow50_70"), "Missing older Latina female pool: " + nation);
         }
+        var brazilYounger = PortraitData.available(PoliticalData.Nation.BRAZIL, PoliticalData.Gender.MALE, 35);
+        check(brazilYounger.contains("latino30_40") && brazilYounger.contains("man30_40_2")
+                        && brazilYounger.contains("man30_40_21"),
+                "Brazil must mix Latino and selected lighter male portraits");
+        check(!PortraitData.available(PoliticalData.Nation.ARGENTINA, PoliticalData.Gender.MALE, 35).contains("man30_40_2"),
+                "Brazil-reserved lighter portraits must not leak into other Latino nations");
+        check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 35).contains("man30_40_2"),
+                "Brazil-reserved lighter portraits must not leak into generic European pools");
+        var brazilOlder = PortraitData.available(PoliticalData.Nation.BRAZIL, PoliticalData.Gender.MALE, 65);
+        check(brazilOlder.contains("latino50_70") && brazilOlder.contains("man50_70_1"),
+                "Brazil must also mix older Latino and lighter male portraits");
+        check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 65).contains("man50_70_1"),
+                "Brazil-reserved older portraits must not leak into generic nations");
+        // Randomly generated male politicians should overwhelmingly receive clean-shaven portraits.
+        java.util.Random cleanShaveRandom = new java.util.Random(85015L);
+        int cleanShaven = 0;
+        int samples = 10_000;
+        for (int i = 0; i < samples; i++) {
+            String portrait = PortraitData.random(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 35, cleanShaveRandom);
+            if (portrait.equals("man30_40") || portrait.equals("man30_40_3")) cleanShaven++;
+        }
+        check(cleanShaven >= 8_300, "At least 85% of generated male portraits should be clean-shaven; got " + cleanShaven);
         check(PortraitData.available(PoliticalData.Nation.JAPAN, PoliticalData.Gender.MALE, 35).contains("asian30_40"),
                 "Japan should use Asian male portraits");
         check(PortraitData.available(PoliticalData.Nation.JAPAN, PoliticalData.Gender.FEMALE, 35).contains("asianW30_40"),

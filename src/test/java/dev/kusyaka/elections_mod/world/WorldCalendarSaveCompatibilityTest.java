@@ -18,10 +18,11 @@ class WorldCalendarSaveCompatibilityTest {
 
         WorldCalendar calendar = WorldCalendar.load(legacy);
         assertEquals("01.01.2000", calendar.formattedDate());
-        assertEquals(4, calendar.speed());
+        assertEquals(3, calendar.speed());
         CompoundTag saved = calendar.save(new CompoundTag());
-        assertEquals(12, saved.getInt("calendarVersion"));
-        assertEquals(1_199, saved.getInt("dayTicks"));
+        assertEquals(14, saved.getInt("calendarVersion"));
+        assertEquals(19, saved.getInt("dayTicks"));
+        assertEquals("2010-01-01", saved.getString("nextPartyFormationCheckDate"));
     }
 
     @Test
