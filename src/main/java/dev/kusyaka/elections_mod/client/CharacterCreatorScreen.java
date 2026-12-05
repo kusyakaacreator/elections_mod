@@ -10,15 +10,10 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.Random;
 
 public class CharacterCreatorScreen extends Screen {
-    private static final ResourceLocation STEVE_PORTRAIT =
-            new ResourceLocation("elections_mod", "textures/gui/portrait_steve.png");
-    private static final ResourceLocation ALEX_PORTRAIT =
-            new ResourceLocation("elections_mod", "textures/gui/portrait_alex.png");
 
     private PoliticalData.Nation nation = PoliticalData.Nation.RUSSIA;
     private PoliticalData.Gender gender = PoliticalData.Gender.MALE;

@@ -5,7 +5,8 @@ license="MIT"
 [[mods]]
 modId="elections_mod"
 version="${file.jarVersion}"
-displayName="elections_mod"
+displayName="Elections Mod"
+logoFile="electionsmodlogo.png"
 authors="kusyakaacreator"
 description='''Political simulation, player profiles, and elections for Minecraft.'''
 

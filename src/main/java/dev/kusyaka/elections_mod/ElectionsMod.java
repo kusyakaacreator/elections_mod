@@ -2,7 +2,6 @@ package dev.kusyaka.elections_mod;
 
 import dev.kusyaka.elections_mod.client.ClientEvents;
 import dev.kusyaka.elections_mod.network.ModNetwork;
-import dev.kusyaka.elections_mod.registry.ModBlocks;
 import dev.kusyaka.elections_mod.registry.ModCreativeTabs;
 import dev.kusyaka.elections_mod.registry.ModItems;
 import net.minecraftforge.api.distmarker.Dist;
@@ -19,7 +18,6 @@ public class ElectionsMod {
     public ElectionsMod() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ModItems.ITEMS.register(modBus);
-        ModBlocks.BLOCKS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
         ModNetwork.register();
         MinecraftForge.EVENT_BUS.register(new CommonEvents());

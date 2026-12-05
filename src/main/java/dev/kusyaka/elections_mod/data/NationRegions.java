@@ -1,0 +1,34 @@
+package dev.kusyaka.elections_mod.data;
+
+/** Geographic groups used by the nation selection menu. */
+public final class NationRegions {
+    private NationRegions() {}
+
+    public enum Region {
+        EUROPE("europe"), ASIA("asia"), AFRICA("africa"), MIDDLE_EAST("middle_east"),
+        CARIBBEAN("caribbean"), CENTRAL_AMERICA("central_america"), SOUTH_AMERICA("south_america"),
+        NORTH_AMERICA("north_america"), OCEANIA("oceania"), AUTONOMIES("autonomies");
+
+        private final String key;
+        Region(String key) { this.key = key; }
+        public String key() { return key; }
+    }
+
+    public static Region forNation(PoliticalData.Nation nation) {
+        if (nation == null) throw new IllegalArgumentException("nation must not be null");
+        return switch (nation) {
+            case USA, CANADA, MEXICO -> Region.NORTH_AMERICA;
+            case PANAMA, GUATEMALA -> Region.CENTRAL_AMERICA;
+            case DOMINICAN_REPUBLIC, HAITI, JAMAICA -> Region.CARIBBEAN;
+            case BRAZIL, COLOMBIA, VENEZUELA, ARGENTINA, CHILE, PERU, BOLIVIA,
+                    URUGUAY, SURINAME, PARAGUAY, GUYANA -> Region.SOUTH_AMERICA;
+            case AUSTRALIA, NEW_ZEALAND -> Region.OCEANIA;
+            case MOROCCO, EGYPT -> Region.AFRICA;
+            case ISRAEL, JORDAN, LEBANON, TURKEY, CYPRUS -> Region.MIDDLE_EAST;
+            case ARMENIA, GEORGIA, AZERBAIJAN, KAZAKHSTAN, KYRGYZSTAN, UZBEKISTAN,
+                    MONGOLIA, JAPAN -> Region.ASIA;
+            case CRIMEA, GAGAUZIA, VOJVODINA -> Region.AUTONOMIES;
+            default -> Region.EUROPE;
+        };
+    }
+}

@@ -5,13 +5,8 @@ import dev.kusyaka.elections_mod.network.ModNetwork;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 public class ElectionScreen extends Screen {
-    private static final ResourceLocation STEVE_FACE =
-            new ResourceLocation("elections_mod", "textures/gui/portrait_steve_face.png");
-    private static final ResourceLocation ALEX_FACE =
-            new ResourceLocation("elections_mod", "textures/gui/portrait_alex_face.png");
     private int age;
     private int scrollOffset;
 
@@ -111,16 +106,7 @@ public class ElectionScreen extends Screen {
     }
 
     private Component partyComponent(String party) {
-        if (party.startsWith("party.elections_mod.")) return Component.translatable(party);
-        if (!party.startsWith("partyset:")) return Component.literal(party);
-        String[] parts = party.split(":");
-        if (parts.length != 3 || !parts[2].matches("[0-9]{1,2}")) return Component.literal(party);
-        return Component.translatable("party.elections_mod.prefix." + parts[1]).append(" ")
-                .append(Component.translatable("party.elections_mod.suffix." + parts[2]));
-    }
-
-    private void drawPortrait(GuiGraphics g, int x, int y, String portrait, boolean female, int portraitWidth, int portraitHeight) {
-        g.blit(PortraitTextures.location(portrait, female), x, y, portraitWidth, portraitHeight, 0, 0, 210, 210, 210, 210);
+        return ClientEvents.partyDisplayName(party);
     }
 
     @Override

@@ -8,7 +8,6 @@ import dev.kusyaka.elections_mod.item.PartiesItem;
 import dev.kusyaka.elections_mod.item.ElectionsItem;
 import dev.kusyaka.elections_mod.item.NewsItem;
 import dev.kusyaka.elections_mod.item.PublicityItem;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -19,8 +18,6 @@ public final class ModItems {
 
     public static final RegistryObject<Item> TIME_CONTROLLER = ITEMS.register("time_controller",
             () -> new TimeSpeedControllerItem(new Item.Properties().stacksTo(1)));
-    public static final RegistryObject<Item> VOTING_BALLOT = ITEMS.register("voting_ballot",
-            () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> NEW_LIFE = ITEMS.register("new_life",
             () -> new NewLifeItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> RATING = ITEMS.register("rating",
@@ -33,8 +30,6 @@ public final class ModItems {
             () -> new NewsItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> PUBLICITY = ITEMS.register("publicity",
             () -> new PublicityItem(new Item.Properties().stacksTo(1)));
-    public static final RegistryObject<Item> VOTING_BOOTH = ITEMS.register("voting_booth",
-            () -> new BlockItem(ModBlocks.VOTING_BOOTH.get(), new Item.Properties()));
 
     private ModItems() {}
 }

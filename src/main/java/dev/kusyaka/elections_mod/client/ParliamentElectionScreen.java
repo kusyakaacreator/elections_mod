@@ -1,6 +1,9 @@
 package dev.kusyaka.elections_mod.client;
 
 import dev.kusyaka.elections_mod.network.ModNetwork.ParliamentPartyState;
+import dev.kusyaka.elections_mod.data.ParliamentColors;
+import dev.kusyaka.elections_mod.network.ModNetwork;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -10,9 +13,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ParliamentElectionScreen extends Screen {
-    private static final int[] COLORS = {0xFF4EA5D9, 0xFFE16A6A, 0xFF70B77E, 0xFFB18BD2,
-            0xFFE1B85A, 0xFF56B8AE, 0xFFCE83B5, 0xFF9AA7B5};
     private int age;
+    private Button colorButton;
+
+    @Override protected void init() {
+        colorButton = addRenderableWidget(Button.builder(Component.translatable("parliament.elections_mod.change_color"),
+                button -> ModNetwork.cycleParliamentColor()).bounds(8, 31, 112, 20).build());
+        colorButton.active = ClientEvents.parliamentaryElectionActive
+                && ClientEvents.parliamentParties.stream().anyMatch(ParliamentPartyState::playerParty);
+    }
 
     public ParliamentElectionScreen() { super(Component.translatable("screen.elections_mod.parliament")); }
 
@@ -27,6 +36,16 @@ public class ParliamentElectionScreen extends Screen {
         g.fill(0, 28, w, 30, 0xFF67C6D9);
         g.drawCenteredString(font, title, w / 2, 8, 0xFFF1F5F7);
         g.drawCenteredString(font, Component.translatable("parliament.elections_mod.seats", ClientEvents.parliamentSeats), w / 2, 34, 0xFF9FB5C0);
+        if (colorButton != null) {
+            colorButton.active = ClientEvents.parliamentaryElectionActive
+                    && ClientEvents.parliamentParties.stream().anyMatch(ParliamentPartyState::playerParty);
+            int playerColor = ClientEvents.parliamentParties.stream().filter(ParliamentPartyState::playerParty)
+                    .mapToInt(ParliamentPartyState::colorIndex).findFirst().orElse(0);
+            colorButton.setMessage(Component.translatable("parliament.elections_mod.change_color"));
+            g.fill(123, 37, 135, 49, ParliamentColors.color(playerColor));
+            g.fill(122, 36, 136, 50, 0xFF101A24);
+            g.fill(124, 38, 134, 48, ParliamentColors.color(playerColor));
+        }
 
         List<ParliamentPartyState> parties = new ArrayList<>(ClientEvents.parliamentParties);
         parties.sort((a, b) -> Float.compare(b.support(), a.support()));
@@ -61,7 +80,7 @@ public class ParliamentElectionScreen extends Screen {
         for (int i = from; i < to; i++) {
             ParliamentPartyState party = parties.get(i);
             int rowY = y + (i - from) * rowHeight;
-            int color = COLORS[i % COLORS.length];
+            int color = ParliamentColors.color(party.colorIndex());
             g.fill(x, rowY, x + width, rowY + rowHeight - 2, 0xCC1B2A36);
             g.fill(x, rowY, x + 2, rowY + rowHeight - 2, color);
             int portraitW = Math.min(16, Math.max(10, width / 5));
@@ -81,18 +100,7 @@ public class ParliamentElectionScreen extends Screen {
     }
 
     private String partyName(String id) {
-        if (id == null || id.isBlank()) return "—";
-        if (id.startsWith("party.elections_mod.")) return Component.translatable(id).getString();
-        if (!id.startsWith("partyset:")) return id;
-        String[] parts = id.split(":");
-        if (parts.length != 3) return id;
-        try {
-            int suffix = Integer.parseInt(parts[2]);
-            return Component.translatable("party.elections_mod.prefix." + parts[1]).getString() + " "
-                    + Component.translatable("party.elections_mod.suffix." + suffix).getString();
-        } catch (NumberFormatException exception) {
-            return id;
-        }
+        return ClientEvents.partyDisplayName(id).getString();
     }
 
     private void drawSeatDots(GuiGraphics g, List<ParliamentPartyState> parties, int x, int y, int width, int height) {
@@ -104,7 +112,7 @@ public class ParliamentElectionScreen extends Screen {
         int index = 0;
         for (int p = 0; p < parties.size(); p++) {
             ParliamentPartyState party = parties.get(p);
-            int color = COLORS[p % COLORS.length];
+            int color = ParliamentColors.color(party.colorIndex());
             for (int seat = 0; seat < party.seats() && index < totalSeats; seat++, index++) {
                 int dx = x + 6 + (index % cols) * pitchX;
                 int dy = y + 4 + (index / cols) * pitchY;

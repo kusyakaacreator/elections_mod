@@ -142,17 +142,7 @@ public class PartiesScreen extends Screen {
 
     private String partyName(CompoundTag party) {
         if (party == null) return Component.translatable("parties.choose_party").getString();
-        String id = party.getString("id");
-        if (id.startsWith("party.elections_mod.")) return Component.translatable(id).getString();
-        String[] parts = id.split(":");
-        if (parts.length == 3 && parts[0].equals("partyset")) {
-            try {
-                int suffix = Integer.parseInt(parts[2]);
-                return Component.translatable("party.elections_mod.prefix." + parts[1]).getString() + " "
-                        + Component.translatable("party.elections_mod.suffix." + suffix).getString();
-            } catch (NumberFormatException ignored) { }
-        }
-        return id.isBlank() ? Component.translatable("parties.unknown").getString() : id;
+        return ClientEvents.partyDisplayName(party.getString("id")).getString();
     }
 
     private String ideologyName(CompoundTag party) {
@@ -211,11 +201,14 @@ public class PartiesScreen extends Screen {
 
     private void renderParties(GuiGraphics graphics, List<CompoundTag> list) {
         renderHeading(graphics, "parties_tab.elections_mod.parties");
+        int rowHeight = 42;
+        int visibleRows = Math.max(1, (contentBottom - contentTop) / rowHeight);
+        int start = clampScroll(list.size(), visibleRows);
+        int end = Math.min(list.size(), start + visibleRows);
         int rowY = contentTop;
-        int rowHeight = Math.min(42, Math.max(34, (contentBottom - contentTop - 3 * Math.max(0, list.size() - 1)) / Math.max(1, list.size())));
-        for (CompoundTag party : list) {
-            if (rowY + rowHeight > contentBottom) break;
-            drawRow(graphics, rowY, rowHeight);
+        for (int i = start; i < end; i++) {
+            CompoundTag party = list.get(i);
+            drawRow(graphics, rowY, rowHeight - 2);
             graphics.drawString(font, partyName(party), contentLeft + 9, rowY + 5, 0xFFEAF2F5, false);
             graphics.drawString(font, Component.translatable("parties.support", supportPercent(party)),
                     contentLeft + 9, rowY + 21, 0xFF8FD3B0, false);
@@ -223,70 +216,84 @@ public class PartiesScreen extends Screen {
                 graphics.drawString(font, Component.translatable("parties.player_party"), contentRight - 83,
                         rowY + 7, 0xFFFFD477, false);
             }
-            rowY += rowHeight + 3;
+            rowY += rowHeight;
         }
+        drawScrollStatus(graphics, start, end, list.size());
         if (list.isEmpty()) drawEmpty(graphics);
+    }
+
+    private List<CompoundTag> leaderEntries() {
+        List<CompoundTag> entries = new ArrayList<>();
+        ListTag history = ClientEvents.partyDirectory.getList("candidateHistory", 10);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < history.size(); i++) {
+            CompoundTag candidate = history.getCompound(i).copy();
+            entries.add(candidate);
+            seen.add(candidate.getString("party") + "|" + candidate.getString("name"));
+        }
+        // Keep every current party leader in the directory as well, even if that
+        // leader has never registered for a presidential election.
+        for (CompoundTag party : parties()) {
+            String key = party.getString("id") + "|" + party.getString("leader");
+            if (seen.contains(key)) continue;
+            CompoundTag current = new CompoundTag();
+            current.putString("party", party.getString("id"));
+            current.putString("name", party.getString("leader"));
+            current.putString("portrait", party.getString("leaderPortrait"));
+            current.putBoolean("female", party.getBoolean("leaderFemale"));
+            current.putDouble("support", party.getDouble("support"));
+            current.putBoolean("winner", false);
+            current.putBoolean("currentLeader", true);
+            entries.add(current);
+        }
+        return entries;
     }
 
     private void renderLeaders(GuiGraphics graphics, List<CompoundTag> list) {
         renderHeading(graphics, "parties_tab.elections_mod.leaders");
-        ListTag history = ClientEvents.partyDirectory.getList("candidateHistory", 10);
+        List<CompoundTag> entries = leaderEntries();
         int rowHeight = 36;
         int visibleRows = Math.max(1, (contentBottom - contentTop) / rowHeight);
-        if (!history.isEmpty()) {
-            int start = Math.max(0, history.size() - visibleRows - scrollOffset);
-            int end = Math.min(history.size(), start + visibleRows);
-            int rowY = contentTop;
-            for (int i = end - 1; i >= start; i--) {
-                CompoundTag candidate = history.getCompound(i);
-                if (rowY + rowHeight > contentBottom) break;
-                drawRow(graphics, rowY, rowHeight - 2);
-                graphics.blit(PortraitTextures.location(candidate.getString("portrait"), candidate.getBoolean("female")),
-                        contentLeft + 5, rowY + 3, 27, 27, 0, 0, 210, 210, 210, 210);
-                String party = partyNameById(candidate.getString("party"));
-                String name = candidate.getString("name");
-                graphics.drawString(font, font.plainSubstrByWidth(name, Math.max(70, contentRight - contentLeft - 175)),
-                        contentLeft + 38, rowY + 4, 0xFFEAF2F5, false);
-                String marker = candidate.getBoolean("winner") ? Component.translatable("parties.election_winner").getString()
-                        : Component.translatable("parties.election_candidate").getString();
-                graphics.drawString(font, font.plainSubstrByWidth(party + " · " + marker,
-                        Math.max(80, contentRight - contentLeft - 54)), contentLeft + 38, rowY + 17, 0xFF9FB5C0, false);
-                int percent = (int)Math.round(candidate.getDouble("support") * 100.0);
-                graphics.drawString(font, Component.translatable("parties.candidate_support", percent),
-                        contentRight - 55, rowY + 5, candidate.getBoolean("winner") ? 0xFFFFD477 : 0xFF8FD3B0, false);
-                rowY += rowHeight;
-            }
-            graphics.drawString(font, Component.translatable("parties.history_scroll", start + 1, end, history.size()),
-                    contentLeft, contentBottom + 8, 0xFF8299A8, false);
-            return;
-        }
-
+        int start = Math.max(0, entries.size() - visibleRows - scrollOffset);
+        int end = Math.min(entries.size(), start + visibleRows);
         int rowY = contentTop;
-        for (CompoundTag party : list) {
-            if (rowY + rowHeight > contentBottom) break;
+        for (int i = end - 1; i >= start; i--) {
+            CompoundTag candidate = entries.get(i);
             drawRow(graphics, rowY, rowHeight - 2);
-            graphics.blit(PortraitTextures.location(party.getString("leaderPortrait"), party.getBoolean("leaderFemale")),
+            graphics.blit(PortraitTextures.location(candidate.getString("portrait"), candidate.getBoolean("female")),
                     contentLeft + 5, rowY + 3, 27, 27, 0, 0, 210, 210, 210, 210);
-            graphics.drawString(font, partyName(party) + " — " + party.getString("leader"),
+            String party = partyNameById(candidate.getString("party"));
+            String name = candidate.getString("name");
+            graphics.drawString(font, font.plainSubstrByWidth(name, Math.max(70, contentRight - contentLeft - 175)),
                     contentLeft + 38, rowY + 4, 0xFFEAF2F5, false);
-            graphics.drawString(font, Component.translatable("parties.support", supportPercent(party)),
-                    contentLeft + 38, rowY + 17, 0xFF8FD3B0, false);
+            String marker = candidate.getBoolean("winner") ? Component.translatable("parties.election_winner").getString()
+                    : candidate.getBoolean("currentLeader") ? Component.translatable("parties.current_party_leader").getString()
+                    : Component.translatable("parties.election_candidate").getString();
+            graphics.drawString(font, font.plainSubstrByWidth(party + " · " + marker,
+                    Math.max(80, contentRight - contentLeft - 54)), contentLeft + 38, rowY + 17, 0xFF9FB5C0, false);
+            int percent = (int)Math.round(candidate.getDouble("support") * 100.0);
+            graphics.drawString(font, Component.translatable("parties.candidate_support", percent),
+                    contentRight - 55, rowY + 5, candidate.getBoolean("winner") ? 0xFFFFD477 : 0xFF8FD3B0, false);
             rowY += rowHeight;
         }
-        if (list.isEmpty()) drawEmpty(graphics);
+        drawScrollStatus(graphics, start, end, entries.size());
+        if (entries.isEmpty()) drawEmpty(graphics);
     }
 
     private void renderRatings(GuiGraphics graphics, List<CompoundTag> list) {
         renderHeading(graphics, "parties_tab.elections_mod.ratings");
         list.sort(Comparator.comparingInt((CompoundTag party) -> party.getInt("rating")).reversed());
+        int rowHeight = 36;
+        int visibleRows = Math.max(1, (contentBottom - contentTop) / rowHeight);
+        int start = clampScroll(list.size(), visibleRows);
+        int end = Math.min(list.size(), start + visibleRows);
         int rowY = contentTop;
-        int rowHeight = Math.min(36, Math.max(28, (contentBottom - contentTop - 8) / Math.max(1, list.size())));
-        int rank = 1;
-        for (CompoundTag party : list) {
-            if (rowY + rowHeight > contentBottom) break;
-            drawRow(graphics, rowY, rowHeight);
-            graphics.drawString(font, Component.literal(rank + "."), contentLeft + 8, rowY + 9, 0xFF7ED2E2, false);
-            graphics.drawString(font, partyName(party), contentLeft + 30, rowY + 5, 0xFFEAF2F5, false);
+        for (int i = start; i < end; i++) {
+            CompoundTag party = list.get(i);
+            drawRow(graphics, rowY, rowHeight - 2);
+            graphics.drawString(font, Component.literal((i + 1) + "."), contentLeft + 8, rowY + 9, 0xFF7ED2E2, false);
+            graphics.drawString(font, font.plainSubstrByWidth(partyName(party), contentRight - contentLeft - 150),
+                    contentLeft + 30, rowY + 5, 0xFFEAF2F5, false);
             graphics.drawString(font, Component.translatable("parties.support", supportPercent(party)),
                     contentLeft + 30, rowY + 18, 0xFF8FD3B0, false);
             int rating = Math.max(0, Math.min(100, party.getInt("rating")));
@@ -294,9 +301,9 @@ public class PartiesScreen extends Screen {
             graphics.fill(barLeft, rowY + 13, barLeft + 78, rowY + 20, 0xFF283B49);
             graphics.fill(barLeft, rowY + 13, barLeft + 78 * rating / 100, rowY + 20, 0xFF67C6D9);
             graphics.drawString(font, rating + "/100", contentRight - 29, rowY + 9, 0xFFE6EFF3, false);
-            rowY += rowHeight + 3;
-            rank++;
+            rowY += rowHeight;
         }
+        drawScrollStatus(graphics, start, end, list.size());
         if (list.isEmpty()) drawEmpty(graphics);
     }
 
@@ -305,37 +312,46 @@ public class PartiesScreen extends Screen {
         String rulingId = ClientEvents.partyDirectory.getString("currentRulingPartyId");
         graphics.drawString(font, Component.translatable("parties.current_government", partyName(findParty(rulingId))),
                 contentLeft, contentTop - 15, 0xFFFFD477, false);
+        List<CompoundTag> opposition = list.stream().filter(p -> p.getBoolean("opposition")).toList();
+        int rowHeight = 39;
+        int visibleRows = Math.max(1, (contentBottom - contentTop - 5) / rowHeight);
+        int start = clampScroll(opposition.size(), visibleRows);
+        int end = Math.min(opposition.size(), start + visibleRows);
         int rowY = contentTop + 5;
-        int count = 0;
-        for (CompoundTag party : list) {
-            if (!party.getBoolean("opposition") || rowY + 38 > contentBottom) continue;
+        for (int i = start; i < end; i++) {
+            CompoundTag party = opposition.get(i);
             drawRow(graphics, rowY, 35);
-            graphics.drawString(font, partyName(party), contentLeft + 8, rowY + 5, 0xFFEAF2F5, false);
+            graphics.drawString(font, font.plainSubstrByWidth(partyName(party), contentRight - contentLeft - 110),
+                    contentLeft + 8, rowY + 5, 0xFFEAF2F5, false);
             String target = party.getString("oppositionTarget");
             String targetName = target.equals("player") ? Component.translatable("parties.our_party").getString()
                     : partyName(findParty(target));
-            graphics.drawString(font, Component.translatable("parties.opposes", targetName),
-                    contentLeft + 8, rowY + 19, 0xFFE59B9B, false);
+            graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("parties.opposes", targetName).getString(),
+                    contentRight - contentLeft - 110), contentLeft + 8, rowY + 19, 0xFFE59B9B, false);
             graphics.drawString(font, Component.translatable("parties.support", supportPercent(party)),
                     contentRight - 94, rowY + 5, 0xFF8FD3B0, false);
             if (!party.getString("coalitionId").isBlank()) {
                 graphics.drawString(font, Component.translatable("parties.in_coalition"), contentRight - 92,
                         rowY + 21, 0xFF7ED2E2, false);
             }
-            rowY += 39;
-            count++;
+            rowY += rowHeight;
         }
-        if (count == 0) drawEmpty(graphics);
+        drawScrollStatus(graphics, start, end, opposition.size());
+        if (opposition.isEmpty()) drawEmpty(graphics);
     }
 
     private void renderRelations(GuiGraphics graphics, List<CompoundTag> list) {
         renderHeading(graphics, "parties_tab.elections_mod.relations");
+        int rowHeight = 36;
+        int visibleRows = Math.max(1, (contentBottom - contentTop) / rowHeight);
+        int start = clampScroll(list.size(), visibleRows);
+        int end = Math.min(list.size(), start + visibleRows);
         int rowY = contentTop;
-        int rowHeight = Math.min(36, Math.max(28, (contentBottom - contentTop - 8) / Math.max(1, list.size())));
-        for (CompoundTag party : list) {
-            if (rowY + rowHeight > contentBottom) break;
-            drawRow(graphics, rowY, rowHeight);
-            graphics.drawString(font, partyName(party), contentLeft + 9, rowY + 4, 0xFFEAF2F5, false);
+        for (int i = start; i < end; i++) {
+            CompoundTag party = list.get(i);
+            drawRow(graphics, rowY, rowHeight - 2);
+            graphics.drawString(font, font.plainSubstrByWidth(partyName(party), contentRight - contentLeft - 140),
+                    contentLeft + 9, rowY + 4, 0xFFEAF2F5, false);
             graphics.drawString(font, Component.translatable("parties.support", supportPercent(party)),
                     contentLeft + 9, rowY + 18, 0xFF8FD3B0, false);
             int relation = Math.max(-100, Math.min(100, party.getInt("relation")));
@@ -344,9 +360,64 @@ public class PartiesScreen extends Screen {
                     : Component.translatable("parties.relation.neutral").getString();
             graphics.drawString(font, relation + "/100", contentRight - 115, rowY + 9, textColorForValue(relation), false);
             graphics.drawString(font, relationText, contentRight - 65, rowY + 9, textColorForValue(relation), false);
-            rowY += rowHeight + 3;
+            rowY += rowHeight;
         }
+        drawScrollStatus(graphics, start, end, list.size());
         if (list.isEmpty()) drawEmpty(graphics);
+    }
+
+    private int clampScroll(int size, int visibleRows) {
+        return Math.max(0, Math.min(scrollOffset, Math.max(0, size - visibleRows)));
+    }
+
+    private void drawScrollStatus(GuiGraphics graphics, int start, int end, int total) {
+        if (total > end - start) {
+            graphics.drawString(font, Component.translatable("parties.history_scroll", start + 1, end, total),
+                    contentLeft, contentBottom + 4, 0xFF8299A8, false);
+        }
+    }
+
+    private int resultsListTop() {
+        return contentTop + 77;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (mouseX < contentLeft || mouseX > contentRight || mouseY < contentTop || mouseY > contentBottom) {
+            return super.mouseScrolled(mouseX, mouseY, delta);
+        }
+        int count;
+        int visible;
+        switch (selectedTab) {
+            case 0 -> {
+                count = parties().size();
+                visible = Math.max(1, (contentBottom - contentTop) / 42);
+            }
+            case 1 -> {
+                count = leaderEntries().size();
+                visible = Math.max(1, (contentBottom - contentTop) / 36);
+            }
+            case 2 -> {
+                count = parties().size();
+                visible = Math.max(1, (contentBottom - contentTop) / 36);
+            }
+            case 3 -> {
+                count = (int) parties().stream().filter(p -> p.getBoolean("opposition")).count();
+                visible = Math.max(1, (contentBottom - contentTop - 5) / 39);
+            }
+            case 4 -> {
+                count = parties().size();
+                visible = Math.max(1, (contentBottom - contentTop) / 36);
+            }
+            case 5 -> {
+                count = ClientEvents.partyDirectory.getList("parliamentaryResults", 10).size();
+                visible = Math.max(1, (contentBottom - resultsListTop()) / 15);
+            }
+            default -> { return super.mouseScrolled(mouseX, mouseY, delta); }
+        }
+        int max = Math.max(0, count - visible);
+        scrollOffset = Math.max(0, Math.min(max, scrollOffset - (int)Math.signum(delta) * 2));
+        return true;
     }
 
     private void renderElectionResults(GuiGraphics graphics) {
@@ -382,8 +453,10 @@ public class PartiesScreen extends Screen {
         y += 15;
         ListTag parliament = ClientEvents.partyDirectory.getList("parliamentaryResults", 10);
         int rowHeight = 15;
-        int maxRows = Math.max(0, (contentBottom - y) / rowHeight);
-        for (int i = 0; i < Math.min(parliament.size(), maxRows); i++) {
+        int visibleRows = Math.max(1, (contentBottom - y) / rowHeight);
+        int start = clampScroll(parliament.size(), visibleRows);
+        int end = Math.min(parliament.size(), start + visibleRows);
+        for (int i = start; i < end; i++) {
             CompoundTag entry = parliament.getCompound(i);
             String name = partyName(findParty(entry.getString("id")));
             String details = Component.translatable("parties.result_party_detail",
@@ -392,6 +465,7 @@ public class PartiesScreen extends Screen {
                     contentLeft + 5, y, 0xFFD5E0E5, false);
             y += rowHeight;
         }
+        drawScrollStatus(graphics, start, end, parliament.size());
         if (parliament.isEmpty()) {
             graphics.drawString(font, Component.translatable("parties.results_no_parliament"),
                     contentLeft + 5, y, 0xFF8299A8, false);

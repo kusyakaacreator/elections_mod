@@ -46,6 +46,8 @@ public class ClientEvents {
     public static volatile int challengePlayerSupport;
     public static volatile boolean playerFemale;
     public static volatile String playerPortrait = "";
+    public static volatile String playerIdeology = "";
+    public static volatile String playerParty = "";
     public static volatile String officeRole = "president";
     public static volatile String nextElectionDate = "01.01.2004";
     public static volatile long daysUntilElection = 1461;
@@ -125,6 +127,29 @@ public class ClientEvents {
         }
     }
 
+    public static Component partyDisplayName(String id) {
+        if (id == null || id.isBlank()) return Component.translatable("parties.unknown");
+        net.minecraft.nbt.ListTag parties = partyDirectory.getList("parties", 10);
+        for (int i = 0; i < parties.size(); i++) {
+            CompoundTag party = parties.getCompound(i);
+            if (!party.getString("id").equals(id)) continue;
+            String customNameKey = party.getString("customNameKey");
+            if (!customNameKey.isBlank()) return Component.translatable(customNameKey);
+        }
+        if (id.startsWith("party.elections_mod.")) return Component.translatable(id);
+        if (id.startsWith("partyset:")) {
+            String[] parts = id.split(":");
+            if (parts.length == 3) {
+                try {
+                    int suffix = Integer.parseInt(parts[2]);
+                    return Component.translatable("party.elections_mod.prefix." + parts[1]).append(" ")
+                            .append(Component.translatable("party.elections_mod.suffix." + suffix));
+                } catch (NumberFormatException ignored) { }
+            }
+        }
+        return Component.literal(id);
+    }
+
     public static void updatePartyDirectory(CompoundTag directory) {
         partyDirectory = directory == null ? new CompoundTag() : directory.copy();
         pendingScreen = "parties";
@@ -162,6 +187,8 @@ public class ClientEvents {
         parliamentSeats = packet.parliamentSeats();
         playerFemale = packet.playerFemale();
         playerPortrait = packet.playerPortrait();
+        playerIdeology = packet.playerIdeology();
+        playerParty = packet.playerParty();
         yugoslaviaSplit = packet.yugoslaviaSplit();
         officeRole = packet.officeRole();
         nextElectionDate = packet.nextElectionDate();
@@ -189,6 +216,9 @@ public class ClientEvents {
         parliamentSeats = packet.seats();
         parliamentaryElectionDate = packet.date();
         parliamentParties = List.copyOf(packet.parties());
+        if (!packet.active() && Minecraft.getInstance().screen instanceof ParliamentElectionScreen) {
+            Minecraft.getInstance().setScreen(null);
+        }
     }
 
     @SubscribeEvent
@@ -208,6 +238,8 @@ public class ClientEvents {
         yugoslaviaSplit = false;
         playerName = "";
         playerPortrait = "";
+        playerIdeology = "";
+        playerParty = "";
         electionActive = false;
         candidates = List.of();
         partyDirectory = new CompoundTag();
@@ -262,36 +294,49 @@ public class ClientEvents {
     public void onHud(RenderGuiOverlayEvent.Post event) {
         if (!event.getOverlay().id().equals(VanillaGuiOverlay.HOTBAR.id())) return;
         GuiGraphics graphics = event.getGuiGraphics();
-        int right = event.getWindow().getGuiScaledWidth() - 10;
-        int width = 205;
+        int screenWidth = event.getWindow().getGuiScaledWidth();
+        int screenHeight = event.getWindow().getGuiScaledHeight();
+        int right = screenWidth - 10;
+        int dateWidth = 205;
         if (!playerName.isBlank()) {
-            int cardWidth = Math.min(230, event.getWindow().getGuiScaledWidth() / 2 - 12);
-            graphics.fill(8, 8, 8 + cardWidth, 52, 0xD91B2635);
-            graphics.fill(8, 8, 10, 52, 0xFF67C6D9);
+            int freeRight = right - dateWidth - 12;
+            int cardWidth = Math.min(410, screenWidth - 20);
+            int cardLeft = screenWidth < 700 ? (screenWidth - cardWidth) / 2
+                    : Math.max(10, (freeRight - cardWidth) / 2);
+            int cardTop = screenWidth < 700 ? 42 : 8;
+            int cardHeight = 66;
+            graphics.fill(cardLeft, cardTop, cardLeft + cardWidth, cardTop + cardHeight, 0xD91B2635);
+            graphics.fill(cardLeft, cardTop, cardLeft + 3, cardTop + cardHeight, 0xFF67C6D9);
             ResourceLocation face = PortraitTextures.location(playerPortrait, playerFemale);
-            graphics.blit(face, 16, 13, 30, 30, 0, 0, 210, 210, 210, 210);
-            graphics.drawString(Minecraft.getInstance().font, playerName, 45, 12, 0xFFEAF2F5, false);
-            graphics.drawString(Minecraft.getInstance().font,
-                    Component.translatable("hud.elections_mod.age", playerAge), 45, 25, 0xFF9FB5C0, false);
+            graphics.blit(face, cardLeft + 9, cardTop + 10, 44, 44, 0, 0, 210, 210, 210, 210);
+            int textX = cardLeft + 61;
+            int maxTextWidth = Math.max(80, cardWidth - 72);
+            var font = Minecraft.getInstance().font;
+            graphics.drawString(font, font.plainSubstrByWidth(playerName, maxTextWidth), textX, cardTop + 6, 0xFFEAF2F5, false);
+            graphics.drawString(font, Component.translatable("hud.elections_mod.age", playerAge),
+                    textX, cardTop + 19, 0xFF9FB5C0, false);
+            Component gender = Component.translatable(playerFemale ? "gender.elections_mod.female" : "gender.elections_mod.male");
+            Component ideology = playerIdeology.isBlank() ? Component.translatable("hud.elections_mod.unknown_ideology")
+                    : Component.translatable("ideology.elections_mod." + playerIdeology);
+            Component details = gender.copy().append(Component.literal(" · ")).append(ideology);
+            graphics.drawString(font, font.plainSubstrByWidth(details, maxTextWidth), textX, cardTop + 33, 0xFF8FC4D2, false);
+            Component party = resolveHudParty(playerParty);
             if (playerHoldsOffice) {
-                graphics.drawString(Minecraft.getInstance().font,
-                        Component.translatable("hud.elections_mod.office",
-                                Component.translatable("office.elections_mod." + officeRole)),
-                        45, 38, 0xFFFFD66E, false);
+                party = party.copy().append(Component.literal(" · ")).append(Component.translatable("office.elections_mod." + officeRole));
             }
+            graphics.drawString(font, font.plainSubstrByWidth(party, maxTextWidth), textX, cardTop + 47, 0xFFFFD66E, false);
         }
-        graphics.fill(right - width, 8, right, 36, 0xD91B2635);
-        graphics.fill(right - width, 8, right - width + 2, 36, 0xFF67C6D9);
-        graphics.drawString(Minecraft.getInstance().font, date, right - width + 9, 10, 0xFFEAF2F5, false);
+        graphics.fill(right - dateWidth, 8, right, 36, 0xD91B2635);
+        graphics.fill(right - dateWidth, 8, right - dateWidth + 2, 36, 0xFF67C6D9);
+        graphics.drawString(Minecraft.getInstance().font, date, right - dateWidth + 9, 10, 0xFFEAF2F5, false);
         graphics.drawString(Minecraft.getInstance().font,
                 Component.translatable("hud.elections_mod.next_election", nextElectionDate, daysUntilElection),
-                right - width + 9, 22, 0xFF9FB5C0, false);
+                right - dateWidth + 9, 22, 0xFF9FB5C0, false);
         if (electionInviteTicks > 0) {
             Component invitation = Component.translatable("hud.elections_mod.election_invitation");
-            int screenWidth = event.getWindow().getGuiScaledWidth();
             int panelWidth = Math.min(screenWidth - 16, Math.max(260, Minecraft.getInstance().font.width(invitation) + 24));
             int left = (screenWidth - panelWidth) / 2;
-            int top = event.getWindow().getGuiScaledHeight() - 78;
+            int top = screenHeight - 78;
             graphics.fill(left, top, left + panelWidth, top + 39, 0xF01B2C3B);
             graphics.fill(left, top + 37, left + panelWidth, top + 39, 0xFF70C6D8);
             graphics.drawCenteredString(Minecraft.getInstance().font, invitation, screenWidth / 2, top + 6, 0xFFF3F7F9);
@@ -301,4 +346,9 @@ public class ClientEvents {
                     screenWidth / 2, top + 21, 0xFF9FB5C0);
         }
     }
+
+    private static Component resolveHudParty(String id) {
+        return partyDisplayName(id);
+    }
+
 }

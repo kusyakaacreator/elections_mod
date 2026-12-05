@@ -52,7 +52,9 @@ public class CommonEvents {
                 player.getPersistentData().getCompound("elections_mod_profile").getInt("age"),
                 player.getPersistentData().getCompound("elections_mod_profile").getBoolean("female"),
                 calendar.rating(player.getUUID()), calendar.parliamentSeatCount(),
-                player.getPersistentData().getCompound("elections_mod_profile").getString("portrait"), calendar.yugoslaviaSplit()));
+                player.getPersistentData().getCompound("elections_mod_profile").getString("portrait"),
+                player.getPersistentData().getCompound("elections_mod_profile").getString("ideology"),
+                player.getPersistentData().getCompound("elections_mod_profile").getString("party"), calendar.yugoslaviaSplit()));
         calendar.sendParliamentState(player);
         calendar.sendReferendumIfEligible(player);
         calendar.sendAutonomyState(player, true);

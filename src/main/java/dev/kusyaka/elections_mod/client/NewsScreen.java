@@ -91,6 +91,15 @@ public class NewsScreen extends Screen {
 
     private Component makeNewsMessage(CompoundTag entry) {
         String key = entry.getString("key");
+        if (key.equals("news.politics.new_party_formed")) {
+            CompoundTag party = findParty(entry.getString("partyId"));
+            Component name = partyName(party);
+            Component ideology = Component.translatable("ideology.elections_mod." + entry.getString("ideology"));
+            Component purpose = Component.translatable(entry.getString("purposeKey"));
+            Component reason = Component.translatable(entry.getString("reasonKey"));
+            return Component.translatable(key, name, entry.getString("founder"), entry.getString("members"),
+                    ideology, purpose, reason);
+        }
         String first = entry.getString("arg1");
         String second = entry.getString("arg2");
         if (first.isBlank()) return Component.translatable(key);
@@ -98,9 +107,36 @@ public class NewsScreen extends Screen {
         return Component.translatable(key, resolveArgument(first), resolveArgument(second));
     }
 
+    private CompoundTag findParty(String id) {
+        ListTag parties = ClientEvents.partyDirectory.getList("parties", 10);
+        for (int i = 0; i < parties.size(); i++) {
+            CompoundTag party = parties.getCompound(i);
+            if (party.getString("id").equals(id)) return party;
+        }
+        return null;
+    }
+
+    private Component partyName(CompoundTag party) {
+        if (party == null) return Component.translatable("parties.unknown");
+        return ClientEvents.partyDisplayName(party.getString("id"));
+    }
+
     private Component resolveArgument(String value) {
         if (value.startsWith("party.elections_mod.") || value.startsWith("region.elections_mod.")) {
             return Component.translatable(value);
+        }
+        if (value.startsWith("dynamic_party:")) return partyName(findParty(value));
+        // Generated party IDs are identifiers, not user-facing names. Resolve them
+        // through the same prefix/suffix localization used by the Parties screen.
+        if (value.startsWith("partyset:")) {
+            String[] parts = value.split(":");
+            if (parts.length == 3) {
+                try {
+                    int suffix = Integer.parseInt(parts[2]);
+                    return Component.literal(Component.translatable("party.elections_mod.prefix." + parts[1]).getString()
+                            + " " + Component.translatable("party.elections_mod.suffix." + suffix).getString());
+                } catch (NumberFormatException ignored) { }
+            }
         }
         return Component.literal(value);
     }

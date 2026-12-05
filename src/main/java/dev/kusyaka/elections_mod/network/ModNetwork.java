@@ -20,7 +20,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "15";
+    private static final String PROTOCOL = "17";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -36,6 +36,9 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(SetParliamentSeatsC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(SetParliamentSeatsC2SPacket::encode).decoder(SetParliamentSeatsC2SPacket::new)
                 .consumerMainThread(SetParliamentSeatsC2SPacket::handle).add();
+        CHANNEL.messageBuilder(SetParliamentColorC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> {}).decoder(b -> new SetParliamentColorC2SPacket())
+                .consumerMainThread(SetParliamentColorC2SPacket::handle).add();
         CHANNEL.messageBuilder(ElectionChallengeC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ElectionChallengeC2SPacket::encode).decoder(ElectionChallengeC2SPacket::new)
                 .consumerMainThread(ElectionChallengeC2SPacket::handle).add();
@@ -200,7 +203,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(speed); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null && speed >= 0 && speed <= 4) WorldCalendar.get(player.level()).setSpeed(speed);
+            if (player != null && speed >= 0 && speed <= 3) WorldCalendar.get(player.level()).setSpeed(speed, player.getServer());
         }
     }
 
@@ -222,6 +225,17 @@ public final class ModNetwork {
 
     public static void setParliamentSeats(int seats) {
         CHANNEL.sendToServer(new SetParliamentSeatsC2SPacket(seats));
+    }
+
+    public record SetParliamentColorC2SPacket() {
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null) WorldCalendar.get(player.level()).cyclePlayerParliamentColor(player);
+        }
+    }
+
+    public static void cycleParliamentColor() {
+        CHANNEL.sendToServer(new SetParliamentColorC2SPacket());
     }
 
     public record ElectionChallengeC2SPacket(boolean accept) {
@@ -428,7 +442,8 @@ public final class ModNetwork {
     }
 
     public record ParliamentPartyState(String partyId, String leader, String ideology, boolean female,
-                                       int age, int rating, float support, int seats, boolean playerParty, String portrait) {}
+                                       int age, int rating, float support, int seats, boolean playerParty,
+                                       String portrait, int colorIndex) {}
 
     public record ParliamentSyncS2CPacket(boolean active, int ticks, int seats, String date,
                                            List<ParliamentPartyState> parties) {
@@ -442,7 +457,7 @@ public final class ModNetwork {
             for (int i = 0; i < count; i++) {
                 result.add(new ParliamentPartyState(buffer.readUtf(128), buffer.readUtf(65), buffer.readUtf(64),
                         buffer.readBoolean(), buffer.readVarInt(), buffer.readVarInt(), buffer.readFloat(),
-                        buffer.readVarInt(), buffer.readBoolean(), buffer.readUtf(48)));
+                        buffer.readVarInt(), buffer.readBoolean(), buffer.readUtf(48), buffer.readVarInt()));
             }
             return result;
         }
@@ -454,7 +469,7 @@ public final class ModNetwork {
                 buffer.writeUtf(party.ideology(), 64); buffer.writeBoolean(party.female());
                 buffer.writeVarInt(party.age()); buffer.writeVarInt(party.rating());
                 buffer.writeFloat(party.support()); buffer.writeVarInt(party.seats()); buffer.writeBoolean(party.playerParty());
-                buffer.writeUtf(party.portrait(), 48);
+                buffer.writeUtf(party.portrait(), 48); buffer.writeVarInt(party.colorIndex());
             }
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
@@ -583,21 +598,24 @@ public final class ModNetwork {
                                      String nextElectionDate, long daysUntilElection, int electionInviteTicks,
                                      boolean playerHoldsOffice, boolean hasVoted,
                                      String officeRole, String playerName, int playerAge, boolean playerFemale, int rating,
-                                     int parliamentSeats, String playerPortrait, boolean yugoslaviaSplit, List<CandidateState> candidates) {
+                                     int parliamentSeats, String playerPortrait, String playerIdeology, String playerParty,
+                                     boolean yugoslaviaSplit, List<CandidateState> candidates) {
         public WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
                                   Iterable<WorldCalendar.Candidate> candidates, String nextElectionDate,
                                   long daysUntilElection, int electionInviteTicks, boolean playerHoldsOffice, boolean hasVoted, String officeRole,
                                   String playerName, int playerAge, boolean playerFemale, int rating, int parliamentSeats,
-                                  String playerPortrait, boolean yugoslaviaSplit) {
+                                  String playerPortrait, String playerIdeology, String playerParty, boolean yugoslaviaSplit) {
             this(date, speed, active, secondRound, ticks, nextElectionDate, daysUntilElection, electionInviteTicks,
                     playerHoldsOffice, hasVoted, officeRole, playerName, playerAge, playerFemale, rating,
-                    parliamentSeats, playerPortrait == null ? "" : playerPortrait, yugoslaviaSplit, convertCandidates(candidates));
+                    parliamentSeats, playerPortrait == null ? "" : playerPortrait,
+                    playerIdeology == null ? "" : playerIdeology, playerParty == null ? "" : playerParty,
+                    yugoslaviaSplit, convertCandidates(candidates));
         }
         public WorldSyncS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(16), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(),
                     buffer.readUtf(16), buffer.readVarLong(), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readUtf(32),
                     buffer.readUtf(65), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(),
-                    buffer.readVarInt(), buffer.readUtf(48), buffer.readBoolean(), readCandidates(buffer));
+                    buffer.readVarInt(), buffer.readUtf(48), buffer.readUtf(64), buffer.readUtf(128), buffer.readBoolean(), readCandidates(buffer));
         }
         private static List<CandidateState> readCandidates(FriendlyByteBuf buffer) {
             int count = buffer.readVarInt();
@@ -620,6 +638,7 @@ public final class ModNetwork {
             buffer.writeBoolean(playerHoldsOffice); buffer.writeBoolean(hasVoted); buffer.writeUtf(officeRole, 32);
             buffer.writeUtf(playerName, 65); buffer.writeVarInt(playerAge); buffer.writeBoolean(playerFemale);
             buffer.writeVarInt(rating); buffer.writeVarInt(parliamentSeats); buffer.writeUtf(playerPortrait, 48);
+            buffer.writeUtf(playerIdeology, 64); buffer.writeUtf(playerParty, 128);
             buffer.writeBoolean(yugoslaviaSplit);
             buffer.writeVarInt(candidates.size());
             candidates.forEach(c -> {
