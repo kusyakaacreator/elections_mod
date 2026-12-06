@@ -8,6 +8,7 @@ import dev.kusyaka.elections_mod.data.PortraitData;
 import dev.kusyaka.elections_mod.data.PublicityData;
 import dev.kusyaka.elections_mod.data.ParliamentColors;
 import dev.kusyaka.elections_mod.data.PartyFormationSchedule;
+import dev.kusyaka.elections_mod.data.PostWarPoliticianData;
 import dev.kusyaka.elections_mod.network.ModNetwork;
 import dev.kusyaka.elections_mod.network.ModNetwork.OpenElectionS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.WorldSyncS2CPacket;
