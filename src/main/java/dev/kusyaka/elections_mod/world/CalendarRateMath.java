@@ -3,7 +3,7 @@ package dev.kusyaka.elections_mod.world;
 /** Pure calendar-rate arithmetic shared by the world tick handler and unit tests. */
 public final class CalendarRateMath {
     public static final int SERVER_TICKS_PER_SECOND = 20;
-    public static final int MAX_SPEED = 3;
+    public static final int MAX_SPEED = 5;
 
     private CalendarRateMath() {}
 

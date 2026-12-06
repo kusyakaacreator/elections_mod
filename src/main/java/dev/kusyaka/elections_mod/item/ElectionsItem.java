@@ -18,7 +18,7 @@ public class ElectionsItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-            WorldCalendar.get(level).sendElectionMenu(serverPlayer);
+            WorldCalendar.getForPlayer(serverPlayer).sendElectionMenu(serverPlayer);
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }

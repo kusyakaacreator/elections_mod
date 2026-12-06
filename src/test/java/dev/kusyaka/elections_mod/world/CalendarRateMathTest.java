@@ -11,8 +11,9 @@ public final class CalendarRateMathTest {
         if (CalendarRateMath.migrateProgress(12_000, 1) != 10) {
             throw new AssertionError("Legacy vanilla-day progress must migrate proportionally");
         }
-        if (CalendarRateMath.advance(19, 5).days() != 1) {
-            throw new AssertionError("Legacy/invalid x5 input must be clamped to x3");
+        CalendarRateMath.Advance x5 = CalendarRateMath.advance(19, 5);
+        if (x5.days() != 1 || x5.remainingTicks() != 4) {
+            throw new AssertionError("x5 must advance five calendar days per second");
         }
     }
 

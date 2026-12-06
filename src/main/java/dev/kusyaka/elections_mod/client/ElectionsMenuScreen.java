@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 
 /** Bottom-sheet selector for presidential/prime-ministerial, parliamentary and municipal elections. */
 public class ElectionsMenuScreen extends Screen {
-    private static final int PANEL_HEIGHT = 248;
+    private static final int PANEL_HEIGHT = 292;
     private static final int[] ACCENTS = {0xFF68BBD0, 0xFF70B77E, 0xFFD1AA61};
     private int age;
 
@@ -86,9 +86,20 @@ public class ElectionsMenuScreen extends Screen {
             drawCenteredWrapped(g, info, cx + cw / 2, cy + 84, cw - 12, 2, i == 2 ? 0xFFABB5BB : 0xFFB8C9D1);
         }
 
+        int watchWidth = Math.min(360, w - 40);
+        int watchX = width / 2 - watchWidth / 2;
+        int watchY = y + 194;
+        boolean watchHovered = mouseX >= watchX && mouseX <= watchX + watchWidth
+                && mouseY >= watchY && mouseY <= watchY + 28;
+        g.fill(watchX, watchY, watchX + watchWidth, watchY + 28,
+                watchHovered ? 0xFF2E5666 : 0xFF233E4B);
+        g.fill(watchX, watchY + 26, watchX + watchWidth, watchY + 28, 0xFF67C6D9);
+        g.drawCenteredString(font, Component.translatable("menu.elections_mod.watch_other"),
+                width / 2, watchY + 9, 0xFFF1F5F7);
+
         int exitWidth = 200;
         int exitX = width / 2 - exitWidth / 2;
-        int exitY = y + 203;
+        int exitY = y + 252;
         boolean exitHovered = mouseX >= exitX && mouseX <= exitX + exitWidth
                 && mouseY >= exitY && mouseY <= exitY + 30;
         g.fill(exitX, exitY, exitX + exitWidth, exitY + 30, exitHovered ? 0xFF344A59 : 0xFF263744);
@@ -180,8 +191,17 @@ public class ElectionsMenuScreen extends Screen {
                 return true;
             }
         }
+        int watchWidth = Math.min(360, panelWidth() - 40);
+        int watchX = width / 2 - watchWidth / 2;
+        int watchY = y + 194;
+        if (mouseX >= watchX && mouseX <= watchX + watchWidth
+                && mouseY >= watchY && mouseY <= watchY + 28) {
+            ModNetwork.sendToServer(new ModNetwork.WatchElectionsC2SPacket());
+            onClose();
+            return true;
+        }
         int exitX = width / 2 - 100;
-        int exitY = y + 203;
+        int exitY = y + 252;
         if (mouseX >= exitX && mouseX <= exitX + 200 && mouseY >= exitY && mouseY <= exitY + 30) {
             onClose();
             return true;

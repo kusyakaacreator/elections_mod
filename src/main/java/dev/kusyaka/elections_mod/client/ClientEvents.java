@@ -1,6 +1,9 @@
 package dev.kusyaka.elections_mod.client;
 
 import dev.kusyaka.elections_mod.network.ModNetwork.CandidateState;
+import dev.kusyaka.elections_mod.network.ModNetwork.ElectionWatchEntry;
+import dev.kusyaka.elections_mod.network.ModNetwork.ElectionWatchListS2CPacket;
+import dev.kusyaka.elections_mod.network.ModNetwork.SpectatorElectionS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.WorldSyncS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.ParliamentSyncS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.ParliamentPartyState;
@@ -53,11 +56,15 @@ public class ClientEvents {
     public static volatile long daysUntilElection = 1461;
     public static volatile int electionInviteTicks;
     public static volatile boolean playerHoldsOffice;
+    public static volatile boolean npcsEnabled = true;
     public static volatile boolean hasVoted;
     public static volatile boolean electionActive;
     public static volatile boolean secondRound;
     public static volatile int electionTicks;
     public static volatile List<CandidateState> candidates = List.of();
+    public static volatile boolean spectatingElection;
+    public static volatile String spectatorNation = "";
+    public static volatile List<ElectionWatchEntry> electionWatchEntries = List.of();
     public static volatile CompoundTag partyDirectory = new CompoundTag();
     public static volatile CompoundTag newsDirectory = new CompoundTag();
     public static volatile boolean newsNotificationsEnabled = true;
@@ -99,6 +106,27 @@ public class ClientEvents {
         parliamentaryElectionActive = parliamentActive;
         parliamentaryElectionCompleted = parliamentCompleted;
         pendingScreen = "elections";
+    }
+
+    public static void requestElectionWatchList(List<ElectionWatchEntry> entries) {
+        electionWatchEntries = entries == null ? List.of() : List.copyOf(entries);
+        pendingScreen = "election_watch";
+    }
+
+    public static void updateSpectatorElection(SpectatorElectionS2CPacket packet) {
+        spectatorNation = packet.nation();
+        spectatingElection = packet.active();
+        date = packet.date();
+        electionActive = packet.active();
+        secondRound = packet.secondRound();
+        electionTicks = packet.ticks();
+        officeRole = packet.officeRole();
+        candidates = packet.candidates();
+        if (packet.openScreen() && packet.active()) pendingScreen = "election";
+        if (!packet.active() && Minecraft.getInstance().screen instanceof ElectionScreen) {
+            pendingScreen = "";
+            Minecraft.getInstance().setScreen(null);
+        }
     }
 
     public static void requestReferendum(String region) {
@@ -179,8 +207,10 @@ public class ClientEvents {
     private record DecisionRequest(boolean campaign, int publicityChoice) {}
 
     public static void updateWorld(WorldSyncS2CPacket packet) {
+        if (spectatingElection) return;
         date = packet.date();
         speed = packet.speed();
+        npcsEnabled = packet.npcsEnabled();
         playerName = packet.playerName();
         playerAge = packet.playerAge();
         rating = packet.rating();
@@ -241,6 +271,9 @@ public class ClientEvents {
         playerIdeology = "";
         playerParty = "";
         electionActive = false;
+        spectatingElection = false;
+        spectatorNation = "";
+        electionWatchEntries = List.of();
         candidates = List.of();
         partyDirectory = new CompoundTag();
         newsDirectory = new CompoundTag();
@@ -279,6 +312,7 @@ public class ClientEvents {
             case "election" -> minecraft.setScreen(new ElectionScreen());
             case "parliament" -> minecraft.setScreen(new ParliamentElectionScreen());
             case "elections" -> minecraft.setScreen(new ElectionsMenuScreen());
+            case "election_watch" -> minecraft.setScreen(new ElectionWatchListScreen());
             case "challenge" -> minecraft.setScreen(new ElectionChallengeScreen());
             case "time" -> minecraft.setScreen(new TimeSpeedOverlay());
             case "rating" -> minecraft.setScreen(new RatingOverlay());

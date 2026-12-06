@@ -14,29 +14,29 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class NationTabFlagsIntegrationTest {
     @Test
-    void everyNationHasAUniquePrivateUseGlyphAndAFlagTexture() {
-        Set<Character> glyphs = new HashSet<>();
+    void everyNationUsesItsOwnStandaloneFlagPng() throws Exception {
+        Set<String> texturePaths = new HashSet<>();
         Path assets = Path.of("src/main/resources/assets/elections_mod");
         for (PoliticalData.Nation nation : PoliticalData.Nation.values()) {
-            char glyph = NationFlags.tabGlyph(nation);
-            assertTrue(glyph >= '\uE000' && glyph <= '\uF8FF', "Glyph must be in the private-use area: " + nation);
-            assertTrue(glyphs.add(glyph), "Duplicate tab glyph: " + nation);
+            String expectedFile = nation.name().toLowerCase(java.util.Locale.ROOT) + ".png";
             Path texture = assets.resolve(NationFlags.location(nation).getPath());
-            assertTrue(Files.isRegularFile(texture), "Missing flag texture for " + nation + ": " + texture);
+            assertEquals("textures/gui/flags/" + expectedFile, NationFlags.location(nation).getPath(),
+                    "Each nation must resolve directly to its own PNG: " + nation);
+            assertTrue(texturePaths.add(texture.toString()), "Two countries unexpectedly share a flag texture: " + nation);
+            assertTrue(Files.isRegularFile(texture), "Missing standalone flag texture for " + nation + ": " + texture);
+            var image = ImageIO.read(texture.toFile());
+            assertNotNull(image, "Unreadable PNG for " + nation);
+            assertEquals(96, image.getWidth(), "Unexpected flag width for " + nation);
+            assertEquals(64, image.getHeight(), "Unexpected flag height for " + nation);
         }
-        assertEquals(PoliticalData.Nation.values().length, glyphs.size());
+        assertEquals(PoliticalData.Nation.values().length, texturePaths.size());
     }
 
     @Test
-    void flagFontAtlasMatchesTheBitmapProviderGrid() throws Exception {
-        Path atlasPath = Path.of("src/main/resources/assets/elections_mod/textures/font/nation_flags.png");
-        assertTrue(Files.isRegularFile(atlasPath));
-        var atlas = ImageIO.read(atlasPath.toFile());
-        assertNotNull(atlas);
-        assertEquals(108, atlas.getWidth());
-        assertEquals(72, atlas.getHeight());
-        String fontJson = Files.readString(Path.of("src/main/resources/assets/elections_mod/font/nation_flags.json"));
-        assertTrue(fontJson.contains("elections_mod:font/nation_flags.png"));
-        assertTrue(Files.isRegularFile(Path.of("src/main/resources/assets/elections_mod/textures/font/nation_flags.png")));
+    void oldPixelatedNationFlagFontAtlasIsRemoved() {
+        Path assets = Path.of("src/main/resources/assets/elections_mod");
+        assertFalse(Files.exists(assets.resolve("font/nation_flags.json")));
+        assertFalse(Files.exists(assets.resolve("font/nation_flags.png")));
+        assertFalse(Files.exists(assets.resolve("textures/font/nation_flags.png")));
     }
 }

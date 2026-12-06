@@ -1,10 +1,27 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.6.4` (development).
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.6.5` (development).
+
+## Supplement to 0.6.5 — country calendar boundary and individual flags
+
+- The country's SavedData key is now explicit and validated in the save. Finland and Barbados, for example, resolve to different keys; players on the same country intentionally share one national election. A mismatched saved country namespace is rejected rather than inheriting another country's completed-election flag.
+- The persistent calendar index is validated against selectable nation IDs, and each country calendar is ticked only while a player from that country is online.
+- Removed the small `nation_flags` bitmap atlas (its JSON provider and both PNG copies). Every nation-selection and character-creation flag now resolves directly to its own `textures/gui/flags/<nation_id>.png` image. The multiplayer tab list displays the translated country name instead of the pixelated bitmap glyph.
+
+## Update 0.6.5 — multiplayer country isolation
+
+- Each selectable nation has its own saved political calendar, party registry, leaders, candidates, polling, parliamentary cycle, opposition, coalitions, and domestic news. A country calendar only advances while a player from that country is online, so another country's players cannot trigger its executive or parliamentary elections.
+- Each player-owned party has a separate owner UUID and a unique party ID, including when two players choose the same generated party token. Every player's party remains in the country's Parties directory and participates in parliamentary party results; presidential candidates are the players who register for the executive election.
+- Candidate registration, voting, political actions, publicity, and party-directory synchronization are checked against the player's country calendar on the server.
+- The New Life creator includes a third-stage NPC choice: keep NPC parties or disable them. The setting is saved per country and shared by players in that country's political simulation.
+- Foreign player election results (wins and losses) are copied into the news journal of other countries represented in the same multiplayer world. Foreign party congresses, statements, and domestic political events are not copied as international news.
+- The Elections menu includes a watch-other-country-elections list with per-player status. An active foreign election can be viewed read-only; voting and candidate registration remain disabled while spectating.
+- Changing a player's country removes that player's party and candidate history from the previous country's registry. When the last active player leaves a country, its political life is reset so a later new life begins with a fresh party roster. The player's government-system choice remains in their own profile and determines their personal office label.
+- The calendar migration and test suite were updated for independent country saves and the persisted schedule. The x5 time-rate option is now truly applied by the day-progress arithmetic rather than being silently clamped to x3.
 
 ## Version history
 
-The mod version sequence started at `0.1.0`; the current source update is `0.6.4` (development). The Gradle archive version and generated mod metadata use this value.
+The mod version sequence started at `0.1.0`; the current source update is `0.6.5` (development). The Gradle archive version and generated mod metadata use this value.
 
 ## Build
 
@@ -18,7 +35,7 @@ The distributable jar is written to `build/libs/`. ForgeGradle downloads Minecra
 
 ## Current gameplay
 
-On a player's first join to a world, character setup appears. Profiles and the world calendar are saved. The New Life item opens the creator again. The calendar begins on 01.01.2000; the time controller supports pause and x1–x3 (x1 advances one calendar day per real second, x2 two days per second, and x3 three days per second. Calendar updates run once per server tick with a duplicate-tick guard).
+On a player's first join to a world, character setup appears. Profiles and the world calendar are saved. The New Life item opens the creator again. The calendar begins on 01.01.2000; the time controller supports pause and x1–x5 (x1 advances one calendar day per real second, x5 five days per second. Calendar updates run once per server tick with a duplicate-tick guard).
 
 Use the Elections item to open the election selector. The legacy Voting block and its registry entries are retained for existing worlds, but the Voting item is no longer shown in the creative inventory. Nominations remain open for ten seconds, allowing several players to join; the election then starts. At a scheduled date this window opens automatically, and if no one registers the next election is four years later. During each round, click a candidate in the election screen to vote once; reopen the screen using the Elections item while the parliamentary election is active. Completed parliamentary election screens stay locked until the next scheduled parliamentary election; historical results remain available from the Parties directory. A vote adds up to two percentage points, capped at 100%, with other shares reduced if necessary. Polls start at 0%; a candidate can finish the first round early at 45%, while the runoff early-finish threshold is 58%; otherwise the round ends when its timer expires.
 
@@ -36,7 +53,7 @@ After a presidential / prime-minister election, the elected official is inaugura
 
 A player who loses the second round by a landslide (36% or less against a winner with at least 42%) can optionally challenge the result. A successful challenge has a 0.2% chance; declining has no penalty.
 
-The 0.6.4 source includes standalone schedule, portrait-pool, nation-profile, and referendum regression tests. A complete Forge build and in-game test remain pending because Gradle 8.8 could not be downloaded in the current environment.
+The 0.6.4 source includes standalone schedule, portrait-pool, nation-profile, and referendum regression tests. For the 0.6.5 multiplayer rules, international syndication is intentionally narrower: foreign countries receive wins/losses for player elections only; domestic party congresses and other routine political events stay in their country of origin. A complete Forge build and in-game test remain pending until CI can run with Gradle 8.8 and the Forge 47.2.0 dependencies.
 
 
 ## Expanded nations and languages (Stage 5)
@@ -52,7 +69,7 @@ Older saves remain compatible: existing nation IDs are unchanged, while newly ad
 
 The original portrait pack is included under `textures/gui/portraits/` and normalized to 210×210 RGBA textures. The 0.6.4 update adds 13 Caucasus portraits from the newly supplied pack, with mixed Caucasus and white male pools for Georgia, Armenia, Azerbaijan, and selected Russian profiles. The character creator lets the player cycle through portraits that match gender, available age group, and the supported country-specific portrait pools. The selected portrait is validated on the server and synchronized to election screens, parliament results, the political directory, and the player HUD. Existing saves are migrated by assigning an eligible portrait when one is missing.
 
-The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 718 translation keys. A small number of identical spellings are intentional country names and international loanwords.
+The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 732 translation keys, including 0.6.5 multiplayer messages. A small number of identical spellings are intentional country names and international loanwords.
 
 `PortraitDataTest`, `PoliticalDataTest`, `VoteMathTest`, and `ParliamentMathTest` pass when compiled with the JDK. All 119 portrait textures, all 95 flag textures, and all locale JSON files were validated. The complete Forge build and in-game smoke test remain pending because Gradle 8.8 cannot be downloaded in the current environment.
 
@@ -111,7 +128,7 @@ Pure-Java calendar-rate, seat-allocation, and chamber-color smoke tests pass; al
 - Fourteen additional selectable countries are included: Ecuador, Honduras, Tunisia, Algeria, Nicaragua, Belize, Costa Rica, El Salvador, South Korea, Philippines, Papua New Guinea, Barbados, Dominica, and Trinidad and Tobago. Nation selection is grouped geographically.
 - The new historical referendum scenarios are listed in `ReferendumEventData`: Dagestan (Russia, 2007), Yakutia (Russia, 2008), Bashkortostan (Russia, 2011), Bougainville (Papua New Guinea, 2009), Palestine (Israel, 2012), Wales (UK, March 2014), Texas (USA, June 2014), Scotland (UK, July 2014), Northern Ireland (UK, November 2014), Ruthenia (Ukraine, 2008), and Quebec (Canada, 2016). Each requested scenario uses an independent 1-in-100 roll. The referendum queue and per-country roll markers are persisted so adding another multiplayer profile does not erase already-scheduled events.
 - The referendum result combines a local-resident share and a rest-of-country citizen share at equal weight. Players whose profile nation matches the host country can vote once to support unity, support independence, or abstain. A player's choice adjusts the corresponding side of the simulated electorate.
-- In multiplayer, active player nations other than the current domestic roster receive generated international headlines about simulated election results, laws and major world events. These are fictional in-game events, not reports of real-world news or a full independent political simulation for every foreign country.
+- In the 0.6.4 baseline, multiplayer international headlines were generated for other active player nations. Version 0.6.5 narrows cross-country delivery to player election outcomes (wins and losses); foreign party congresses and routine domestic political events are not forwarded. These are fictional in-game events, not reports of real-world news or a full independent political simulation for every foreign country.
 - Caucasus portrait pools are mixed with the supplied white male portraits for Georgia, Armenia, Azerbaijan and Russia; a small white male subset is included in Spain and Portugal. The current portrait resource directory contains 119 PNG files.
 
 ### 0.6.4 Stage 2 integration notes
@@ -125,3 +142,12 @@ A successful regional referendum records the region as independent in saved worl
 ### 0.6.4 validation boundary
 
 The pure-Java data/math tests, date schedule checks, portrait references, resource image validation, and all seven locale JSON files have been checked locally. All seven locale files currently contain the same 718 keys. A full ForgeGradle build and a Minecraft client/server smoke test still need to run in GitHub Actions or another environment with the Java 17 and Forge 47.2.0 dependencies available.
+
+
+## Update 0.6.5 validation boundary
+
+The current 0.6.5 source keeps separate `WorldCalendar` saved data per nation. Candidate registration, voting, public directory views, parliamentary scheduling, domestic notifications, and campaign actions are checked against that nation's calendar. A player-owned party is keyed by owner UUID so two players selecting the same party name/token do not collapse into one entry. The Elections menu can show active foreign elections in read-only spectator mode. Each player's government-system preference remains in their own profile.
+
+The third New Life setup stage stores the country-level NPC policy (keep or disable NPC parties). When a player moves to another country, their party, candidate history and old election references are removed from the previous country's active political life. If no active players remain in the old country, its political life is reset for the next new life. Foreign news entries are journal-only and cover player election wins/losses; no foreign party-congress notifications are sent.
+
+The calendar-rate arithmetic supports pause and x1–x5; x4/x5 are not silently clamped to x3. Automated checks include the country/nation, portrait, election schedule, parliamentary math, referendum, profile migration and calendar-rate test suites. This source archive has not yet been fully verified by a successful ForgeGradle build or an in-game multiplayer smoke test.

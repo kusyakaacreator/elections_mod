@@ -136,7 +136,8 @@ public class NewsScreen extends Screen {
     private Component resolveArgument(String value) {
         if (value.startsWith("party.elections_mod.") || value.startsWith("region.elections_mod.")
                 || value.startsWith("office.elections_mod.") || value.startsWith("nation.elections_mod.")
-                || value.startsWith("publicity.elections_mod.") || value.startsWith("news.world.")) {
+                || value.startsWith("publicity.elections_mod.") || value.startsWith("news.world.")
+                || value.startsWith("party_formation.elections_mod.name.")) {
             return Component.translatable(value);
         }
         if (value.startsWith("dynamic_party:")) return partyName(findParty(value));

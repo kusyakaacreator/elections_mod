@@ -36,6 +36,8 @@ public class CharacterCreatorScreen extends Screen {
     private Button governmentSystemButton;
     private Button birthdayDayButton;
     private Button birthdayMonthButton;
+    private Button npcModeButton;
+    private boolean npcsEnabled = ClientEvents.npcsEnabled;
     private String portraitId = "man30_40";
     private String generatedPartyToken = "";
     private String generatedPartyText = "";
@@ -81,7 +83,7 @@ public class CharacterCreatorScreen extends Screen {
         contentTop = panelTop + 51;
         confirmHeight = Math.min(28, Math.max(18, windowHeight / 10));
         confirmY = panelBottom - confirmHeight - 8;
-        rowHeight = Math.min(25, Math.max(14, (confirmY - contentTop - 33) / 6));
+        rowHeight = Math.min(25, Math.max(13, (confirmY - contentTop - 33) / 7));
         rowStep = rowHeight + 5;
         campaignControlWidth = campaignWidth;
         ensurePortrait();
@@ -164,6 +166,10 @@ public class CharacterCreatorScreen extends Screen {
             birthdayDay = Math.min(birthdayDay, BirthdayCalendar.daysInMonth(birthdayMonth));
             setGeneratedParty(); refreshButtons();
         }).bounds(right, contentTop + rowStep * 5, randomizeWidth, rowHeight).build());
+        npcModeButton = addRenderableWidget(Button.builder(npcModeLabel(), b -> {
+            npcsEnabled = !npcsEnabled;
+            b.setMessage(npcModeLabel());
+        }).bounds(right, contentTop + rowStep * 6, campaignControlWidth, rowHeight).build());
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.confirm"), b -> submit())
                 .bounds(width / 2 - Math.min(150, innerWidth / 2), confirmY,
                         Math.min(300, innerWidth), confirmHeight).build());
@@ -244,6 +250,11 @@ public class CharacterCreatorScreen extends Screen {
                 Component.translatable("government.elections_mod." + governmentSystem));
     }
 
+    private Component npcModeLabel() {
+        return Component.translatable("button.elections_mod.npc_mode",
+                Component.translatable(npcsEnabled ? "npc.elections_mod.keep" : "npc.elections_mod.disable"));
+    }
+
     private String generatedParty(String token) {
         String[] parts = token.split(":");
         String ideology = parts[1];
@@ -263,7 +274,8 @@ public class CharacterCreatorScreen extends Screen {
         String party = partyName.getValue().equals(generatedPartyText) ? generatedPartyToken : partyName.getValue();
         ModNetwork.sendToServer(new ModNetwork.SetupC2SPacket(nation.name(), gender.name(),
                 PoliticalData.names(nation, gender).get(nameIndex), PoliticalData.surnames(nation, gender).get(surnameIndex),
-                age, birthdayDay, birthdayMonth, PoliticalData.ideologies(nation).get(ideologyIndex), party, governmentSystem, portraitId, !returnToStart));
+                age, birthdayDay, birthdayMonth, PoliticalData.ideologies(nation).get(ideologyIndex), party,
+                governmentSystem, portraitId, npcsEnabled, !returnToStart));
         minecraft.setScreen(null);
     }
 

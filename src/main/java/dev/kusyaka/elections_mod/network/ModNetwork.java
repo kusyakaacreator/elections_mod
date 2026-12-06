@@ -68,6 +68,21 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(ElectionMenuActionC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ElectionMenuActionC2SPacket::encode).decoder(ElectionMenuActionC2SPacket::new)
                 .consumerMainThread(ElectionMenuActionC2SPacket::handle).add();
+        CHANNEL.messageBuilder(WatchElectionsC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> {}).decoder(b -> new WatchElectionsC2SPacket())
+                .consumerMainThread(WatchElectionsC2SPacket::handle).add();
+        CHANNEL.messageBuilder(WatchElectionC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(WatchElectionC2SPacket::encode).decoder(WatchElectionC2SPacket::new)
+                .consumerMainThread(WatchElectionC2SPacket::handle).add();
+        CHANNEL.messageBuilder(StopWatchingElectionC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> {}).decoder(b -> new StopWatchingElectionC2SPacket())
+                .consumerMainThread(StopWatchingElectionC2SPacket::handle).add();
+        CHANNEL.messageBuilder(ElectionWatchListS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ElectionWatchListS2CPacket::encode).decoder(ElectionWatchListS2CPacket::new)
+                .consumerMainThread(ElectionWatchListS2CPacket::handle).add();
+        CHANNEL.messageBuilder(SpectatorElectionS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SpectatorElectionS2CPacket::encode).decoder(SpectatorElectionS2CPacket::new)
+                .consumerMainThread(SpectatorElectionS2CPacket::handle).add();
         CHANNEL.messageBuilder(OpenRatingS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {}).decoder(b -> new OpenRatingS2CPacket()).consumerMainThread(OpenRatingS2CPacket::handle).add();
         CHANNEL.messageBuilder(OpenNewsS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
@@ -126,17 +141,18 @@ public final class ModNetwork {
 
     public record SetupC2SPacket(String nation, String gender, String given, String family, int age,
                                  int birthdayDay, int birthdayMonth, String ideology, String party,
-                                 String governmentSystem, String portrait, boolean newLife) {
+                                 String governmentSystem, String portrait, boolean npcsEnabled, boolean newLife) {
         public SetupC2SPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(40), buffer.readUtf(8), buffer.readUtf(64), buffer.readUtf(64), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(64), buffer.readUtf(64),
-                    buffer.readUtf(32), buffer.readUtf(48), buffer.readBoolean());
+                    buffer.readUtf(32), buffer.readUtf(48), buffer.readBoolean(), buffer.readBoolean());
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeUtf(nation, 40); buffer.writeUtf(gender, 8); buffer.writeUtf(given, 64);
             buffer.writeUtf(family, 64); buffer.writeVarInt(age); buffer.writeVarInt(birthdayDay);
             buffer.writeVarInt(birthdayMonth); buffer.writeUtf(ideology, 64);
-            buffer.writeUtf(party, 64); buffer.writeUtf(governmentSystem, 32); buffer.writeUtf(portrait, 48); buffer.writeBoolean(newLife);
+            buffer.writeUtf(party, 64); buffer.writeUtf(governmentSystem, 32); buffer.writeUtf(portrait, 48);
+            buffer.writeBoolean(npcsEnabled); buffer.writeBoolean(newLife);
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
@@ -148,7 +164,8 @@ public final class ModNetwork {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("message.elections_mod.invalid_setup"));
                 return;
             }
-            WorldCalendar calendar = WorldCalendar.get(player.level());
+            WorldCalendar previousCalendar = WorldCalendar.getForPlayer(player);
+            WorldCalendar calendar = WorldCalendar.get(player.level(), parsedNation.name());
             if (!calendar.isSelectableNation(parsedNation)) {
                 // Do not trust the client nation picker: locked autonomies must remain unplayable
                 // until their independence is recorded in the authoritative world save.
@@ -187,14 +204,18 @@ public final class ModNetwork {
             profile.putInt("age", age);
             profile.putInt("birthdayDay", birthdayDay);
             profile.putInt("birthdayMonth", birthdayMonth);
-            profile.putString("nextBirthday", BirthdayCalendar.nextBirthday(WorldCalendar.get(player.level()).currentDate(),
+            profile.putString("nextBirthday", BirthdayCalendar.nextBirthday(calendar.currentDate(),
                     birthdayDay, birthdayMonth).toString());
             profile.putString("portrait", portrait);
             profile.putInt("rating", 50);
             profile.putString("ideology", ideology);
             profile.putString("party", safeParty);
             profile.putString("governmentSystem", governmentSystem);
+            profile.putBoolean("npcsEnabled", npcsEnabled);
             profile.putBoolean("complete", true);
+            if (previousCalendar != calendar) {
+                previousCalendar.removePlayerProfileForCountryMove(player.getUUID());
+            }
             player.getPersistentData().put("elections_mod_profile", profile.copy());
             calendar.setPlayerProfile(player.getUUID(), profile, newLife);
             CompoundTag canonicalProfile = calendar.playerProfile(player.getUUID());
@@ -212,7 +233,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(speed); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null && speed >= 0 && speed <= 3) WorldCalendar.get(player.level()).setSpeed(speed, player.getServer());
+            if (player != null && speed >= 0 && speed <= 5) WorldCalendar.getForPlayer(player).setSpeed(speed, player.getServer());
         }
     }
 
@@ -226,7 +247,7 @@ public final class ModNetwork {
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
             if (player != null && seats >= 40 && seats <= 650) {
-                WorldCalendar.get(player.level()).setParliamentSeats(seats, player.getServer());
+                WorldCalendar.getForPlayer(player).setParliamentSeats(seats, player.getServer());
                 player.sendSystemMessage(Component.translatable("message.elections_mod.parliament_seats_saved", seats));
             }
         }
@@ -239,7 +260,7 @@ public final class ModNetwork {
     public record SetParliamentColorC2SPacket() {
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null) WorldCalendar.get(player.level()).cyclePlayerParliamentColor(player);
+            if (player != null) WorldCalendar.getForPlayer(player).cyclePlayerParliamentColor(player);
         }
     }
 
@@ -252,7 +273,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(accept); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null) WorldCalendar.get(player.level()).resolveElectionChallenge(player, accept);
+            if (player != null) WorldCalendar.getForPlayer(player).resolveElectionChallenge(player, accept);
         }
     }
 
@@ -263,8 +284,31 @@ public final class ModNetwork {
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
             if (player != null && action >= 0 && action <= 3) {
-                WorldCalendar.get(player.level()).handleElectionMenuAction(player, action);
+                WorldCalendar.getForPlayer(player).handleElectionMenuAction(player, action);
             }
+        }
+    }
+
+    public record WatchElectionsC2SPacket() {
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null) WorldCalendar.getForPlayer(player).sendElectionWatchList(player);
+        }
+    }
+
+    public record WatchElectionC2SPacket(String targetNation) {
+        public WatchElectionC2SPacket(FriendlyByteBuf buffer) { this(buffer.readUtf(48)); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeUtf(targetNation == null ? "" : targetNation, 48); }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null) WorldCalendar.getForPlayer(player).watchElectionOfNation(player, targetNation);
+        }
+    }
+
+    public record StopWatchingElectionC2SPacket() {
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null) WorldCalendar.stopWatching(player);
         }
     }
 
@@ -273,7 +317,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeUUID(candidateId); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null) WorldCalendar.get(player.level()).castVote(player, candidateId);
+            if (player != null) WorldCalendar.getForPlayer(player).castVote(player, candidateId);
         }
     }
 
@@ -282,7 +326,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(campaign); buffer.writeVarInt(selection); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null) WorldCalendar.get(player.level()).submitDecision(player, campaign, selection);
+            if (player != null) WorldCalendar.getForPlayer(player).submitDecision(player, campaign, selection);
         }
     }
 
@@ -303,7 +347,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(choice); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null) WorldCalendar.get(player.level()).submitReferendumVote(player, choice);
+            if (player != null) WorldCalendar.getForPlayer(player).submitReferendumVote(player, choice);
         }
     }
 
@@ -320,7 +364,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(candidateIndex); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null) WorldCalendar.get(player.level()).submitAutonomyInfluence(player, candidateIndex);
+            if (player != null) WorldCalendar.getForPlayer(player).submitAutonomyInfluence(player, candidateIndex);
         }
     }
 
@@ -329,7 +373,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeUtf(region, 32); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null) WorldCalendar.get(player.level()).switchToIndependentRegion(player, region);
+            if (player != null) WorldCalendar.getForPlayer(player).switchToIndependentRegion(player, region);
         }
     }
 
@@ -437,6 +481,82 @@ public final class ModNetwork {
         }
     }
 
+    public record ElectionWatchEntry(UUID playerId, String playerName, String nation,
+                                     String status, String nextElectionDate) {}
+
+    public record ElectionWatchListS2CPacket(List<ElectionWatchEntry> entries) {
+        public ElectionWatchListS2CPacket(FriendlyByteBuf buffer) {
+            this(readEntries(buffer));
+        }
+        private static List<ElectionWatchEntry> readEntries(FriendlyByteBuf buffer) {
+            int count = buffer.readVarInt();
+            if (count < 0 || count > 64) throw new IllegalArgumentException("Invalid election watch list size: " + count);
+            List<ElectionWatchEntry> result = new ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                result.add(new ElectionWatchEntry(buffer.readUUID(), buffer.readUtf(65), buffer.readUtf(48),
+                        buffer.readUtf(16), buffer.readUtf(16)));
+            }
+            return result;
+        }
+        public void encode(FriendlyByteBuf buffer) {
+            buffer.writeVarInt(entries.size());
+            for (ElectionWatchEntry entry : entries) {
+                buffer.writeUUID(entry.playerId());
+                buffer.writeUtf(entry.playerName(), 65);
+                buffer.writeUtf(entry.nation(), 48);
+                buffer.writeUtf(entry.status(), 16);
+                buffer.writeUtf(entry.nextElectionDate(), 16);
+            }
+        }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            dev.kusyaka.elections_mod.client.ClientEvents.requestElectionWatchList(entries);
+        }
+    }
+
+    public record SpectatorElectionS2CPacket(String nation, String date, boolean active,
+                                              boolean secondRound, int ticks, String officeRole,
+                                              boolean openScreen, List<CandidateState> candidates) {
+        public SpectatorElectionS2CPacket(FriendlyByteBuf buffer) {
+            this(buffer.readUtf(48), buffer.readUtf(16), buffer.readBoolean(), buffer.readBoolean(),
+                    buffer.readVarInt(), buffer.readUtf(32), buffer.readBoolean(), readCandidates(buffer));
+        }
+        private static List<CandidateState> readCandidates(FriendlyByteBuf buffer) {
+            int count = buffer.readVarInt();
+            if (count < 0 || count > 32) throw new IllegalArgumentException("Invalid spectator candidate count: " + count);
+            List<CandidateState> result = new ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                result.add(new CandidateState(buffer.readUUID(), buffer.readUtf(65), buffer.readUtf(64),
+                        buffer.readUtf(64), buffer.readBoolean(), buffer.readVarInt(), buffer.readFloat(),
+                        buffer.readBoolean(), buffer.readUtf(48)));
+            }
+            return result;
+        }
+        public void encode(FriendlyByteBuf buffer) {
+            buffer.writeUtf(nation, 48);
+            buffer.writeUtf(date, 16);
+            buffer.writeBoolean(active);
+            buffer.writeBoolean(secondRound);
+            buffer.writeVarInt(ticks);
+            buffer.writeUtf(officeRole, 32);
+            buffer.writeBoolean(openScreen);
+            buffer.writeVarInt(candidates.size());
+            for (CandidateState candidate : candidates) {
+                buffer.writeUUID(candidate.id());
+                buffer.writeUtf(candidate.name(), 65);
+                buffer.writeUtf(candidate.ideology(), 64);
+                buffer.writeUtf(candidate.party(), 64);
+                buffer.writeBoolean(candidate.female());
+                buffer.writeVarInt(candidate.age());
+                buffer.writeFloat((float) candidate.support());
+                buffer.writeBoolean(candidate.player());
+                buffer.writeUtf(candidate.portrait(), 48);
+            }
+        }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            dev.kusyaka.elections_mod.client.ClientEvents.updateSpectatorElection(this);
+        }
+    }
+
     public record OpenElectionChallengeS2CPacket(String opponent, int opponentSupport, int playerSupport) {
         public OpenElectionChallengeS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(65), buffer.readVarInt(), buffer.readVarInt());
@@ -519,7 +639,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(enabled); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null) WorldCalendar.get(player.level()).setNewsNotifications(player, enabled);
+            if (player != null) WorldCalendar.getForPlayer(player).setNewsNotifications(player, enabled);
         }
     }
 
@@ -552,7 +672,7 @@ public final class ModNetwork {
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null) WorldCalendar.get(player.level()).setPublicityAction(player, campaign, actionIndex);
+            if (player != null) WorldCalendar.getForPlayer(player).setPublicityAction(player, campaign, actionIndex);
         }
     }
     /** action: 0 toggle opposition, 1 propose coalition, 2 leave coalition, 3 change opposition target. */
@@ -567,7 +687,7 @@ public final class ModNetwork {
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
             if (player != null && action >= 0 && action <= 3) {
-                WorldCalendar.get(player.level()).performPoliticalAction(player, action, targetPartyId);
+                WorldCalendar.getForPlayer(player).performPoliticalAction(player, action, targetPartyId);
             }
         }
     }
@@ -609,23 +729,24 @@ public final class ModNetwork {
                                      boolean playerHoldsOffice, boolean hasVoted,
                                      String officeRole, String playerName, int playerAge, boolean playerFemale, int rating,
                                      int parliamentSeats, String playerPortrait, String playerIdeology, String playerParty,
-                                     boolean yugoslaviaSplit, List<CandidateState> candidates) {
+                                     boolean yugoslaviaSplit, boolean npcsEnabled, List<CandidateState> candidates) {
         public WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
                                   Iterable<WorldCalendar.Candidate> candidates, String nextElectionDate,
                                   long daysUntilElection, int electionInviteTicks, boolean playerHoldsOffice, boolean hasVoted, String officeRole,
                                   String playerName, int playerAge, boolean playerFemale, int rating, int parliamentSeats,
-                                  String playerPortrait, String playerIdeology, String playerParty, boolean yugoslaviaSplit) {
+                                  String playerPortrait, String playerIdeology, String playerParty, boolean yugoslaviaSplit, boolean npcsEnabled) {
             this(date, speed, active, secondRound, ticks, nextElectionDate, daysUntilElection, electionInviteTicks,
                     playerHoldsOffice, hasVoted, officeRole, playerName, playerAge, playerFemale, rating,
                     parliamentSeats, playerPortrait == null ? "" : playerPortrait,
                     playerIdeology == null ? "" : playerIdeology, playerParty == null ? "" : playerParty,
-                    yugoslaviaSplit, convertCandidates(candidates));
+                    yugoslaviaSplit, npcsEnabled, convertCandidates(candidates));
         }
         public WorldSyncS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(16), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(),
                     buffer.readUtf(16), buffer.readVarLong(), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readUtf(32),
                     buffer.readUtf(65), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(),
-                    buffer.readVarInt(), buffer.readUtf(48), buffer.readUtf(64), buffer.readUtf(128), buffer.readBoolean(), readCandidates(buffer));
+                    buffer.readVarInt(), buffer.readUtf(48), buffer.readUtf(64), buffer.readUtf(128), buffer.readBoolean(),
+                    buffer.readBoolean(), readCandidates(buffer));
         }
         private static List<CandidateState> readCandidates(FriendlyByteBuf buffer) {
             int count = buffer.readVarInt();
@@ -650,6 +771,7 @@ public final class ModNetwork {
             buffer.writeVarInt(rating); buffer.writeVarInt(parliamentSeats); buffer.writeUtf(playerPortrait, 48);
             buffer.writeUtf(playerIdeology, 64); buffer.writeUtf(playerParty, 128);
             buffer.writeBoolean(yugoslaviaSplit);
+            buffer.writeBoolean(npcsEnabled);
             buffer.writeVarInt(candidates.size());
             candidates.forEach(c -> {
                 buffer.writeUUID(c.id()); buffer.writeUtf(c.name(), 65); buffer.writeUtf(c.ideology(), 64); buffer.writeUtf(c.party(), 64);

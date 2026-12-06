@@ -75,9 +75,12 @@ public class ElectionScreen extends Screen {
                 g.fill(panelLeft + 10, y + rowHeight - 1, panelLeft + panelWidth - 10, y + rowHeight, 0x553F5668);
             }
         }
-        g.drawCenteredString(font, Component.translatable(ClientEvents.hasVoted
-                ? "election.elections_mod.voted" : "election.elections_mod.vote_hint"),
-                width / 2, panelTop + panelHeight - 13, 0xFF97ADB8);
+        Component footer = ClientEvents.spectatingElection
+                ? Component.translatable("election.elections_mod.spectating",
+                    Component.translatable("nation.elections_mod." + ClientEvents.spectatorNation.toLowerCase(java.util.Locale.ROOT)))
+                : Component.translatable(ClientEvents.hasVoted
+                    ? "election.elections_mod.voted" : "election.elections_mod.vote_hint");
+        g.drawCenteredString(font, footer, width / 2, panelTop + panelHeight - 13, 0xFF97ADB8);
     }
 
     @Override
@@ -89,7 +92,7 @@ public class ElectionScreen extends Screen {
         int rows = Math.min(6, ClientEvents.candidates.size());
         int rowHeight = rows == 0 ? 0 : Math.max(1, (panelHeight - 58) / rows);
         int index = rowHeight == 0 ? -1 : (int)(mouseY - panelTop - 36) / rowHeight;
-        if (button == 0 && ClientEvents.electionActive && !ClientEvents.hasVoted
+        if (button == 0 && ClientEvents.electionActive && !ClientEvents.spectatingElection && !ClientEvents.hasVoted
                 && mouseX >= panelLeft && mouseX < panelLeft + panelWidth
                 && mouseY >= panelTop + 36 && index >= 0 && index < rows
                 && index + scrollOffset < ClientEvents.candidates.size()) {
@@ -108,6 +111,16 @@ public class ElectionScreen extends Screen {
 
     private Component partyComponent(String party) {
         return ClientEvents.partyDisplayName(party);
+    }
+
+    @Override
+    public void onClose() {
+        if (ClientEvents.spectatingElection) {
+            ModNetwork.sendToServer(new ModNetwork.StopWatchingElectionC2SPacket());
+            ClientEvents.spectatingElection = false;
+            ClientEvents.spectatorNation = "";
+        }
+        super.onClose();
     }
 
     @Override

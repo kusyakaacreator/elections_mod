@@ -16,7 +16,7 @@ public class NewsItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-            WorldCalendar.get(level).openNewsJournal(serverPlayer);
+            WorldCalendar.getForPlayer(serverPlayer).openNewsJournal(serverPlayer);
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }

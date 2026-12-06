@@ -18,9 +18,9 @@ public class PartiesItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-            WorldCalendar calendar = WorldCalendar.get(level);
+            WorldCalendar calendar = WorldCalendar.getForPlayer(serverPlayer);
             calendar.ensurePoliticalRoster(serverPlayer);
-            ModNetwork.sendToPlayer(serverPlayer, new ModNetwork.OpenPartiesS2CPacket(calendar.partyDirectory()));
+            ModNetwork.sendToPlayer(serverPlayer, new ModNetwork.OpenPartiesS2CPacket(calendar.partyDirectory(serverPlayer.getUUID())));
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }
