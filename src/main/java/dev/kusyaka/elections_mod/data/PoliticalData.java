@@ -27,6 +27,7 @@ public final class PoliticalData {
         LATVIA, LITHUANIA, ESTONIA,
         ECUADOR, HONDURAS, TUNISIA, ALGERIA, NICARAGUA, BELIZE, COSTA_RICA, EL_SALVADOR,
         SOUTH_KOREA, PHILIPPINES, PAPUA_NEW_GUINEA, BARBADOS, DOMINICA, TRINIDAD_AND_TOBAGO,
+        BOTSWANA, SOUTH_AFRICA, TANZANIA, NIGERIA, ETHIOPIA, GUINEA, ZAMBIA, BENIN, NIGER, CHAD, GAMBIA, NAMIBIA,
         // Kept for old saves; no longer shown in the nation selector.
         BALTIC_STATES,
         // Breakaway republics: hidden from the picker until the corresponding autonomy becomes independent.
@@ -62,18 +63,36 @@ public final class PoliticalData {
         return nation != null && selectableNations(yugoslaviaSplit, independentRegions).contains(nation);
     }
 
+
     public static List<String> names(Nation nation, Gender gender) {
-        if (nation == Nation.CRIMEA) return names(Nation.UKRAINE, gender);
-        if (nation == Nation.GAGAUZIA) return names(Nation.MOLDOVA, gender);
-        if (nation == Nation.VOJVODINA) return names(Nation.SERBIA, gender);
-        if (nation == Nation.BELARUS) return append(names(Nation.RUSSIA, gender), gender == Gender.MALE
+        if (AfricanNameData.supports(nation)) return AfricanNameData.names(nation, gender);
+        List<String> result = baseNames(nation, gender);
+        result = append(result, SupplementalNameData.extraNames(nation, gender));
+        result = append(result, JewishNameData.names(nation, gender));
+        if (nation == Nation.RUSSIA) result = append(result, RussianMountainNameData.names(gender));
+        return result;
+    }
+
+    public static List<String> surnames(Nation nation, Gender gender) {
+        if (AfricanNameData.supports(nation)) return AfricanNameData.surnames(nation);
+        List<String> result = append(baseSurnames(nation, gender), SupplementalNameData.extraSurnames(nation));
+        result = append(result, JewishNameData.surnames(nation));
+        if (nation == Nation.RUSSIA) result = append(result, RussianMountainNameData.surnames(gender));
+        return result;
+    }
+
+    private static List<String> baseNames(Nation nation, Gender gender) {
+        if (nation == Nation.CRIMEA) return baseNames(Nation.UKRAINE, gender);
+        if (nation == Nation.GAGAUZIA) return baseNames(Nation.MOLDOVA, gender);
+        if (nation == Nation.VOJVODINA) return baseNames(Nation.SERBIA, gender);
+        if (nation == Nation.BELARUS) return append(baseNames(Nation.RUSSIA, gender), gender == Gender.MALE
                 ? List.of("Аляксандр", "Алесь", "Андрэй", "Арцём", "Барыс", "Вадзім", "Валерый", "Віктар", "Дзмітрый", "Ігар")
                 : List.of("Алена", "Анастасія", "Вольга", "Ганна", "Кацярына", "Ірына", "Ларыса", "Людміла", "Марыя", "Наталля"));
-        if (nation == Nation.UKRAINE) return append(names(Nation.RUSSIA, gender), gender == Gender.MALE
+        if (nation == Nation.UKRAINE) return append(baseNames(Nation.RUSSIA, gender), gender == Gender.MALE
                 ? List.of("Андрій", "Богдан", "Володимир", "Віталій", "Дмитро", "Іван", "Ігор", "Максим", "Михайло", "Олександр", "Мирослав")
                 : List.of("Анастасія", "Валентина", "Ганна", "Дарина", "Катерина", "Леся", "Людмила", "Марія", "Наталія", "Оксана", "Зоряна", "Соломія"));
-        if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return names(Nation.USA, gender);
-        if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return names(Nation.FRANCE, gender);
+        if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return baseNames(Nation.USA, gender);
+        if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return baseNames(Nation.FRANCE, gender);
         if (nation != Nation.RUSSIA && nation != Nation.USA && nation != Nation.FRANCE) return NationNameData.names(nation, gender);
         if (nation == Nation.RUSSIA && gender == Gender.MALE) return List.of(
                 "Александр", "Дмитрий", "Сергей", "Андрей", "Алексей", "Максим", "Иван", "Артём", "Михаил", "Николай",
@@ -109,18 +128,18 @@ public final class PoliticalData {
                 "Evelyn", "Abigail", "Caroline", "Joan", "Eleanor");
     }
 
-    public static List<String> surnames(Nation nation, Gender gender) {
-        if (nation == Nation.CRIMEA) return surnames(Nation.UKRAINE, gender);
-        if (nation == Nation.GAGAUZIA) return surnames(Nation.MOLDOVA, gender);
-        if (nation == Nation.VOJVODINA) return surnames(Nation.SERBIA, gender);
-        if (nation == Nation.BELARUS) return append(surnames(Nation.RUSSIA, gender), gender == Gender.MALE
+    private static List<String> baseSurnames(Nation nation, Gender gender) {
+        if (nation == Nation.CRIMEA) return baseSurnames(Nation.UKRAINE, gender);
+        if (nation == Nation.GAGAUZIA) return baseSurnames(Nation.MOLDOVA, gender);
+        if (nation == Nation.VOJVODINA) return baseSurnames(Nation.SERBIA, gender);
+        if (nation == Nation.BELARUS) return append(baseSurnames(Nation.RUSSIA, gender), gender == Gender.MALE
                 ? List.of("Іваноў", "Каваленка", "Сідарэнка", "Краўчанка", "Ганчар", "Бяляеў", "Казлоў", "Мельнік", "Пятроў", "Мароз", "Жукоўскі", "Савіцкі", "Бандарэнка", "Лук'янаў", "Кісялёў", "Навіцкі", "Раманоўскі", "Шаўчэнка", "Ярмоленка", "Кавальчук")
                 : List.of("Іванова", "Каваленка", "Сідарэнка", "Краўчанка", "Ганчар", "Бяляева", "Казлова", "Мельнік", "Пятрова", "Мароз", "Жукоўская", "Савіцкая", "Бандарэнка", "Лук'янава", "Кісялёва", "Навіцкая", "Раманоўская", "Шаўчэнка", "Ярмоленка", "Кавальчук"));
-        if (nation == Nation.UKRAINE) return append(surnames(Nation.RUSSIA, gender), List.of(
+        if (nation == Nation.UKRAINE) return append(baseSurnames(Nation.RUSSIA, gender), List.of(
                 "Шевченко", "Коваленко", "Бондаренко", "Бойко", "Ткаченко", "Кравченко", "Мельник", "Ковальчук", "Поліщук", "Мороз",
                 "Савченко", "Петренко", "Гриценко", "Лисенко", "Романюк", "Олійник", "Павлюк", "Козак", "Сидоренко", "Мазур"));
-        if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return surnames(Nation.USA, gender);
-        if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return surnames(Nation.FRANCE, gender);
+        if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return baseSurnames(Nation.USA, gender);
+        if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return baseSurnames(Nation.FRANCE, gender);
         if (nation != Nation.RUSSIA && nation != Nation.USA && nation != Nation.FRANCE) return NationNameData.surnames(nation, gender);
         if (nation == Nation.RUSSIA && gender == Gender.MALE) return List.of(
                 "Волков", "Морозов", "Соколов", "Лебедев", "Козлов", "Новиков", "Петров", "Смирнов", "Кузнецов", "Попов",
@@ -226,8 +245,20 @@ public final class PoliticalData {
     }
 
     public static String randomName(Nation nation, Gender gender, Random random) {
+        if (nation == Nation.RUSSIA && random.nextInt(100) < 12) {
+            List<String> given = RussianMountainNameData.names(gender);
+            List<String> family = RussianMountainNameData.surnames(gender);
+            return given.get(random.nextInt(given.size())) + " " + family.get(random.nextInt(family.size()));
+        }
+        if (JewishNameData.supports(nation) && random.nextInt(100) < 7) {
+            List<String> given = JewishNameData.names(nation, gender);
+            List<String> family = JewishNameData.surnames(nation);
+            return given.get(random.nextInt(given.size())) + " " + family.get(random.nextInt(family.size()));
+        }
         List<String> givenNames = names(nation, gender);
         List<String> familyNames = surnames(nation, gender);
         return givenNames.get(random.nextInt(givenNames.size())) + " " + familyNames.get(random.nextInt(familyNames.size()));
     }
+
+
 }

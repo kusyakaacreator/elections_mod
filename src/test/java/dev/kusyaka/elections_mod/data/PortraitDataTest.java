@@ -91,10 +91,16 @@ public final class PortraitDataTest {
                 "Valid selected portrait should pass validation");
         check(!PortraitData.isAllowed(PoliticalData.Nation.GERMANY, PoliticalData.Gender.FEMALE, 36, "man_usa"),
                 "Portrait from another gender/nation pool should be rejected");
+        check(PortraitData.available(PoliticalData.Nation.BOTSWANA, PoliticalData.Gender.MALE, 35).contains("skin5_african_male30_40_01"),
+                "African male portrait pack must be used for African nations");
+        check(PortraitData.available(PoliticalData.Nation.RUSSIA, PoliticalData.Gender.MALE, 35).contains("skin5_russia_male30_40"),
+                "Russian-specific new portrait must be available");
+        check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 35).contains("skin5_postwar_30_50_01"),
+                "Post-war portraits must not be available to player characters");
         java.nio.file.Path portraitDir = java.nio.file.Path.of("src/main/resources/assets/elections_mod/textures/gui/portraits");
         for (PoliticalData.Nation nation : PoliticalData.Nation.values()) {
             for (PoliticalData.Gender gender : PoliticalData.Gender.values()) {
-                for (int age : new int[]{35, 65}) {
+                for (int age : new int[]{35, 45, 65}) {
                     for (String id : PortraitData.available(nation, gender, age)) {
                         if (!java.nio.file.Files.isRegularFile(portraitDir.resolve(id + ".png")))
                             throw new AssertionError("Missing portrait texture for " + nation + " / " + gender + " / " + age + ": " + id);

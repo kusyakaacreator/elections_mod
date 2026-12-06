@@ -18,7 +18,6 @@ public final class NationSelectionScreen extends Screen {
 
     private final CharacterCreatorScreen parent;
     private final PoliticalData.Nation selected;
-    private final List<FlagSlot> flagSlots = new ArrayList<>();
     private final List<Button> regionButtons = new ArrayList<>();
     private String selectedRegion;
     private int gridLeft;
@@ -33,8 +32,6 @@ public final class NationSelectionScreen extends Screen {
     private int scrollRows;
     private int maximumScrollRows;
 
-    private record FlagSlot(PoliticalData.Nation nation, int x, int y) {}
-
     public NationSelectionScreen(CharacterCreatorScreen parent, PoliticalData.Nation selected) {
         super(Component.translatable("screen.elections_mod.nation_select"));
         this.parent = parent;
@@ -44,7 +41,6 @@ public final class NationSelectionScreen extends Screen {
 
     @Override
     protected void init() {
-        flagSlots.clear();
         regionButtons.clear();
         int sideLeft = 14;
         int sideWidth = Math.min(142, Math.max(108, width / 5));
@@ -88,12 +84,11 @@ public final class NationSelectionScreen extends Screen {
             int column = local % columns;
             int x = gridLeft + column * (columnWidth + columnGapUsed);
             int y = gridTop + row * (rowHeight + rowGap);
-            Component label = Component.literal("    ").append(Component.translatable("nation.elections_mod." + nation.name().toLowerCase(java.util.Locale.ROOT)));
+            Component label = Component.translatable("nation.elections_mod." + nation.name().toLowerCase(java.util.Locale.ROOT));
             addRenderableWidget(Button.builder(label, b -> {
                 parent.selectNation(nation);
                 minecraft.setScreen(parent);
             }).bounds(x, y, columnWidth, rowHeight).build());
-            flagSlots.add(new FlagSlot(nation, x + 4, y + Math.max(2, (rowHeight - 12) / 2)));
         }
 
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.back"), b -> minecraft.setScreen(parent))
@@ -122,9 +117,6 @@ public final class NationSelectionScreen extends Screen {
         graphics.drawCenteredString(font, Component.translatable("screen.elections_mod.nation_select"), width / 2, 10, 0xFFE8F4F7);
         graphics.drawCenteredString(font, Component.translatable("screen.elections_mod.nation_select_hint"), width / 2, 25, 0xFF8FB8C5);
         super.render(graphics, mouseX, mouseY, partialTick);
-        for (FlagSlot slot : flagSlots) {
-            graphics.blit(NationFlags.location(slot.nation()), slot.x(), slot.y(), 0, 0, 18, 12, 96, 64);
-        }
         graphics.drawString(font, Component.translatable("nation_region.elections_mod.title"), 18, 44, 0xFF7ED2E2, false);
         graphics.drawString(font, Component.translatable("nation_region.elections_mod.count", nationsFor(selectedRegion).size()),
                 gridLeft + 4, 44, 0xFF9FB5C0, false);

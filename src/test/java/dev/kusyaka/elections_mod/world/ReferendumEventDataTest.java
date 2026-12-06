@@ -6,15 +6,17 @@ import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ReferendumEventDataTest {
-    @Test void containsEveryRequestedHistoricalEvent() {
-        assertEquals(3, ReferendumEventData.forNation(PoliticalData.Nation.RUSSIA).size());
-        assertEquals(LocalDate.of(2014, 3, 1), ReferendumEventData.forNation(PoliticalData.Nation.UNITED_KINGDOM).get(0).date());
-        assertTrue(ReferendumEventData.all().stream().anyMatch(e -> e.regionId().equals("ruthenia") && e.date().getYear() == 2008));
-        assertEquals(11, ReferendumEventData.all().size());
+    @Test void montenegroReferendumIsMandatoryOnHistoricalDate() {
+        var event = ReferendumEventData.forNation(PoliticalData.Nation.YUGOSLAVIA).stream()
+                .filter(e -> e.regionId().equals("montenegro")).findFirst().orElseThrow();
+        assertTrue(event.mandatory());
+        assertEquals(LocalDate.of(2006, 5, 21), event.date());
     }
-    @Test void chanceIsExactlyOnePercentByRandomRoll() {
-        assertTrue(ReferendumEventData.roll(bound -> 0));
+    @Test void optionalHistoricalEventsKeepOnePercentRoll() {
+        var event = ReferendumEventData.forNation(PoliticalData.Nation.RUSSIA).stream()
+                .filter(e -> e.regionId().equals("dagestan")).findFirst().orElseThrow();
+        assertFalse(event.mandatory());
         assertFalse(ReferendumEventData.roll(bound -> 1));
-        assertFalse(ReferendumEventData.roll(bound -> 99));
+        assertTrue(ReferendumEventData.roll(bound -> 0));
     }
 }

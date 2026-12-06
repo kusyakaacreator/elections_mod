@@ -23,5 +23,12 @@ class NationRegionsTest {
         assertEquals(NationRegions.Region.CARIBBEAN, NationRegions.forNation(PoliticalData.Nation.HAITI));
         assertEquals(NationRegions.Region.ASIA, NationRegions.forNation(PoliticalData.Nation.JAPAN));
         assertEquals(NationRegions.Region.AUTONOMIES, NationRegions.forNation(PoliticalData.Nation.CRIMEA));
+        for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.BOTSWANA,
+                PoliticalData.Nation.SOUTH_AFRICA, PoliticalData.Nation.TANZANIA, PoliticalData.Nation.NIGERIA,
+                PoliticalData.Nation.ETHIOPIA, PoliticalData.Nation.GUINEA, PoliticalData.Nation.ZAMBIA,
+                PoliticalData.Nation.BENIN, PoliticalData.Nation.NIGER, PoliticalData.Nation.CHAD,
+                PoliticalData.Nation.GAMBIA, PoliticalData.Nation.NAMIBIA}) {
+            assertEquals(NationRegions.Region.AFRICA, NationRegions.forNation(nation), nation.name());
+        }
     }
 }

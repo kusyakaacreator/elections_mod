@@ -9,7 +9,10 @@ import java.util.List;
 public final class ReferendumEventData {
     private ReferendumEventData() {}
 
-    public record Event(PoliticalData.Nation hostNation, String regionId, LocalDate date) {
+    public record Event(PoliticalData.Nation hostNation, String regionId, LocalDate date, boolean mandatory) {
+        public Event(PoliticalData.Nation hostNation, String regionId, LocalDate date) {
+            this(hostNation, regionId, date, false);
+        }
         public Event {
             if (hostNation == null || regionId == null || regionId.isBlank() || date == null) {
                 throw new IllegalArgumentException("Referendum event fields must be present");
@@ -18,6 +21,7 @@ public final class ReferendumEventData {
     }
 
     private static final List<Event> EVENTS = List.of(
+            new Event(PoliticalData.Nation.YUGOSLAVIA, "montenegro", LocalDate.of(2006, 5, 21), true),
             new Event(PoliticalData.Nation.RUSSIA, "dagestan", LocalDate.of(2007, 4, 1)),
             new Event(PoliticalData.Nation.RUSSIA, "yakutia", LocalDate.of(2008, 4, 1)),
             new Event(PoliticalData.Nation.RUSSIA, "bashkortostan", LocalDate.of(2011, 4, 1)),

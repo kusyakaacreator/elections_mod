@@ -57,6 +57,7 @@ public class ClientEvents {
     public static volatile int electionInviteTicks;
     public static volatile boolean playerHoldsOffice;
     public static volatile boolean npcsEnabled = true;
+    public static volatile boolean aiVotesEnabled = true;
     public static volatile boolean hasVoted;
     public static volatile boolean electionActive;
     public static volatile boolean secondRound;
@@ -211,6 +212,7 @@ public class ClientEvents {
         date = packet.date();
         speed = packet.speed();
         npcsEnabled = packet.npcsEnabled();
+        aiVotesEnabled = packet.aiVotesEnabled();
         playerName = packet.playerName();
         playerAge = packet.playerAge();
         rating = packet.rating();

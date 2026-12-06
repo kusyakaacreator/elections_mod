@@ -31,9 +31,33 @@ public final class PortraitData {
     private static final List<String> ASIAN_FEMALE_30_40 = List.of("asianW30_40", "asianW30_40_1");
     private static final List<String> ASIAN_FEMALE_50_70 = List.of("asianW50_70", "asianW50_70_1");
     private static final List<String> FEMALE_30_40 = List.of(
-            "woman30_40", "woman30_40_1", "woman30_40_2", "woman30_40_3", "woman30_40_4");
+            "woman30_40", "woman30_40_1", "woman30_40_2", "woman30_40_3", "woman30_40_4",
+            "skin5_female30_40_01", "skin5_female30_40_02", "skin5_female30_40_03", "skin5_female30_40_04",
+            "skin5_female30_40_05", "skin5_female30_40_06", "skin5_female30_40_07", "skin5_female30_40_08",
+            "skin5_female30_40_09", "skin5_female30_40_10", "skin5_female30_40_11", "skin5_female30_40_12",
+            "skin5_female30_40_13", "skin5_female30_40_14", "skin5_female30_40_15", "skin5_female30_40_16");
     private static final List<String> FEMALE_50_70 = List.of(
-            "woman50_70", "woman50_70_1", "woman50_70_2");
+            "woman50_70", "woman50_70_1", "woman50_70_2", "skin5_female50_70_01", "skin5_female50_70_02");
+    private static final List<String> SKIN5_MALE_30_40 = List.of(
+            "skin5_male30_40_01", "skin5_male30_40_02", "skin5_male30_40_03", "skin5_male30_40_04",
+            "skin5_male30_40_05", "skin5_male30_40_06", "skin5_male30_40_07");
+    private static final List<String> SKIN5_MALE_40_50 = List.of(
+            "skin5_male40_50_01", "skin5_male40_50_02", "skin5_male40_50_03", "skin5_male40_50_04",
+            "skin5_male40_50_05", "skin5_male40_50_06", "skin5_male40_50_07");
+    private static final List<String> SKIN5_MALE_50_70 = List.of(
+            "skin5_male50_70_01", "skin5_male50_70_02", "skin5_male50_70_03", "skin5_male50_70_04",
+            "skin5_male50_70_05", "skin5_male50_70_06", "skin5_male50_70_07", "skin5_male50_70_08",
+            "skin5_male50_70_09", "skin5_male50_70_10", "skin5_male50_70_11", "skin5_male50_70_12",
+            "skin5_male50_70_13", "skin5_male50_70_14", "skin5_male50_70_15");
+    private static final List<String> SKIN5_AFRICAN_MALE_30_40 = List.of(
+            "skin5_african_male30_40_01", "skin5_african_male30_40_02", "skin5_african_male30_40_03",
+            "skin5_african_male30_40_04", "skin5_african_male30_40_05", "skin5_african_male30_40_06",
+            "skin5_african_male30_40_07", "skin5_african_male30_40_08", "skin5_african_male30_40_09");
+    private static final List<String> SKIN5_AFRICAN_MALE_50_70 = List.of(
+            "skin5_african_male50_70_01", "skin5_african_male50_70_02", "skin5_african_male50_70_03");
+    private static final List<String> SKIN5_AFRICAN_FEMALE_30_40 = List.of(
+            "skin5_african_female30_40_01", "skin5_african_female30_40_02", "skin5_african_female30_40_03");
+    private static final List<String> SKIN5_AFRICAN_FEMALE_50_70 = List.of("skin5_african_female50_70_01");
     private static final List<String> ANGLO_MALE_30_40 = List.of("man30_40_us", "man30_40_us1", "man30_40_us2");
     private static final List<String> ANGLO_MALE_50_70 = List.of("man50_70_us");
     private static final List<String> ANGLO_FEMALE_30_40 = List.of("woman30_40_us");
@@ -63,6 +87,10 @@ public final class PortraitData {
         boolean older = age >= 50;
         // Brazil gets a mixed pool: the existing Latino set plus selected lighter Brazilian portraits.
         // Those lighter portraits are reserved from the generic pool and are not used by other nations.
+        if (isAfricanNation(nation)) {
+            if (gender == PoliticalData.Gender.MALE) return older ? SKIN5_AFRICAN_MALE_50_70 : SKIN5_AFRICAN_MALE_30_40;
+            return older ? SKIN5_AFRICAN_FEMALE_50_70 : SKIN5_AFRICAN_FEMALE_30_40;
+        }
         if (nation == PoliticalData.Nation.BRAZIL && gender == PoliticalData.Gender.MALE) {
             List<String> brazil = new ArrayList<>(older ? LATINO_MALE_50_70 : LATINO_MALE_30_40);
             brazil.addAll(older ? BRAZIL_WHITE_MALE_50_70 : BRAZIL_WHITE_MALE_30_40);
@@ -85,6 +113,11 @@ public final class PortraitData {
             if (isArab(nation)) result.addAll(older ? ARAB_MALE_50_70 : ARAB_MALE_30_40);
             else if (isAsian(nation)) result.addAll(older ? ASIAN_MALE_50_70 : ASIAN_MALE_30_40);
             else result.addAll(older ? MALE_50_70 : MALE_30_40);
+            if (!isArab(nation) && !isAsian(nation)) result.addAll(older ? SKIN5_MALE_50_70 : (age >= 40 ? SKIN5_MALE_40_50 : SKIN5_MALE_30_40));
+            if (nation == PoliticalData.Nation.RUSSIA) result.add("skin5_russia_male30_40");
+            if (nation == PoliticalData.Nation.BELARUS && older) result.add("skin5_belarus_male50_70");
+            if (nation == PoliticalData.Nation.UKRAINE) result.add(older ? "skin5_ukraine_male50_70" : "skin5_ukraine_male30_40");
+            if (nation == PoliticalData.Nation.ISRAEL && older) result.add("skin5_jewish_israel_male50_70");
             if (usesCaucasusMalePool(nation)) result.addAll(older ? CAUCASUS_MALE_50_70 : CAUCASUS_MALE_30_40);
 
             if (isAnglo(nation)) result.addAll(older ? ANGLO_MALE_50_70 : ANGLO_MALE_30_40);
@@ -147,6 +180,14 @@ public final class PortraitData {
     public static String fallback(PoliticalData.Nation nation, boolean female, int age) {
         return random(nation, female ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE,
                 age, new Random((nation.name() + female + age).hashCode()));
+    }
+
+    private static boolean isAfricanNation(PoliticalData.Nation nation) {
+        return switch (nation) {
+            case BOTSWANA, SOUTH_AFRICA, TANZANIA, NIGERIA, ETHIOPIA, GUINEA,
+                    ZAMBIA, BENIN, NIGER, CHAD, GAMBIA, NAMIBIA -> true;
+            default -> false;
+        };
     }
 
     private static boolean isCaucasus(PoliticalData.Nation nation) {

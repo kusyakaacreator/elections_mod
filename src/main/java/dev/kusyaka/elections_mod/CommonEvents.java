@@ -5,6 +5,7 @@ import dev.kusyaka.elections_mod.network.ModNetwork;
 import dev.kusyaka.elections_mod.network.ModNetwork.OpenSetupS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.WorldSyncS2CPacket;
 import dev.kusyaka.elections_mod.world.WorldCalendar;
+import dev.kusyaka.elections_mod.world.LifeProfileTransfer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -77,7 +78,7 @@ public class CommonEvents {
                 currentProfile.getInt("age"), currentProfile.getBoolean("female"),
                 calendar.rating(player.getUUID()), calendar.parliamentSeatCount(),
                 currentProfile.getString("portrait"), currentProfile.getString("ideology"),
-                currentProfile.getString("party"), calendar.yugoslaviaSplit(), calendar.npcsEnabled()));
+                currentProfile.getString("party"), calendar.yugoslaviaSplit(), calendar.npcsEnabled(), calendar.aiVotesEnabled()));
         calendar.sendParliamentState(player);
         calendar.sendReferendumIfEligible(player);
         calendar.sendAutonomyState(player, true);
@@ -113,6 +114,26 @@ public class CommonEvents {
                 .append(nationLabel)
                 .append(Component.literal("] ").withStyle(ChatFormatting.DARK_GRAY));
         event.setDisplayName(Component.empty().append(prefix).append(originalName));
+    }
+
+
+    @SubscribeEvent
+    public void onPlayerClone(PlayerEvent.Clone event) {
+        if (!event.isWasDeath()
+                || !(event.getOriginal() instanceof ServerPlayer original)
+                || !(event.getEntity() instanceof ServerPlayer replacement)) return;
+
+        CompoundTag profile = original.getPersistentData().getCompound("elections_mod_profile");
+        if (!profile.getBoolean("complete")) {
+            // Older saves may keep the canonical profile only in SavedData.
+            profile = WorldCalendar.getForPlayer(original).playerProfile(original.getUUID());
+        }
+        if (!LifeProfileTransfer.shouldRestore(profile, true)) return;
+
+        CompoundTag restored = LifeProfileTransfer.copyForRespawn(profile);
+        replacement.getPersistentData().put("elections_mod_profile", restored.copy());
+        WorldCalendar.get(replacement.level(), restored.getString("nation"))
+                .persistPlayerProfile(replacement.getUUID(), restored);
     }
 
     @SubscribeEvent

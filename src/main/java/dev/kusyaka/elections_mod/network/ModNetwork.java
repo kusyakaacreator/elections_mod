@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "18";
+    private static final String PROTOCOL = "19";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -141,18 +141,18 @@ public final class ModNetwork {
 
     public record SetupC2SPacket(String nation, String gender, String given, String family, int age,
                                  int birthdayDay, int birthdayMonth, String ideology, String party,
-                                 String governmentSystem, String portrait, boolean npcsEnabled, boolean newLife) {
+                                 String governmentSystem, String portrait, boolean npcsEnabled, boolean aiVotesEnabled, boolean newLife) {
         public SetupC2SPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(40), buffer.readUtf(8), buffer.readUtf(64), buffer.readUtf(64), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(64), buffer.readUtf(64),
-                    buffer.readUtf(32), buffer.readUtf(48), buffer.readBoolean(), buffer.readBoolean());
+                    buffer.readUtf(32), buffer.readUtf(48), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean());
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeUtf(nation, 40); buffer.writeUtf(gender, 8); buffer.writeUtf(given, 64);
             buffer.writeUtf(family, 64); buffer.writeVarInt(age); buffer.writeVarInt(birthdayDay);
             buffer.writeVarInt(birthdayMonth); buffer.writeUtf(ideology, 64);
             buffer.writeUtf(party, 64); buffer.writeUtf(governmentSystem, 32); buffer.writeUtf(portrait, 48);
-            buffer.writeBoolean(npcsEnabled); buffer.writeBoolean(newLife);
+            buffer.writeBoolean(npcsEnabled); buffer.writeBoolean(aiVotesEnabled); buffer.writeBoolean(newLife);
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
@@ -212,6 +212,7 @@ public final class ModNetwork {
             profile.putString("party", safeParty);
             profile.putString("governmentSystem", governmentSystem);
             profile.putBoolean("npcsEnabled", npcsEnabled);
+            profile.putBoolean("aiVotesEnabled", aiVotesEnabled);
             profile.putBoolean("complete", true);
             if (previousCalendar != calendar) {
                 previousCalendar.removePlayerProfileForCountryMove(player.getUUID());
@@ -729,24 +730,24 @@ public final class ModNetwork {
                                      boolean playerHoldsOffice, boolean hasVoted,
                                      String officeRole, String playerName, int playerAge, boolean playerFemale, int rating,
                                      int parliamentSeats, String playerPortrait, String playerIdeology, String playerParty,
-                                     boolean yugoslaviaSplit, boolean npcsEnabled, List<CandidateState> candidates) {
+                                     boolean yugoslaviaSplit, boolean npcsEnabled, boolean aiVotesEnabled, List<CandidateState> candidates) {
         public WorldSyncS2CPacket(String date, int speed, boolean active, boolean secondRound, int ticks,
                                   Iterable<WorldCalendar.Candidate> candidates, String nextElectionDate,
                                   long daysUntilElection, int electionInviteTicks, boolean playerHoldsOffice, boolean hasVoted, String officeRole,
                                   String playerName, int playerAge, boolean playerFemale, int rating, int parliamentSeats,
-                                  String playerPortrait, String playerIdeology, String playerParty, boolean yugoslaviaSplit, boolean npcsEnabled) {
+                                  String playerPortrait, String playerIdeology, String playerParty, boolean yugoslaviaSplit, boolean npcsEnabled, boolean aiVotesEnabled) {
             this(date, speed, active, secondRound, ticks, nextElectionDate, daysUntilElection, electionInviteTicks,
                     playerHoldsOffice, hasVoted, officeRole, playerName, playerAge, playerFemale, rating,
                     parliamentSeats, playerPortrait == null ? "" : playerPortrait,
                     playerIdeology == null ? "" : playerIdeology, playerParty == null ? "" : playerParty,
-                    yugoslaviaSplit, npcsEnabled, convertCandidates(candidates));
+                    yugoslaviaSplit, npcsEnabled, aiVotesEnabled, convertCandidates(candidates));
         }
         public WorldSyncS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(16), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(),
                     buffer.readUtf(16), buffer.readVarLong(), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readUtf(32),
                     buffer.readUtf(65), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readUtf(48), buffer.readUtf(64), buffer.readUtf(128), buffer.readBoolean(),
-                    buffer.readBoolean(), readCandidates(buffer));
+                    buffer.readBoolean(), buffer.readBoolean(), readCandidates(buffer));
         }
         private static List<CandidateState> readCandidates(FriendlyByteBuf buffer) {
             int count = buffer.readVarInt();
@@ -772,6 +773,7 @@ public final class ModNetwork {
             buffer.writeUtf(playerIdeology, 64); buffer.writeUtf(playerParty, 128);
             buffer.writeBoolean(yugoslaviaSplit);
             buffer.writeBoolean(npcsEnabled);
+            buffer.writeBoolean(aiVotesEnabled);
             buffer.writeVarInt(candidates.size());
             candidates.forEach(c -> {
                 buffer.writeUUID(c.id()); buffer.writeUtf(c.name(), 65); buffer.writeUtf(c.ideology(), 64); buffer.writeUtf(c.party(), 64);

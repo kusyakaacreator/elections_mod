@@ -4,10 +4,10 @@ public final class PoliticalDataTest {
     public static void main(String[] args) {
         int nationCount = PoliticalData.selectableNations().size();
         int postSplitNationCount = PoliticalData.selectableNations(true).size();
-        if (nationCount != 89)
-            throw new AssertionError("Expected 89 selectable nations before the Yugoslavia split, got " + nationCount);
-        if (postSplitNationCount != 90)
-            throw new AssertionError("Expected 90 selectable nations after the Yugoslavia split, got " + postSplitNationCount);
+        if (nationCount != 101)
+            throw new AssertionError("Expected 101 selectable nations before the Yugoslavia split, got " + nationCount);
+        if (postSplitNationCount != 102)
+            throw new AssertionError("Expected 102 selectable nations after the Yugoslavia split, got " + postSplitNationCount);
         if (!PoliticalData.selectableNations().contains(PoliticalData.Nation.YUGOSLAVIA)
                 || PoliticalData.selectableNations().contains(PoliticalData.Nation.SERBIA)
                 || PoliticalData.selectableNations().contains(PoliticalData.Nation.MONTENEGRO))
@@ -25,19 +25,53 @@ public final class PoliticalDataTest {
                 PoliticalData.Nation.TUNISIA, PoliticalData.Nation.ALGERIA, PoliticalData.Nation.NICARAGUA,
                 PoliticalData.Nation.BELIZE, PoliticalData.Nation.COSTA_RICA, PoliticalData.Nation.EL_SALVADOR,
                 PoliticalData.Nation.SOUTH_KOREA, PoliticalData.Nation.PHILIPPINES, PoliticalData.Nation.PAPUA_NEW_GUINEA,
-                PoliticalData.Nation.BARBADOS, PoliticalData.Nation.DOMINICA, PoliticalData.Nation.TRINIDAD_AND_TOBAGO};
+                PoliticalData.Nation.BARBADOS, PoliticalData.Nation.DOMINICA, PoliticalData.Nation.TRINIDAD_AND_TOBAGO,
+                PoliticalData.Nation.BOTSWANA, PoliticalData.Nation.SOUTH_AFRICA, PoliticalData.Nation.TANZANIA,
+                PoliticalData.Nation.NIGERIA, PoliticalData.Nation.ETHIOPIA, PoliticalData.Nation.GUINEA,
+                PoliticalData.Nation.ZAMBIA, PoliticalData.Nation.BENIN, PoliticalData.Nation.NIGER,
+                PoliticalData.Nation.CHAD, PoliticalData.Nation.GAMBIA, PoliticalData.Nation.NAMIBIA};
         for (PoliticalData.Nation nation : stage7Nations) {
             if (!PoliticalData.selectableNations().contains(nation)) throw new AssertionError("New nation is not selectable: " + nation);
             if (PoliticalData.ideologies(nation).size() < 5) throw new AssertionError("Missing country ideology pool: " + nation);
             NationElectionData.Profile profile = NationElectionData.forNation(nation);
             if (profile.parliamentSeats() < 40 || profile.parliamentSeats() > 650) throw new AssertionError("Invalid seat count: " + nation);
         }
+        PoliticalData.Nation[] supplementalNations = {
+                PoliticalData.Nation.RUSSIA, PoliticalData.Nation.BELARUS, PoliticalData.Nation.UKRAINE,
+                PoliticalData.Nation.POLAND, PoliticalData.Nation.USA, PoliticalData.Nation.FRANCE,
+                PoliticalData.Nation.GERMANY, PoliticalData.Nation.ITALY, PoliticalData.Nation.SPAIN,
+                PoliticalData.Nation.PORTUGAL, PoliticalData.Nation.BRAZIL, PoliticalData.Nation.ISRAEL,
+                PoliticalData.Nation.SERBIA, PoliticalData.Nation.ROMANIA, PoliticalData.Nation.HUNGARY,
+                PoliticalData.Nation.CANADA
+        };
+        for (PoliticalData.Nation nation : supplementalNations) {
+            if (SupplementalNameData.extraNames(nation, PoliticalData.Gender.MALE).size() < 20
+                    || SupplementalNameData.extraNames(nation, PoliticalData.Gender.FEMALE).size() < 20
+                    || SupplementalNameData.extraSurnames(nation).size() < 20) {
+                throw new AssertionError("Supplemental name pool must contain at least 20 distinct names and surnames: " + nation);
+            }
+        }
+        for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.RUSSIA,
+                PoliticalData.Nation.BELARUS, PoliticalData.Nation.UKRAINE, PoliticalData.Nation.POLAND}) {
+            if (JewishNameData.names(nation, PoliticalData.Gender.MALE).size() != 3
+                    || JewishNameData.names(nation, PoliticalData.Gender.FEMALE).size() != 3
+                    || JewishNameData.surnames(nation).size() != 8) {
+                throw new AssertionError("Jewish name pool mismatch for " + nation);
+            }
+        }
+        if (RussianMountainNameData.names(PoliticalData.Gender.MALE).size() < 20
+                || RussianMountainNameData.names(PoliticalData.Gender.FEMALE).size() < 20
+                || RussianMountainNameData.surnames(PoliticalData.Gender.MALE).size() < 20) {
+            throw new AssertionError("Russian mountain resident name pool is incomplete");
+        }
         for (PoliticalData.Nation nation : PoliticalData.Nation.values()) {
             for (PoliticalData.Gender gender : PoliticalData.Gender.values()) {
-                int expected = nation == PoliticalData.Nation.BALTIC_STATES ? 10 : 25;
-                if (PoliticalData.names(nation, gender).size() < expected)
+                boolean african = AfricanNameData.supports(nation);
+                int expectedNames = nation == PoliticalData.Nation.BALTIC_STATES ? 10 : african ? 15 : 25;
+                int expectedSurnames = nation == PoliticalData.Nation.BALTIC_STATES ? 10 : african ? 30 : 25;
+                if (PoliticalData.names(nation, gender).size() < expectedNames)
                     throw new AssertionError("Unexpected given-name count for " + nation + " / " + gender + ": " + PoliticalData.names(nation, gender).size());
-                if (PoliticalData.surnames(nation, gender).size() < expected)
+                if (PoliticalData.surnames(nation, gender).size() < expectedSurnames)
                     throw new AssertionError("Too few surnames for " + nation + " / " + gender + ": " + PoliticalData.surnames(nation, gender).size());
                 if (PoliticalData.names(nation, gender).stream().distinct().count() != PoliticalData.names(nation, gender).size())
                     throw new AssertionError("Duplicate given names for " + nation + " / " + gender);

@@ -3,7 +3,6 @@ package dev.kusyaka.elections_mod.client;
 import dev.kusyaka.elections_mod.data.PoliticalData;
 import dev.kusyaka.elections_mod.data.PortraitData;
 import dev.kusyaka.elections_mod.data.NationElectionData;
-import dev.kusyaka.elections_mod.client.NationFlags;
 import dev.kusyaka.elections_mod.network.ModNetwork;
 import dev.kusyaka.elections_mod.world.BirthdayCalendar;
 import net.minecraft.client.gui.GuiGraphics;
@@ -37,7 +36,9 @@ public class CharacterCreatorScreen extends Screen {
     private Button birthdayDayButton;
     private Button birthdayMonthButton;
     private Button npcModeButton;
+    private Button aiVotesModeButton;
     private boolean npcsEnabled = ClientEvents.npcsEnabled;
+    private boolean aiVotesEnabled = ClientEvents.aiVotesEnabled;
     private String portraitId = "man30_40";
     private String generatedPartyToken = "";
     private String generatedPartyText = "";
@@ -83,7 +84,7 @@ public class CharacterCreatorScreen extends Screen {
         contentTop = panelTop + 51;
         confirmHeight = Math.min(28, Math.max(18, windowHeight / 10));
         confirmY = panelBottom - confirmHeight - 8;
-        rowHeight = Math.min(25, Math.max(13, (confirmY - contentTop - 33) / 7));
+        rowHeight = Math.min(25, Math.max(13, (confirmY - contentTop - 33) / 8));
         rowStep = rowHeight + 5;
         campaignControlWidth = campaignWidth;
         ensurePortrait();
@@ -170,6 +171,10 @@ public class CharacterCreatorScreen extends Screen {
             npcsEnabled = !npcsEnabled;
             b.setMessage(npcModeLabel());
         }).bounds(right, contentTop + rowStep * 6, campaignControlWidth, rowHeight).build());
+        aiVotesModeButton = addRenderableWidget(Button.builder(aiVotesModeLabel(), b -> {
+            aiVotesEnabled = !aiVotesEnabled;
+            b.setMessage(aiVotesModeLabel());
+        }).bounds(right, contentTop + rowStep * 7, campaignControlWidth, rowHeight).build());
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.confirm"), b -> submit())
                 .bounds(width / 2 - Math.min(150, innerWidth / 2), confirmY,
                         Math.min(300, innerWidth), confirmHeight).build());
@@ -255,6 +260,11 @@ public class CharacterCreatorScreen extends Screen {
                 Component.translatable(npcsEnabled ? "npc.elections_mod.keep" : "npc.elections_mod.disable"));
     }
 
+    private Component aiVotesModeLabel() {
+        return Component.translatable("button.elections_mod.ai_votes_mode",
+                Component.translatable(aiVotesEnabled ? "ai_votes.elections_mod.keep" : "ai_votes.elections_mod.disable"));
+    }
+
     private String generatedParty(String token) {
         String[] parts = token.split(":");
         String ideology = parts[1];
@@ -275,7 +285,7 @@ public class CharacterCreatorScreen extends Screen {
         ModNetwork.sendToServer(new ModNetwork.SetupC2SPacket(nation.name(), gender.name(),
                 PoliticalData.names(nation, gender).get(nameIndex), PoliticalData.surnames(nation, gender).get(surnameIndex),
                 age, birthdayDay, birthdayMonth, PoliticalData.ideologies(nation).get(ideologyIndex), party,
-                governmentSystem, portraitId, npcsEnabled, !returnToStart));
+                governmentSystem, portraitId, npcsEnabled, aiVotesEnabled, !returnToStart));
         minecraft.setScreen(null);
     }
 
@@ -301,9 +311,6 @@ public class CharacterCreatorScreen extends Screen {
         graphics.fill(portraitDrawX - 4, portraitY - 4, portraitDrawX + portraitWidth + 4, portraitY + portraitHeight + 4, 0xFF101A24);
         graphics.fill(portraitDrawX - 4, portraitY - 4, portraitDrawX + portraitWidth + 4, portraitY - 2, 0xFF67C6D9);
         drawPortrait(graphics, portraitDrawX, portraitY, portraitWidth, portraitHeight);
-        int flagX = left + 10;
-        int flagY = contentTop + Math.max(2, (rowHeight - 12) / 2);
-        graphics.blit(NationFlags.location(nation), flagX, flagY, 0, 0, 18, 12, 96, 64);
     }
 
     private void drawPortrait(GuiGraphics g, int x, int y, int portraitWidth, int portraitHeight) {
