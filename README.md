@@ -1,6 +1,27 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.6.5` (development).
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.6.6` (development).
+
+
+## Update 0.6.6 — respawn settings, NPC/AI controls, names and post-war politics
+
+- Ordinary Minecraft death now restores the complete player profile and the character's settings from the country-scoped saved data. Deaths that end a life through old age, illness, injury, or political assassination carry an explicit retirement/special-death marker and intentionally open the new-life flow without restoring the old profile.
+- The New Life character creator now has separate country-level controls for NPC parties/candidates and AI-generated vote shares. Disabling NPCs removes generated NPC parties and leaders from that country's active political directory and stops further NPC party formation and NPC candidacies; player-owned parties and player candidates remain. Disabling AI votes uses only actual human ballots and does not manufacture support when no one votes.
+- US executive elections use a two-camp ballot: at most one Democratic candidate and one Republican candidate. A real player can occupy either camp; when NPCs are enabled, a bot fills an unoccupied camp. With NPCs disabled, only registered human candidates appear.
+- Added 20 distinct male given names, 20 distinct female given names, and 20 surnames to the requested 16 national pools: Russia, Belarus, Ukraine, Poland, USA, France, Germany, Italy, Spain, Portugal, Brazil, Israel, Serbia, Romania, Hungary and Canada. Russian profiles also have a separate North-Caucasus name/surname pool. Russian, Belarusian, Ukrainian and Polish profiles can rarely draw three additional male and three female Jewish given names plus eight related surnames.
+- Added Botswana, South Africa, Tanzania, Nigeria, Ethiopia, Guinea, Zambia, Benin, Niger, Chad, Gambia and Namibia. Each has 15 male given names, 15 female given names and at least 30 family names. The seven locale files include the new country labels and settings; all seven currently contain 761 keys.
+- Imported all 73 images from `skins5.zip`. The five dedicated post-war portraits are reserved for generated post-war NPCs and are not included in the player portrait selector.
+- Removed flag icons from the country-selection and character-creation screens. The old bitmap flag atlas remains removed; the country picker is text-only.
+- Montenegro's referendum in Yugoslavia is mandatory on 21 May 2006. The other previously requested historical referendum events retain their individual 1% roll.
+- European post-war political movements use hidden `postwar_*` ideologies and a separate five-portrait pool. The weighted selection is 75% nationalism/populism/conservatism, 20% rare militarism/revanchism/centrism/right-populism, and 5% very-rare left-populism/social-democracy/communism. These ideologies are not available in character creation. A movement forms 600 days before the next executive election after an eligible country has a recorded non-occupied war outcome, and only when NPCs are enabled.
+
+### 0.6.6 simulation boundary
+
+The existing project contains a built-in Macedonian war event, which now calls the post-war outcome hook. The generic `WorldCalendar.recordWarOutcome(occupied, server)` API is ready for other war-resolution events, but the project does not yet model wars for every European country. Therefore post-war parties are automatically triggered only by war scenarios that actually call this method; the feature does not invent wars or infer occupation for countries without a war event.
+
+### 0.6.6 validation boundary
+
+Java 17 compilation and executable smoke tests for the standalone political data, nation presets, portrait pools, African and supplemental name counts, Jewish and Russian mountain name pools, AI-vote math, US camp rules, and post-war ideology distribution passed. All 73 new portraits are present at 210×210; all seven locale JSON files parse and contain the same 761 keys. A full ForgeGradle build and in-game multiplayer/respawn test remain unverified because Gradle 8.8 could not be downloaded in this environment (`services.gradle.org` DNS resolution failed).
 
 ## Supplement to 0.6.5 — country calendar boundary and individual flags
 
@@ -21,7 +42,7 @@ Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project v
 
 ## Version history
 
-The mod version sequence started at `0.1.0`; the current source update is `0.6.5` (development). The Gradle archive version and generated mod metadata use this value.
+The mod version sequence started at `0.1.0`; the current source update is `0.6.6` (development). The Gradle archive version and generated mod metadata use this value.
 
 ## Build
 
@@ -41,7 +62,7 @@ Use the Elections item to open the election selector. The legacy Voting block an
 
 Thirty days before the scheduled election, players can select five campaign promises to improve their candidate's appeal. Publicity is handled by the separate Publicity item and its daily cooldown rules. Use the Rating item to view approval. Characters age each year and leave politics between ages 68 and 77, after which the player creates a new character. Candidate incidents are rare, with a 0.5% chance per candidate at the start of each round.
 
-Interface, ideology, party, and system strings have Russian, English, French, German, Spanish, Italian, and Polish language resources. Character names use nation- and gender-specific lists across 89 selectable nation entries before the historical Yugoslavia split, and 90 after Serbia and Montenegro become separate entries. This includes the expanded 0.6.4 country pool. The player can choose a portrait during character creation; AI leaders and candidates receive an eligible portrait from the supplied portrait set.
+Interface, ideology, party, and system strings have Russian, English, French, German, Spanish, Italian, and Polish language resources. Character names use nation- and gender-specific lists across 101 selectable nation entries before the historical Yugoslavia split, and 102 after Serbia and Montenegro become separate entries. This includes the expanded 0.6.4 country pool. The player can choose a portrait during character creation; AI leaders and candidates receive an eligible portrait from the supplied portrait set.
 
 ## Political directory and news (Stages 2–4)
 
@@ -69,7 +90,7 @@ Older saves remain compatible: existing nation IDs are unchanged, while newly ad
 
 The original portrait pack is included under `textures/gui/portraits/` and normalized to 210×210 RGBA textures. The 0.6.4 update adds 13 Caucasus portraits from the newly supplied pack, with mixed Caucasus and white male pools for Georgia, Armenia, Azerbaijan, and selected Russian profiles. The character creator lets the player cycle through portraits that match gender, available age group, and the supported country-specific portrait pools. The selected portrait is validated on the server and synchronized to election screens, parliament results, the political directory, and the player HUD. Existing saves are migrated by assigning an eligible portrait when one is missing.
 
-The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 732 translation keys, including 0.6.5 multiplayer messages. A small number of identical spellings are intentional country names and international loanwords.
+The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 761 translation keys, including 0.6.6 gameplay messages. A small number of identical spellings are intentional country names and international loanwords.
 
 `PortraitDataTest`, `PoliticalDataTest`, `VoteMathTest`, and `ParliamentMathTest` pass when compiled with the JDK. All 119 portrait textures, all 95 flag textures, and all locale JSON files were validated. The complete Forge build and in-game smoke test remain pending because Gradle 8.8 cannot be downloaded in the current environment.
 
