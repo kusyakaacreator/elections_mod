@@ -24,6 +24,9 @@
 
 ## Portraits and country picker
 - Imported all 73 PNGs from `skins5.zip`, normalized to 210×210 RGBA textures.
+- Added all 18 portraits from `skins6.zip`: seven women aged 30–50, eight men aged 30–50, and three men aged 50–70. All are normalized to 210×210 RGBA textures and included in the active portrait resource folder.
+- New 30–50 portraits are selectable for matching generic adult profiles; new older male portraits are selectable from age 50. The dedicated Arab, Asian, African, and Latin-American portrait pools remain separated. The new male set also expands Brazil's mixed pool and the Spanish/Portuguese mixed pool.
+- The clean-shaven preference now includes the visibly clean-shaven additions, preserving the existing 85% clean-shaven draw rule for generated male politicians.
 - Five dedicated post-war portraits are excluded from player portrait pools and used only by generated post-war politicians.
 - Country selection and character creation no longer show flags. The former pixelated bitmap atlas remains removed.
 
