@@ -49,6 +49,21 @@ public final class PortraitData {
             "skin5_male50_70_05", "skin5_male50_70_06", "skin5_male50_70_07", "skin5_male50_70_08",
             "skin5_male50_70_09", "skin5_male50_70_10", "skin5_male50_70_11", "skin5_male50_70_12",
             "skin5_male50_70_13", "skin5_male50_70_14", "skin5_male50_70_15");
+    // Added from skins6.zip: general-purpose portraits separated by the age bands supplied in the pack.
+    private static final List<String> SKIN6_FEMALE_30_50 = List.of(
+            "skin6_female30_50_01", "skin6_female30_50_02", "skin6_female30_50_03",
+            "skin6_female30_50_04", "skin6_female30_50_05", "skin6_female30_50_06",
+            "skin6_female30_50_07");
+    private static final List<String> SKIN6_MALE_30_50 = List.of(
+            "skin6_male30_50_01", "skin6_male30_50_02", "skin6_male30_50_03", "skin6_male30_50_04",
+            "skin6_male30_50_05", "skin6_male30_50_06", "skin6_male30_50_07", "skin6_male30_50_08");
+    private static final List<String> SKIN6_MALE_50_70 = List.of(
+            "skin6_male50_70_01", "skin6_male50_70_02", "skin6_male50_70_03");
+    // Only portraits without visible facial hair are selected for the clean-shaven preference.
+    private static final List<String> SKIN6_MALE_30_50_CLEAN = List.of(
+            "skin6_male30_50_01", "skin6_male30_50_02", "skin6_male30_50_05",
+            "skin6_male30_50_06", "skin6_male30_50_07");
+    private static final List<String> SKIN6_MALE_50_70_CLEAN = List.of("skin6_male50_70_02");
     private static final List<String> SKIN5_AFRICAN_MALE_30_40 = List.of(
             "skin5_african_male30_40_01", "skin5_african_male30_40_02", "skin5_african_male30_40_03",
             "skin5_african_male30_40_04", "skin5_african_male30_40_05", "skin5_african_male30_40_06",
@@ -69,7 +84,7 @@ public final class PortraitData {
             "kavkaz50_70", "kavkaz50_70_1", "kavkaz50_70_2", "kavkaz50_70_3", "kavkaz50_70_4");
     private static final List<String> CAUCASUS_FEMALE_30_40 = List.of("kavkazW30_40", "kavkazW30_40_1");
     private static final List<String> CAUCASUS_FEMALE_50_70 = List.of("kavkazW50_70");
-    // A small white/European male subset is mixed into Spanish and Portuguese pools.
+    // A small white/European subset and the new mixed-appearance set are included in Spanish and Portuguese pools.
     private static final List<String> IBERIAN_WHITE_MALE_30_40 = List.of("man30_40_3", "man30_40_4", "man30_40_7");
     private static final List<String> IBERIAN_WHITE_MALE_50_70 = List.of("man50_70", "man50_70_3");
 
@@ -94,6 +109,7 @@ public final class PortraitData {
         if (nation == PoliticalData.Nation.BRAZIL && gender == PoliticalData.Gender.MALE) {
             List<String> brazil = new ArrayList<>(older ? LATINO_MALE_50_70 : LATINO_MALE_30_40);
             brazil.addAll(older ? BRAZIL_WHITE_MALE_50_70 : BRAZIL_WHITE_MALE_30_40);
+            brazil.addAll(older ? SKIN6_MALE_50_70 : SKIN6_MALE_30_50);
             return List.copyOf(brazil);
         }
         // These cultures have dedicated supplied portraits; do not mix in generic European faces.
@@ -102,6 +118,7 @@ public final class PortraitData {
                 List<String> iberian = new ArrayList<>(older ? LATINO_MALE_50_70 : LATINO_MALE_30_40);
                 if (nation == PoliticalData.Nation.SPAIN || nation == PoliticalData.Nation.PORTUGAL) {
                     iberian.addAll(older ? IBERIAN_WHITE_MALE_50_70 : IBERIAN_WHITE_MALE_30_40);
+                    iberian.addAll(older ? SKIN6_MALE_50_70 : SKIN6_MALE_30_50);
                 }
                 return List.copyOf(iberian);
             }
@@ -113,7 +130,10 @@ public final class PortraitData {
             if (isArab(nation)) result.addAll(older ? ARAB_MALE_50_70 : ARAB_MALE_30_40);
             else if (isAsian(nation)) result.addAll(older ? ASIAN_MALE_50_70 : ASIAN_MALE_30_40);
             else result.addAll(older ? MALE_50_70 : MALE_30_40);
-            if (!isArab(nation) && !isAsian(nation)) result.addAll(older ? SKIN5_MALE_50_70 : (age >= 40 ? SKIN5_MALE_40_50 : SKIN5_MALE_30_40));
+            if (!isArab(nation) && !isAsian(nation)) {
+                result.addAll(older ? SKIN5_MALE_50_70 : (age >= 40 ? SKIN5_MALE_40_50 : SKIN5_MALE_30_40));
+                result.addAll(older ? SKIN6_MALE_50_70 : SKIN6_MALE_30_50);
+            }
             if (nation == PoliticalData.Nation.RUSSIA) result.add("skin5_russia_male30_40");
             if (nation == PoliticalData.Nation.BELARUS && older) result.add("skin5_belarus_male50_70");
             if (nation == PoliticalData.Nation.UKRAINE) result.add(older ? "skin5_ukraine_male50_70" : "skin5_ukraine_male30_40");
@@ -127,6 +147,9 @@ public final class PortraitData {
             if (isCaucasus(nation)) result.addAll(older ? CAUCASUS_FEMALE_50_70 : CAUCASUS_FEMALE_30_40);
             else if (isAsian(nation)) result.addAll(older ? ASIAN_FEMALE_50_70 : ASIAN_FEMALE_30_40);
             else result.addAll(older ? FEMALE_50_70 : FEMALE_30_40);
+            if (!older && !isArab(nation) && !isAsian(nation) && !isCaucasus(nation)) {
+                result.addAll(SKIN6_FEMALE_30_50);
+            }
             if (isAnglo(nation) && !older) result.addAll(ANGLO_FEMALE_30_40);
         }
         return List.copyOf(result);
@@ -148,13 +171,18 @@ public final class PortraitData {
         List<String> preferred;
         if (nation == PoliticalData.Nation.BRAZIL) {
             preferred = older
-                    ? List.of("latino50_70", "latino50_70_1", "latino50_70_5", "man50_70")
+                    ? List.of("latino50_70", "latino50_70_1", "latino50_70_5", "man50_70", "skin6_male50_70_02")
                     : List.of("latino30_40", "latino30_40_4", "latino30_40_8",
-                            "man30_40_2", "man30_40_10", "man30_40_16", "man30_40_20");
+                            "man30_40_2", "man30_40_10", "man30_40_16", "man30_40_20",
+                            "skin6_male30_50_01", "skin6_male30_50_02", "skin6_male30_50_05",
+                            "skin6_male30_50_06", "skin6_male30_50_07");
         } else if (isLatin(nation)) {
             preferred = older
-                    ? List.of("latino50_70", "latino50_70_1", "latino50_70_5", "man50_70", "man50_70_3")
-                    : List.of("latino30_40", "latino30_40_4", "latino30_40_8", "man30_40_3", "man30_40_4");
+                    ? List.of("latino50_70", "latino50_70_1", "latino50_70_5", "man50_70", "man50_70_3",
+                            "skin6_male50_70_02")
+                    : List.of("latino30_40", "latino30_40_4", "latino30_40_8", "man30_40_3", "man30_40_4",
+                            "skin6_male30_50_01", "skin6_male30_50_02", "skin6_male30_50_05",
+                            "skin6_male30_50_06", "skin6_male30_50_07");
         } else if (usesCaucasusMalePool(nation)) {
             preferred = older
                     ? List.of("kavkaz50_70", "kavkaz50_70_1", "kavkaz50_70_3", "man50_70", "man50_70_3")
@@ -166,9 +194,11 @@ public final class PortraitData {
             preferred = older ? List.of("asian50_70", "asian50_70_2", "asian50_70_4")
                     : List.of("asian30_40_5", "asian30_40_7");
         } else if (older) {
-            preferred = List.of("man50_70", "man50_70_us");
+            preferred = List.of("man50_70", "man50_70_us", "skin6_male50_70_02");
         } else {
-            preferred = List.of("man30_40", "man30_40_3", "man30_40_us1");
+            preferred = List.of("man30_40", "man30_40_3", "man30_40_us1",
+                    "skin6_male30_50_01", "skin6_male30_50_02", "skin6_male30_50_05",
+                    "skin6_male30_50_06", "skin6_male30_50_07");
         }
         return available.stream().filter(preferred::contains).toList();
     }
