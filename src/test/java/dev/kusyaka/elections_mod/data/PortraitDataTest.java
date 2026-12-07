@@ -14,6 +14,21 @@ public final class PortraitDataTest {
                 "Younger anglophone male pool must include dedicated portraits");
         check(PortraitData.available(PoliticalData.Nation.CANADA, PoliticalData.Gender.FEMALE, 35).contains("woman30_40_us"),
                 "Anglophone female pool must include dedicated portraits");
+        var germanYoungMale = PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 35);
+        var germanMiddleMale = PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 45);
+        var germanOlderMale = PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 65);
+        var germanYoungFemale = PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.FEMALE, 35);
+        check(germanYoungMale.contains("skin6_male30_50_01") && germanYoungMale.contains("skin6_male30_50_08"),
+                "All new 30-50 male portraits must be in the younger male pool");
+        check(germanMiddleMale.contains("skin6_male30_50_01"),
+                "New 30-50 male portraits must also be available to 40-49 year-old characters");
+        check(germanOlderMale.contains("skin6_male50_70_01") && germanOlderMale.contains("skin6_male50_70_03"),
+                "All new 50-70 male portraits must be in the older male pool");
+        check(germanYoungFemale.contains("skin6_female30_50_01") && germanYoungFemale.contains("skin6_female30_50_07"),
+                "All new 30-50 female portraits must be available in the generic female pool");
+        check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.FEMALE, 65)
+                        .contains("skin6_female30_50_01"),
+                "30-50 female portraits must not appear in the 50-70 pool");
         check(!PortraitData.available(PoliticalData.Nation.FRANCE, PoliticalData.Gender.FEMALE, 35).contains("woman30_40_us"),
                 "French female pool must not include anglophone-only portraits");
         check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 65).stream().anyMatch(id -> id.startsWith("comand")),
@@ -23,13 +38,19 @@ public final class PortraitDataTest {
             var pool = PortraitData.available(nation, PoliticalData.Gender.MALE, 35);
             check(pool.contains("arab30_40"), "Arab pool must use supplied Arab portraits: " + nation);
             check(!pool.contains("man30_40"), "Arab pool must not use the generic European male pool: " + nation);
+            check(pool.stream().noneMatch(id -> id.startsWith("skin6_male")),
+                    "New generic male portraits must not leak into Arab pools: " + nation);
         }
         for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.KAZAKHSTAN, PoliticalData.Nation.KYRGYZSTAN,
                 PoliticalData.Nation.UZBEKISTAN, PoliticalData.Nation.MONGOLIA}) {
             var male = PortraitData.available(nation, PoliticalData.Gender.MALE, 35);
             var female = PortraitData.available(nation, PoliticalData.Gender.FEMALE, 35);
             check(male.contains("asian30_40") && !male.contains("man30_40"), "Asian men must not use generic male portraits: " + nation);
+            check(male.stream().noneMatch(id -> id.startsWith("skin6_male")),
+                    "New generic male portraits must not leak into Asian pools: " + nation);
             check(female.contains("asianW30_40") && !female.contains("woman30_40"), "Asian women must use dedicated portraits: " + nation);
+            check(female.stream().noneMatch(id -> id.startsWith("skin6_female")),
+                    "New generic female portraits must not leak into Asian pools: " + nation);
         }
         for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.SPAIN, PoliticalData.Nation.PORTUGAL,
                 PoliticalData.Nation.BRAZIL, PoliticalData.Nation.COLOMBIA, PoliticalData.Nation.VENEZUELA, PoliticalData.Nation.ARGENTINA,
@@ -58,11 +79,14 @@ public final class PortraitDataTest {
             var iberianMale = PortraitData.available(nation, PoliticalData.Gender.MALE, 35);
             check(iberianMale.contains("latino30_40"), "Iberian pool must retain Latino portraits: " + nation);
             check(iberianMale.contains("man30_40_3"), "Iberian pool must include a small number of white male portraits: " + nation);
+            check(iberianMale.contains("skin6_male30_50_01"), "Iberian pool must include selected new portraits: " + nation);
         }
         var brazilYounger = PortraitData.available(PoliticalData.Nation.BRAZIL, PoliticalData.Gender.MALE, 35);
         check(brazilYounger.contains("latino30_40") && brazilYounger.contains("man30_40_2")
                         && brazilYounger.contains("man30_40_21"),
                 "Brazil must mix Latino and selected lighter male portraits");
+        check(brazilYounger.contains("skin6_male30_50_01") && brazilYounger.contains("skin6_male30_50_08"),
+                "Brazil must include the new mixed-population male portrait pack");
         check(!PortraitData.available(PoliticalData.Nation.ARGENTINA, PoliticalData.Gender.MALE, 35).contains("man30_40_2"),
                 "Brazil-reserved lighter portraits must not leak into other Latino nations");
         check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 35).contains("man30_40_2"),
@@ -78,7 +102,8 @@ public final class PortraitDataTest {
         int samples = 10_000;
         for (int i = 0; i < samples; i++) {
             String portrait = PortraitData.random(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 35, cleanShaveRandom);
-            if (portrait.equals("man30_40") || portrait.equals("man30_40_3")) cleanShaven++;
+            if (java.util.Set.of("man30_40", "man30_40_3", "skin6_male30_50_01", "skin6_male30_50_02",
+                    "skin6_male30_50_05", "skin6_male30_50_06", "skin6_male30_50_07").contains(portrait)) cleanShaven++;
         }
         check(cleanShaven >= 8_300, "At least 85% of generated male portraits should be clean-shaven; got " + cleanShaven);
         check(PortraitData.available(PoliticalData.Nation.JAPAN, PoliticalData.Gender.MALE, 35).contains("asian30_40"),
@@ -93,11 +118,23 @@ public final class PortraitDataTest {
                 "Portrait from another gender/nation pool should be rejected");
         check(PortraitData.available(PoliticalData.Nation.BOTSWANA, PoliticalData.Gender.MALE, 35).contains("skin5_african_male30_40_01"),
                 "African male portrait pack must be used for African nations");
+        check(PortraitData.available(PoliticalData.Nation.BOTSWANA, PoliticalData.Gender.MALE, 35).stream()
+                        .noneMatch(id -> id.startsWith("skin6_male")),
+                "New generic male portraits must not leak into African pools");
+        check(PortraitData.available(PoliticalData.Nation.BOTSWANA, PoliticalData.Gender.FEMALE, 35).stream()
+                        .noneMatch(id -> id.startsWith("skin6_female")),
+                "New generic female portraits must not leak into African pools");
         check(PortraitData.available(PoliticalData.Nation.RUSSIA, PoliticalData.Gender.MALE, 35).contains("skin5_russia_male30_40"),
                 "Russian-specific new portrait must be available");
         check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 35).contains("skin5_postwar_30_50_01"),
                 "Post-war portraits must not be available to player characters");
         java.nio.file.Path portraitDir = java.nio.file.Path.of("src/main/resources/assets/elections_mod/textures/gui/portraits");
+        for (int i = 1; i <= 7; i++) check(java.nio.file.Files.isRegularFile(portraitDir.resolve(String.format("skin6_female30_50_%02d.png", i))),
+                "Missing skins6 female portrait " + i);
+        for (int i = 1; i <= 8; i++) check(java.nio.file.Files.isRegularFile(portraitDir.resolve(String.format("skin6_male30_50_%02d.png", i))),
+                "Missing skins6 male 30-50 portrait " + i);
+        for (int i = 1; i <= 3; i++) check(java.nio.file.Files.isRegularFile(portraitDir.resolve(String.format("skin6_male50_70_%02d.png", i))),
+                "Missing skins6 male 50-70 portrait " + i);
         for (PoliticalData.Nation nation : PoliticalData.Nation.values()) {
             for (PoliticalData.Gender gender : PoliticalData.Gender.values()) {
                 for (int age : new int[]{35, 45, 65}) {
