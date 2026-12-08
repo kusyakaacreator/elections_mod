@@ -44,6 +44,9 @@ public class WorldCalendar extends SavedData {
     /** Country namespace bound to this SavedData instance; blank only for legacy saves. */
     private String calendarNationKey = "";
     private static final int ELECTION_DURATION_TICKS = 20 * 60 * 3;
+    private static final int ELECTION_REGISTRATION_TICKS = 20 * 60;
+    private static final int DEBATE_DURATION_TICKS = 20 * 60 * 2;
+    private static final int DEBATE_ROUND_TICKS = DEBATE_DURATION_TICKS / 4;
     private LocalDate date = LocalDate.of(2000, 1, 1);
     private int speed = 1;
     private int dayTicks;
@@ -88,6 +91,9 @@ public class WorldCalendar extends SavedData {
     private boolean aiVotesSettingInitialized;
     private LocalDate nextPartyFormationCheckDate = LocalDate.of(2010, 1, 1);
     private String currentRulingPartyId = "";
+    /** The incumbent at the start of the current political roster, followed by elected successors. */
+    private String initialPresidentName = "";
+    private String initialPresidentPartyId = "";
     private final List<CompoundTag> politicalNews = new ArrayList<>();
     private String newsNotificationCountDate = "2000-01-01";
     private int newsNotificationCount;
@@ -400,6 +406,7 @@ public class WorldCalendar extends SavedData {
             CompoundTag party = parties.getCompound(i).copy();
             if (!party.contains("parliamentColor")) party.putInt("parliamentColor", i % ParliamentColors.size());
             party.putInt("parliamentColor", Math.floorMod(party.getInt("parliamentColor"), ParliamentColors.size()));
+            if (!party.contains("parliamentColorLocked")) party.putBoolean("parliamentColorLocked", true);
             calendar.politicalParties.add(party);
         }
         calendar.politicalRosterNation = tag.getString("politicalRosterNation");
@@ -422,6 +429,8 @@ public class WorldCalendar extends SavedData {
                 ? tag.getBoolean("npcSettingInitialized") : !calendar.politicalParties.isEmpty();
         calendar.nextPartyFormationCheckDate = readSavedDate(tag, "nextPartyFormationCheckDate", calendar.date.plusYears(10));
         calendar.currentRulingPartyId = tag.getString("currentRulingPartyId");
+        calendar.initialPresidentName = tag.getString("initialPresidentName");
+        calendar.initialPresidentPartyId = tag.getString("initialPresidentPartyId");
         if (calendar.currentRulingPartyId.isBlank() && !calendar.politicalParties.isEmpty()) {
             calendar.currentRulingPartyId = calendar.politicalParties.stream()
                     .filter(party -> !party.getBoolean("playerParty"))
@@ -701,6 +710,23 @@ public class WorldCalendar extends SavedData {
                 profile.putInt("rating", 50);
                 changed = true;
             }
+            if (!profile.contains("parliamentSeats")) {
+                profile.putInt("parliamentSeats", NationElectionData.forNation(nation).parliamentSeats());
+                changed = true;
+            } else {
+                int seats = Math.max(40, Math.min(650, profile.getInt("parliamentSeats")));
+                if (seats != profile.getInt("parliamentSeats")) { profile.putInt("parliamentSeats", seats); changed = true; }
+            }
+            if (!profile.contains("debateNextInviteDate") || !isValidDate(profile.getString("debateNextInviteDate"))) {
+                profile.putString("debateNextInviteDate", date.plusYears(2).toString());
+                changed = true;
+            }
+            if (!profile.contains("debatePending")) { profile.putBoolean("debatePending", false); changed = true; }
+            if (!profile.contains("debateActive")) { profile.putBoolean("debateActive", false); changed = true; }
+            if (!profile.contains("debateTicks")) { profile.putInt("debateTicks", 0); changed = true; }
+            if (!profile.contains("debateRound")) { profile.putInt("debateRound", 0); changed = true; }
+            if (!profile.contains("debateScore")) { profile.putInt("debateScore", 0); changed = true; }
+            if (!profile.contains("debateAnsweredMask")) { profile.putInt("debateAnsweredMask", 0); changed = true; }
             int rating = Math.max(0, Math.min(100, profile.getInt("rating")));
             if (rating != profile.getInt("rating")) {
                 profile.putInt("rating", rating);
@@ -748,7 +774,7 @@ public class WorldCalendar extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag) {
-        tag.putInt("calendarVersion", 20);
+        tag.putInt("calendarVersion", 21);
         tag.putString("calendarNationKey", calendarNationKey);
         tag.putString("date", date.toString());
         tag.putInt("speed", speed);
@@ -798,6 +824,8 @@ public class WorldCalendar extends SavedData {
         tag.putBoolean("aiVotesSettingInitialized", aiVotesSettingInitialized);
         tag.putString("nextPartyFormationCheckDate", nextPartyFormationCheckDate.toString());
         tag.putString("currentRulingPartyId", currentRulingPartyId);
+        tag.putString("initialPresidentName", initialPresidentName);
+        tag.putString("initialPresidentPartyId", initialPresidentPartyId);
         ListTag news = new ListTag();
         politicalNews.forEach(entry -> news.add(entry.copy()));
         tag.put("politicalNews", news);
@@ -1148,6 +1176,108 @@ public class WorldCalendar extends SavedData {
                     profile.getString("electionChallengeWinner"), profile.getInt("electionChallengeWinnerSupport"),
                     profile.getInt("electionChallengePlayerSupport")));
         }
+        if (profile.getBoolean("debatePending")) sendDebateState(player, profile, 0, true);
+        else if (profile.getBoolean("debateActive")) sendDebateState(player, profile, 1, true);
+    }
+
+    private void sendDebateState(ServerPlayer player, CompoundTag profile, int state, boolean openScreen) {
+        ModNetwork.sendToPlayer(player, new ModNetwork.DebateStateS2CPacket(state,
+                profile.getString("debateOpponentName"), profile.getString("debateOpponentParty"),
+                Math.max(0, profile.getInt("debateTicks")), Math.max(0, Math.min(3, profile.getInt("debateRound"))),
+                Math.max(0, Math.min(8, profile.getInt("debateScore"))),
+                Math.max(0, Math.min(15, profile.getInt("debateAnsweredMask"))),
+                profile.getString("debateResult"), openScreen));
+    }
+
+    /** Handles the invitation, refusal, and round answer actions for one player. */
+    public void handleDebateAction(ServerPlayer player, int action) {
+        CompoundTag profile = playerProfiles.get(player.getUUID());
+        if (!isProfileForThisNation(profile)) return;
+        if (action == 0) {
+            if (!profile.getBoolean("debatePending") || profile.getBoolean("debateActive")) return;
+            profile.putBoolean("debatePending", false);
+            profile.putBoolean("debateActive", true);
+            profile.putInt("debateTicks", DEBATE_DURATION_TICKS);
+            profile.putInt("debateRound", 0);
+            profile.putInt("debateScore", 0);
+            profile.putInt("debateAnsweredMask", 0);
+            profile.putString("debateResult", "");
+            // The strongest answer is tied to the question, so choices matter rather than depending on luck.
+            int[] preferredAnswers = {0, 1, 2, 0};
+            for (int i = 0; i < preferredAnswers.length; i++) {
+                profile.putInt("debateBest" + i, preferredAnswers[i]);
+            }
+            profile.putInt("debateTargetScore", DebateMath.opponentTarget(profile.getInt("debateOpponentRating")));
+            player.sendSystemMessage(Component.translatable("message.elections_mod.debate_started",
+                    Component.literal(profile.getString("debateOpponentName"))).withStyle(ChatFormatting.GOLD));
+            sendDebateState(player, profile, 1, true);
+        } else if (action == 1) {
+            if (!profile.getBoolean("debatePending")) return;
+            profile.putBoolean("debatePending", false);
+            profile.putString("debateResult", "declined");
+            player.sendSystemMessage(Component.translatable("message.elections_mod.debate_declined")
+                    .withStyle(ChatFormatting.GRAY));
+            sendDebateState(player, profile, 3, false);
+        } else if (action >= 2 && action <= 4) {
+            if (!profile.getBoolean("debateActive") || profile.getInt("debateTicks") <= 0) return;
+            int round = Math.max(0, Math.min(3, (DEBATE_DURATION_TICKS - profile.getInt("debateTicks")) / DEBATE_ROUND_TICKS));
+            int bit = 1 << round;
+            int answered = profile.getInt("debateAnsweredMask");
+            if ((answered & bit) != 0) return;
+            int choice = action - 2;
+            int preferred = profile.getInt("debateBest" + round);
+            profile.putInt("debateScore", Math.min(8, profile.getInt("debateScore") + DebateMath.answerScore(choice, preferred)));
+            profile.putInt("debateAnsweredMask", answered | bit);
+            profile.putInt("debateRound", round);
+            sendDebateState(player, profile, 1, false);
+        }
+        player.getPersistentData().put("elections_mod_profile", profile.copy());
+        playerProfiles.put(player.getUUID(), profile.copy());
+        setDirty();
+    }
+
+    /** The debate clock runs in real server ticks, irrespective of the calendar speed setting. */
+    private void tickDebates(MinecraftServer server) {
+        for (Map.Entry<UUID, CompoundTag> entry : playerProfiles.entrySet()) {
+            CompoundTag profile = entry.getValue();
+            if (!profile.getBoolean("debateActive")) continue;
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            // Pausing while disconnected prevents an invitation from expiring while the player is away.
+            if (player == null) continue;
+            int ticks = Math.max(0, profile.getInt("debateTicks") - 1);
+            profile.putInt("debateTicks", ticks);
+            int round = Math.min(3, (DEBATE_DURATION_TICKS - ticks) / DEBATE_ROUND_TICKS);
+            profile.putInt("debateRound", round);
+            if (ticks <= 0) {
+                finishDebate(player, profile);
+            } else if (ticks % 20 == 0) {
+                player.getPersistentData().put("elections_mod_profile", profile.copy());
+                sendDebateState(player, profile, 1, false);
+                setDirty();
+            }
+        }
+    }
+
+    private void finishDebate(ServerPlayer player, CompoundTag profile) {
+        int score = Math.max(0, Math.min(8, profile.getInt("debateScore")));
+        boolean won = DebateMath.playerWins(score, profile.getInt("debateTargetScore"));
+        int newRating = Math.max(0, Math.min(100, profile.getInt("rating") + (won ? 5 : -5)));
+        profile.putInt("rating", newRating);
+        profile.putBoolean("debateActive", false);
+        profile.putBoolean("debatePending", false);
+        profile.putInt("debateTicks", 0);
+        profile.putString("debateResult", won ? "won" : "lost");
+        playerProfiles.put(player.getUUID(), profile.copy());
+        player.getPersistentData().put("elections_mod_profile", profile.copy());
+        syncPlayerParty(player.getUUID(), profile);
+        addPoliticalNews(won ? "news.politics.debate_win" : "news.politics.debate_loss",
+                profile.getString("name"), profile.getString("debateOpponentName"));
+        player.sendSystemMessage(Component.translatable(won
+                ? "message.elections_mod.debate_won" : "message.elections_mod.debate_lost", won ? 5 : -5)
+                .withStyle(won ? ChatFormatting.GREEN : ChatFormatting.RED));
+        sendDebateState(player, profile, 2, true);
+        refreshPoliticalDirectory(player.getServer());
+        setDirty();
     }
 
     public void submitDecision(ServerPlayer player, boolean campaign, int selection) {
@@ -1357,6 +1487,20 @@ public class WorldCalendar extends SavedData {
                 profile.getInt("birthdayDay"), profile.getInt("birthdayMonth")).toString());
         if (!profile.contains("retirementAge")) profile.putInt("retirementAge", 68 + new Random().nextInt(10));
         if (!profile.contains("rating")) profile.putInt("rating", 50);
+        if (!profile.contains("parliamentSeats")) {
+            profile.putInt("parliamentSeats", NationElectionData.forNation(parseNation(profile.getString("nation"))).parliamentSeats());
+        }
+        profile.putInt("parliamentSeats", Math.max(40, Math.min(650, profile.getInt("parliamentSeats"))));
+        if (!profile.contains("debateNextInviteDate") || newLife) {
+            profile.putString("debateNextInviteDate", date.plusYears(2).toString());
+            profile.putBoolean("debatePending", false);
+            profile.putBoolean("debateActive", false);
+            profile.putInt("debateTicks", 0);
+            profile.putInt("debateRound", 0);
+            profile.putInt("debateScore", 0);
+            profile.putInt("debateAnsweredMask", 0);
+            profile.putString("debateResult", "");
+        }
         if (!profile.contains("newsNotifications")) profile.putBoolean("newsNotifications", true);
 
         PoliticalData.Nation profileNation = parseNation(profile.getString("nation"));
@@ -1582,7 +1726,8 @@ public class WorldCalendar extends SavedData {
 
         NationElectionData.Profile electionProfile = NationElectionData.forNation(nation);
         nextElection = date.plusYears(electionProfile.leadershipTermYears());
-        parliamentSeatCount = electionProfile.parliamentSeats();
+        parliamentSeatCount = Math.max(40, Math.min(650,
+                playerProfile.contains("parliamentSeats") ? playerProfile.getInt("parliamentSeats") : electionProfile.parliamentSeats()));
         nextParliamentaryElectionDate = date.plusYears(electionProfile.parliamentTermYears());
         parliamentaryCycleInitialized = false;
 
@@ -1593,10 +1738,14 @@ public class WorldCalendar extends SavedData {
         aiVotesSettingInitialized = true;
         playerProfile.putBoolean("aiVotesEnabled", aiVotesEnabled);
         registerPlayerParty(playerId, playerProfile, random);
+        Set<String> rosterPortraits = new LinkedHashSet<>();
+        for (CompoundTag existingParty : politicalParties) {
+            addPartyPortraitsToSet(existingParty, rosterPortraits);
+        }
 
         if (npcsEnabled && nation == PoliticalData.Nation.USA) {
-            createNpcPartyWithoutBroadcast(random, "democrat_moderate");
-            createNpcPartyWithoutBroadcast(random, "republican_conservative");
+            createNpcPartyWithoutBroadcast(random, "democrat_moderate", rosterPortraits);
+            createNpcPartyWithoutBroadcast(random, "republican_conservative", rosterPortraits);
         } else if (npcsEnabled) {
             List<String> ideologies = PoliticalData.electionIdeologies(nation);
             List<String> usedPartyIds = new ArrayList<>();
@@ -1611,9 +1760,9 @@ public class WorldCalendar extends SavedData {
                         : PoliticalDemographics.randomPoliticianGender(random);
                 String leaderName = dpa ? "Menduh Thaçi" : PoliticalData.randomName(nation, gender, random);
                 int age = 35 + random.nextInt(31);
-                String portrait = PortraitData.random(nation, gender, age, random);
+                String portrait = PortraitData.randomUnique(nation, gender, age, random, rosterPortraits);
                 CompoundTag party = createPartyRecord(partyId, ideology, leaderName,
-                        gender == PoliticalData.Gender.FEMALE, age, false, portrait, random, nation);
+                        gender == PoliticalData.Gender.FEMALE, age, false, portrait, random, nation, rosterPortraits);
                 party.putInt("parliamentColor", (i + 1) % ParliamentColors.size());
                 party.putInt("rating", 18 + random.nextInt(65));
                 int relation = ideology.equals(playerProfile.getString("ideology"))
@@ -1622,6 +1771,7 @@ public class WorldCalendar extends SavedData {
                 boolean opposition = random.nextInt(100) < 58;
                 party.putBoolean("opposition", opposition);
                 party.putString("oppositionTarget", opposition ? currentRulingPartyId : "");
+                party.putBoolean("parliamentColorLocked", true);
                 politicalParties.add(party);
 
                 CompoundTag botLeader = new CompoundTag();
@@ -1644,6 +1794,9 @@ public class WorldCalendar extends SavedData {
                 .max(Comparator.comparingInt(party -> party.getInt("rating")))
                 .map(party -> party.getString("id"))
                 .orElseGet(() -> politicalParties.isEmpty() ? "" : politicalParties.get(0).getString("id"));
+        CompoundTag initialIncumbent = findParty(currentRulingPartyId);
+        initialPresidentName = initialIncumbent == null ? "" : initialIncumbent.getString("leader");
+        initialPresidentPartyId = currentRulingPartyId;
         for (CompoundTag party : politicalParties) {
             if (party.getBoolean("opposition") && !party.getString("id").equals(currentRulingPartyId)) {
                 party.putString("oppositionTarget", currentRulingPartyId);
@@ -1655,6 +1808,7 @@ public class WorldCalendar extends SavedData {
         newsNotificationCountDate = date.toString();
         newsNotificationCount = 0;
         nextInternationalNewsDate = date.plusDays(30 + random.nextInt(31));
+        addPoliticalNews("news.politics.initial_president", initialPresidentName, initialPresidentPartyId);
         addPoliticalNews("news.politics.government_announcement", currentRulingPartyId, "");
         addPoliticalNews("news.world.diplomacy", "", "");
         schedulePotentialReferendum(nation, random);
@@ -1714,6 +1868,11 @@ public class WorldCalendar extends SavedData {
     }
 
     private void createNpcPartyWithoutBroadcast(Random random, String fixedIdeology) {
+        Set<String> usedPortraits = collectUsedPortraits();
+        createNpcPartyWithoutBroadcast(random, fixedIdeology, usedPortraits);
+    }
+
+    private void createNpcPartyWithoutBroadcast(Random random, String fixedIdeology, Set<String> usedPortraits) {
         PoliticalData.Nation nation = parseNation(politicalRosterNation);
         List<String> ideologies = PoliticalData.electionIdeologies(nation);
         if (ideologies.isEmpty()) return;
@@ -1722,16 +1881,23 @@ public class WorldCalendar extends SavedData {
         PoliticalData.Gender gender = PoliticalDemographics.randomPoliticianGender(random);
         String founder = PoliticalData.randomName(nation, gender, random);
         int age = 34 + random.nextInt(29);
-        String portrait = PortraitData.random(nation, gender, age, random);
+        String portrait = PortraitData.randomUnique(nation, gender, age, random, usedPortraits);
         String id = "dynamic_party:" + UUID.randomUUID();
         CompoundTag party = createPartyRecord(id, ideology, founder, gender == PoliticalData.Gender.FEMALE,
-                age, false, portrait, random, nation);
+                age, false, portrait, random, nation, usedPortraits);
         party.putString("founder", founder);
-        party.putString("customNameKey", "party_formation.elections_mod.name." + random.nextInt(8));
+        if (nation == PoliticalData.Nation.USA && ideology.startsWith("democrat")) {
+            party.putString("customNameKey", "party.elections_mod.us_democratic");
+        } else if (nation == PoliticalData.Nation.USA && ideology.startsWith("republican")) {
+            party.putString("customNameKey", "party.elections_mod.us_republican");
+        } else {
+            party.putString("customNameKey", "party_formation.elections_mod.name." + random.nextInt(8));
+        }
         party.putInt("rating", 12 + random.nextInt(24));
         party.putInt("parliamentColor", Math.floorMod(politicalParties.size(), ParliamentColors.size()));
         party.putBoolean("opposition", true);
         party.putString("oppositionTarget", currentRulingPartyId);
+        party.putBoolean("parliamentColorLocked", true);
         politicalParties.add(party);
         CompoundTag leader = new CompoundTag();
         leader.putUUID("id", UUID.randomUUID());
@@ -1750,7 +1916,15 @@ public class WorldCalendar extends SavedData {
     private CompoundTag createPartyRecord(String partyId, String ideology, String leaderName, boolean leaderFemale,
                                           int leaderAge, boolean playerParty, String leaderPortrait,
                                           Random random, PoliticalData.Nation nation) {
+        return createPartyRecord(partyId, ideology, leaderName, leaderFemale, leaderAge, playerParty,
+                leaderPortrait, random, nation, collectUsedPortraits());
+    }
+
+    private CompoundTag createPartyRecord(String partyId, String ideology, String leaderName, boolean leaderFemale,
+                                          int leaderAge, boolean playerParty, String leaderPortrait,
+                                          Random random, PoliticalData.Nation nation, Set<String> usedPortraits) {
         CompoundTag party = new CompoundTag();
+        if (leaderPortrait != null && !leaderPortrait.isBlank()) usedPortraits.add(leaderPortrait);
         party.putString("id", partyId);
         party.putString("coalitionId", "");
         party.putString("ideology", ideology);
@@ -1759,22 +1933,43 @@ public class WorldCalendar extends SavedData {
         party.putInt("leaderAge", leaderAge);
         party.putString("leaderPortrait", leaderPortrait);
         party.putBoolean("playerParty", playerParty);
+        party.putBoolean("parliamentColorLocked", true);
         PoliticalData.Gender deputyGender = PoliticalDemographics.randomPoliticianGender(random);
         party.putString("deputy", PoliticalData.randomName(nation, deputyGender, random));
         party.putBoolean("deputyFemale", deputyGender == PoliticalData.Gender.FEMALE);
         party.putInt("deputyAge", 32 + random.nextInt(26));
-        party.putString("deputyPortrait", PortraitData.random(nation, deputyGender, party.getInt("deputyAge"), random));
+        party.putString("deputyPortrait", PortraitData.randomUnique(nation, deputyGender,
+                party.getInt("deputyAge"), random, usedPortraits));
         ListTag successors = new ListTag();
         ListTag successorPortraits = new ListTag();
         for (int i = 0; i < 2; i++) {
             PoliticalData.Gender successorGender = PoliticalDemographics.randomPoliticianGender(random);
             int successorAge = 35 + random.nextInt(31);
             successors.add(net.minecraft.nbt.StringTag.valueOf(PoliticalData.randomName(nation, successorGender, random)));
-            successorPortraits.add(net.minecraft.nbt.StringTag.valueOf(PortraitData.random(nation, successorGender, successorAge, random)));
+            successorPortraits.add(net.minecraft.nbt.StringTag.valueOf(PortraitData.randomUnique(
+                    nation, successorGender, successorAge, random, usedPortraits)));
         }
         party.put("successors", successors);
         party.put("successorPortraits", successorPortraits);
         return party;
+    }
+
+    private Set<String> collectUsedPortraits() {
+        Set<String> portraits = new LinkedHashSet<>();
+        for (CompoundTag party : politicalParties) addPartyPortraitsToSet(party, portraits);
+        return portraits;
+    }
+
+    private void addPartyPortraitsToSet(CompoundTag party, Set<String> portraits) {
+        for (String key : new String[]{"leaderPortrait", "deputyPortrait"}) {
+            String value = party.getString(key);
+            if (!value.isBlank()) portraits.add(value);
+        }
+        ListTag successors = party.getList("successorPortraits", 8);
+        for (int i = 0; i < successors.size(); i++) {
+            String value = successors.getString(i);
+            if (!value.isBlank()) portraits.add(value);
+        }
     }
 
     private void registerPlayerParty(UUID playerId, CompoundTag profile, Random random) {
@@ -1812,6 +2007,7 @@ public class WorldCalendar extends SavedData {
         party.putInt("relation", 0);
         party.putBoolean("opposition", false);
         party.putString("oppositionTarget", "");
+        party.putBoolean("parliamentColorLocked", true);
         politicalParties.add(party);
         playerProfiles.put(playerId, profile.copy());
         setDirty();
@@ -1860,7 +2056,7 @@ public class WorldCalendar extends SavedData {
         if (politicalParties.stream().anyMatch(party -> party.getString("id").equals("party.elections_mod.macedonian_dpa"))) return;
         PoliticalData.Nation nation = PoliticalData.Nation.MACEDONIA;
         int age = 45;
-        String portrait = PortraitData.random(nation, PoliticalData.Gender.MALE, age, random);
+        String portrait = PortraitData.randomUnique(nation, PoliticalData.Gender.MALE, age, random, collectUsedPortraits());
         CompoundTag party = createPartyRecord("party.elections_mod.macedonian_dpa", "albanian_nationalism",
                 "Menduh Thaçi", false, age, false, portrait, random, nation);
         party.putInt("rating", 18 + random.nextInt(65));
@@ -1868,6 +2064,7 @@ public class WorldCalendar extends SavedData {
         party.putBoolean("opposition", true);
         party.putString("oppositionTarget", currentRulingPartyId);
         party.putInt("parliamentColor", Math.floorMod(politicalParties.size(), ParliamentColors.size()));
+        party.putBoolean("parliamentColorLocked", true);
         politicalParties.add(party);
         CompoundTag leader = new CompoundTag();
         leader.putUUID("id", UUID.randomUUID());
@@ -1889,6 +2086,8 @@ public class WorldCalendar extends SavedData {
         result.putString("nation", politicalRosterNation);
         result.putString("generation", politicalGenerationId);
         result.putString("currentRulingPartyId", currentRulingPartyId);
+        result.putString("initialPresidentName", initialPresidentName);
+        result.putString("initialPresidentPartyId", initialPresidentPartyId);
         CompoundTag viewerProfile = viewerId == null ? new CompoundTag() : playerProfile(viewerId);
         String viewerPartyId = viewerProfile.getString("party");
         CompoundTag playerParty = politicalParties.stream()
@@ -2026,6 +2225,8 @@ public class WorldCalendar extends SavedData {
         entry.putString("arg3", arg3 == null ? "" : arg3);
         entry.putString("arg4", arg4 == null ? "" : arg4);
         entry.putString("originNation", originNation == null ? "" : originNation);
+        entry.putBoolean("foreignNews", originNation != null && !originNation.isBlank()
+                && !originNation.equals(politicalRosterNation));
         appendPoliticalNews(entry);
     }
 
@@ -2135,6 +2336,7 @@ public class WorldCalendar extends SavedData {
         party.putBoolean("opposition", true);
         party.putString("oppositionTarget", currentRulingPartyId);
         party.putInt("parliamentColor", Math.floorMod(politicalParties.size(), ParliamentColors.size()));
+        party.putBoolean("parliamentColorLocked", true);
         politicalParties.add(party);
 
         CompoundTag leader = new CompoundTag();
@@ -2178,7 +2380,7 @@ public class WorldCalendar extends SavedData {
         PoliticalData.Gender gender = PoliticalDemographics.randomPoliticianGender(random);
         String founder = PoliticalData.randomName(nation, gender, random);
         int age = 34 + random.nextInt(29);
-        String portrait = PortraitData.random(nation, gender, age, random);
+        String portrait = PortraitData.randomUnique(nation, gender, age, random, collectUsedPortraits());
         String id = "dynamic_party:" + UUID.randomUUID();
         CompoundTag party = createPartyRecord(id, ideology, founder, gender == PoliticalData.Gender.FEMALE,
                 age, false, portrait, random, nation);
@@ -2213,6 +2415,7 @@ public class WorldCalendar extends SavedData {
         }
         party.putInt("parliamentColor", assignedColor >= 0 ? assignedColor
                 : Math.floorMod(politicalParties.size(), ParliamentColors.size()));
+        party.putBoolean("parliamentColorLocked", true);
         politicalParties.add(party);
 
         CompoundTag leader = new CompoundTag();
@@ -2238,6 +2441,11 @@ public class WorldCalendar extends SavedData {
     private void setCurrentRulingParty(String partyId) {
         if (partyId == null || partyId.isBlank()) return;
         currentRulingPartyId = partyId;
+        CompoundTag incumbent = findParty(partyId);
+        if (incumbent != null) {
+            initialPresidentName = incumbent.getString("leader");
+            initialPresidentPartyId = partyId;
+        }
         for (CompoundTag party : politicalParties) {
             if (party.getString("id").equals(partyId)) {
                 removeFromCoalition(party);
@@ -2275,10 +2483,6 @@ public class WorldCalendar extends SavedData {
 
     /** Cycles the player's party through an unused, persistent chamber color. */
     public void cyclePlayerParliamentColor(ServerPlayer player) {
-        if (!parliamentaryElectionActive) {
-            player.sendSystemMessage(Component.translatable("message.elections_mod.parliament_color_unavailable"));
-            return;
-        }
         ensurePoliticalRoster(player);
         CompoundTag profile = playerProfile(player.getUUID());
         if (!isProfileForThisNation(profile)) return;
@@ -2299,6 +2503,7 @@ public class WorldCalendar extends SavedData {
             if (!used.contains(candidate)) { chosen = candidate; break; }
         }
         playerParty.putInt("parliamentColor", chosen);
+        playerParty.putBoolean("parliamentColorLocked", true);
         for (CompoundTag result : parliamentaryResults) {
             if (result.getString("id").equals(partyId)) result.putInt("parliamentColor", chosen);
         }
@@ -2677,6 +2882,7 @@ public class WorldCalendar extends SavedData {
         List<Integer> support = AutonomyElectionMath.normalize(List.of(weights[0], weights[1], weights[2], weights[3]));
         String[] platforms = {"autonomy_candidate.regionalist", "autonomy_candidate.social_reform",
                 "autonomy_candidate.unity_conservative", "autonomy_candidate.independence"};
+        Set<String> autonomyPortraits = collectUsedPortraits();
         for (int i = 0; i < AutonomyElectionMath.CANDIDATE_COUNT; i++) {
             PoliticalData.Gender gender = PoliticalDemographics.randomPoliticianGender(random);
             int age = 34 + random.nextInt(31);
@@ -2688,7 +2894,7 @@ public class WorldCalendar extends SavedData {
             candidate.putBoolean("selfNominated", i == 3);
             candidate.putBoolean("female", gender == PoliticalData.Gender.FEMALE);
             candidate.putInt("age", age);
-            candidate.putString("portrait", PortraitData.random(host, gender, age, random));
+            candidate.putString("portrait", PortraitData.randomUnique(host, gender, age, random, autonomyPortraits));
             autonomyCandidates.add(candidate);
         }
     }
@@ -2738,16 +2944,46 @@ public class WorldCalendar extends SavedData {
      * player profiles in this multiplayer world. Their election/law stories are
      * shared with everyone, so each player's journal distinguishes domestic/foreign items.
      */
-    /** Foreign-country feeds receive only real player election outcomes, never simulated party congresses. */
+    /** Periodic world feed populated from large and geopolitically relevant countries. */
     private void generateInternationalNews(MinecraftServer server) {
-        // Deliberately empty. Real election outcomes are copied to other country calendars
-        // by shareMultiplayerElectionResults(), preserving the originating country.
+        if (politicalRosterNation.isBlank() || date.isBefore(nextInternationalNewsDate)) return;
+        String[] majorNations = {
+                "USA", "CHINA", "INDIA", "RUSSIA", "RUSSIA", "GERMANY", "FRANCE", "UNITED_KINGDOM",
+                "JAPAN", "BRAZIL", "ITALY", "POLAND", "UKRAINE", "TURKEY", "CANADA", "MEXICO", "SOUTH_KOREA"
+        };
+        String[] worldTopics = {
+                "news.world.economy_positive", "news.world.prices", "news.world.infrastructure",
+                "news.world.diplomacy", "news.world.industry", "news.world.energy", "news.world.cybersecurity",
+                "news.world.trade", "news.world.budget", "news.world.public_procurement",
+                "news.world.regional_development", "news.world.public_opinion", "news.world.education"
+        };
+        Random random = new Random(date.toEpochDay() * 0xD1B54A32D192ED03L + politicalGenerationId.hashCode());
+        // Preserve Russia's extra weight but never select the local country as its own foreign source.
+        List<String> foreignNations = java.util.Arrays.stream(majorNations)
+                .filter(nation -> !nation.equals(politicalRosterNation)).toList();
+        if (foreignNations.isEmpty()) return;
+        String origin = foreignNations.get(random.nextInt(foreignNations.size()));
+        String topic = worldTopics[random.nextInt(worldTopics.length)];
+        addPoliticalNewsFromNation("news.international.world_event", "nation.elections_mod." + origin.toLowerCase(java.util.Locale.ROOT),
+                topic, "", "", origin);
+        // Some updates contain two headlines, but the feed remains occasional rather than spammy.
+        if (random.nextInt(4) == 0) {
+            List<String> otherForeignNations = foreignNations.stream().filter(nation -> !nation.equals(origin)).toList();
+            if (!otherForeignNations.isEmpty()) {
+                String secondOrigin = otherForeignNations.get(random.nextInt(otherForeignNations.size()));
+                addPoliticalNewsFromNation("news.international.world_event",
+                        "nation.elections_mod." + secondOrigin.toLowerCase(java.util.Locale.ROOT),
+                        worldTopics[random.nextInt(worldTopics.length)], "", "", secondOrigin);
+            }
+        }
+        nextInternationalNewsDate = date.plusDays(18 + random.nextInt(23));
+        setDirty();
     }
 
     private void generateDailyNews(MinecraftServer server) {
         if (politicalParties.isEmpty()) return;
         Random random = new Random(date.toEpochDay() * 0x9E3779B97F4A7C15L + politicalGenerationId.hashCode());
-        if (random.nextInt(8) != 0) return;
+        if (random.nextInt(5) != 0) return;
         if (random.nextInt(100) < 48) {
             String[] worldEvents = {
                     "news.world.economy_positive", "news.world.prices", "news.world.infrastructure",
@@ -2755,7 +2991,9 @@ public class WorldCalendar extends SavedData {
                     "news.world.diplomacy", "news.world.transport", "news.world.public_health",
                     "news.world.energy", "news.world.industry", "news.world.labour",
                     "news.world.culture", "news.world.housing", "news.world.agriculture",
-                    "news.world.cybersecurity", "news.world.weather", "news.world.public_transport"
+                    "news.world.cybersecurity", "news.world.weather", "news.world.public_transport",
+                    "news.world.trade", "news.world.budget", "news.world.public_procurement",
+                    "news.world.regional_development", "news.world.public_opinion"
             };
             String key = worldEvents[random.nextInt(worldEvents.length)];
             CompoundTag government = findParty(currentRulingPartyId);
@@ -2783,7 +3021,7 @@ public class WorldCalendar extends SavedData {
             if (eligible.isEmpty()) return;
             CompoundTag party = eligible.get(random.nextInt(eligible.size()));
             String id = party.getString("id");
-            switch (random.nextInt(8)) {
+            switch (random.nextInt(11)) {
                 case 0 -> addPoliticalNews("news.politics.party_statement", id, party.getString("leader"));
                 case 1 -> {
                     int change = 1 + random.nextInt(4);
@@ -2800,6 +3038,9 @@ public class WorldCalendar extends SavedData {
                 case 4 -> addPoliticalNews("news.politics.press_conference", id, party.getString("leader"));
                 case 5 -> addPoliticalNews("news.politics.membership_drive", id, "");
                 case 6 -> addPoliticalNews("news.politics.policy_launch", id, "");
+                case 7 -> addPoliticalNews("news.politics.parliamentary_hearing", id, "");
+                case 8 -> addPoliticalNews("news.politics.no_confidence_debate", id, currentRulingPartyId);
+                case 9 -> addPoliticalNews("news.politics.candidate_debate", id, party.getString("leader"));
                 default -> addPoliticalNews("news.politics.government_announcement", currentRulingPartyId, "");
             }
         }
@@ -2830,9 +3071,11 @@ public class WorldCalendar extends SavedData {
         }
         if (electionActive) return false;
         if (secondRoundPending) return false;
-        if (!secondRoundPending && (hasElectionCompleted || !date.isBefore(nextElection)) && electionInviteTicks <= 0) {
-            return false;
+        if (!date.isBefore(nextElection) && !electionInvitationIssued && electionInviteTicks <= 0) {
+            electionInvitationIssued = true;
+            electionInviteTicks = ELECTION_REGISTRATION_TICKS;
         }
+        if (electionInviteTicks <= 0) return false;
         CompoundTag joiningProfile = player.getPersistentData().getCompound("elections_mod_profile");
         if (!joiningProfile.getBoolean("complete")
                 || !joiningProfile.getString("nation").equals(politicalRosterNation)) {
@@ -2858,10 +3101,6 @@ public class WorldCalendar extends SavedData {
                 }
             }
         }
-        if (electionInviteTicks == 0) {
-            electionInviteTicks = 200;
-            electionInvitationIssued = true;
-        }
         boolean joined = registeredCandidates.add(player.getUUID());
         if (joined) electionParticipants.add(player.getUUID());
         player.sendSystemMessage(Component.translatable(joined
@@ -2881,6 +3120,8 @@ public class WorldCalendar extends SavedData {
                 candidate.setVotes(0);
                 candidate.setSupport(0);
             });
+            // A voter may cast a fresh ballot in the runoff. Keep the participant
+            // history, but only the two remaining candidates are barred from voting.
             secondRound = true;
             secondRoundPending = false;
         } else {
@@ -2940,6 +3181,8 @@ public class WorldCalendar extends SavedData {
         }
         electionTicks = ELECTION_DURATION_TICKS;
         electionActive = true;
+        candidates.forEach(candidate -> { candidate.setVotes(0); candidate.setSupport(0.0); });
+        updateSupport();
         setDirty();
         MinecraftServer server = player.getServer();
         for (ServerPlayer online : playersInThisNation(server)) {
@@ -2955,13 +3198,11 @@ public class WorldCalendar extends SavedData {
 
     public void castVote(ServerPlayer player, UUID candidateId) {
         CompoundTag voterProfile = playerProfile(player.getUUID());
+        boolean isCurrentCandidate = candidates.stream().anyMatch(candidate -> candidate.player()
+                && candidate.playerUuid().equals(player.getUUID().toString()));
         if (voterProfile == null || !voterProfile.getBoolean("complete")
                 || !politicalRosterNation.equals(voterProfile.getString("nation"))
-                || !electionActive || playerVotes.containsKey(player.getUUID())
-                || registeredCandidates.contains(player.getUUID())
-                || electionParticipants.contains(player.getUUID())
-                || candidates.stream().anyMatch(candidate -> candidate.player()
-                    && candidate.playerUuid().equals(player.getUUID().toString()))
+                || !ElectionBallotRules.canCastBallot(electionActive, playerVotes.containsKey(player.getUUID()), isCurrentCandidate)
                 || candidates.stream().noneMatch(candidate -> candidate.id().equals(candidateId))) {
             player.sendSystemMessage(Component.translatable("message.elections_mod.invalid_vote"));
             return;
@@ -2975,10 +3216,11 @@ public class WorldCalendar extends SavedData {
     }
 
     public boolean hasVoted(UUID playerId) {
-        // The client uses this flag to disable the ballot click area for candidates too.
+        // A voter may vote once in each round. Current candidates cannot vote;
+        // prior-round participation is retained only for the historical result.
         return playerVotes.containsKey(playerId)
-                || registeredCandidates.contains(playerId)
-                || electionParticipants.contains(playerId);
+                || candidates.stream().anyMatch(candidate -> candidate.player()
+                    && candidate.playerUuid().equals(playerId.toString()));
     }
 
     private void createCandidates(ServerPlayer player) {
@@ -3029,7 +3271,7 @@ public class WorldCalendar extends SavedData {
             leader.putString("name", PoliticalData.randomName(nation, gender, random));
             leader.putBoolean("female", gender == PoliticalData.Gender.FEMALE);
             leader.putInt("age", 35 + random.nextInt(31));
-            leader.putString("portrait", PortraitData.random(nation, gender, leader.getInt("age"), random));
+            leader.putString("portrait", PortraitData.randomUnique(nation, gender, leader.getInt("age"), random, collectUsedPortraits()));
             leader.putInt("retirementAge", 68 + random.nextInt(10));
             leader.putString("nextBirthday", date.plusYears(1).toString());
             botLeaders.add(leader);
@@ -3107,7 +3349,7 @@ public class WorldCalendar extends SavedData {
         leader.putString("name", PoliticalData.randomName(nation, gender, random));
         leader.putBoolean("female", gender == PoliticalData.Gender.FEMALE);
         leader.putInt("age", 35 + random.nextInt(31));
-        leader.putString("portrait", PortraitData.random(nation, gender, leader.getInt("age"), random));
+        leader.putString("portrait", PortraitData.randomUnique(nation, gender, leader.getInt("age"), random, collectUsedPortraits()));
         leader.putInt("retirementAge", 68 + random.nextInt(10));
         leader.putString("nextBirthday", date.plusYears(1).toString());
         syncBotPartyRecord(leader);
@@ -3194,6 +3436,25 @@ public class WorldCalendar extends SavedData {
             if (!date.isBefore(nextElection) && profile.getBoolean("campaignPending")) {
                 profile.putBoolean("campaignPending", false);
             }
+            if (!profile.getBoolean("debatePending") && !profile.getBoolean("debateActive")
+                    && isValidDate(profile.getString("debateNextInviteDate"))
+                    && !date.isBefore(LocalDate.parse(profile.getString("debateNextInviteDate")))) {
+                List<CompoundTag> opponents = politicalParties.stream()
+                        .filter(party -> !party.getBoolean("playerParty")
+                                && !party.getString("id").equals(profile.getString("party"))).toList();
+                if (!opponents.isEmpty()) {
+                    CompoundTag opponent = opponents.get(new Random(date.toEpochDay() ^ entry.getKey().getLeastSignificantBits())
+                            .nextInt(opponents.size()));
+                    profile.putBoolean("debatePending", true);
+                    profile.putString("debateOpponentName", opponent.getString("leader"));
+                    profile.putString("debateOpponentParty", opponent.getString("id"));
+                    profile.putInt("debateOpponentRating", Math.max(0, Math.min(100, opponent.getInt("rating"))));
+                    profile.putString("debateNextInviteDate", date.plusYears(2).toString());
+                    setDirty();
+                } else {
+                    profile.putString("debateNextInviteDate", date.plusMonths(1).toString());
+                }
+            }
             if (online != null) {
                 online.getPersistentData().put("elections_mod_profile", profile.copy());
                 sendPendingDecisions(online);
@@ -3270,6 +3531,7 @@ public class WorldCalendar extends SavedData {
         int serverTick = server.getTickCount();
         if (serverTick == lastProcessedServerTick) return;
         lastProcessedServerTick = serverTick;
+        tickDebates(server);
         if (speed > 0 && !electionActive && !parliamentaryElectionActive && electionInviteTicks == 0) {
             // 20 server ticks are one real second: x1..x5 advance 1..5 calendar days/sec.
             // Election countdowns still use
@@ -3305,7 +3567,7 @@ public class WorldCalendar extends SavedData {
         if (speed > 0 && !electionActive && !secondRoundPending && !electionInvitationIssued
                 && !date.isBefore(nextElection) && !countryPlayers.isEmpty()) {
             electionInvitationIssued = true;
-            electionInviteTicks = 10 * 20;
+            electionInviteTicks = ELECTION_REGISTRATION_TICKS;
             setDirty();
             broadcastElectionState(level.getServer());
         }
@@ -3313,10 +3575,8 @@ public class WorldCalendar extends SavedData {
             electionTicks--;
             if (electionTicks % 20 == 0) {
                 evolvePolling();
-                double earlyFinishThreshold = secondRound ? 0.58 : 0.45;
-                if (candidates.stream().anyMatch(candidate -> candidate.support() >= earlyFinishThreshold)) {
-                    finishElection(level.getServer());
-                }
+                // Every ballot, including the U.S. two-camp ballot and the runoff, uses
+                // the full timed campaign. Support thresholds must never finish it early.
                 broadcastElectionState(level.getServer());
             }
             if (electionActive && electionTicks <= 0) finishElection(level.getServer());
@@ -3341,14 +3601,14 @@ public class WorldCalendar extends SavedData {
     private void evolvePolling() {
         Random random = new Random(date.toEpochDay() * 31 + electionTicks + candidates.size());
         candidates.forEach(candidate -> candidate.setAppeal(Math.max(0.35,
-                Math.min(3.25, candidate.appeal() + random.nextDouble() * 0.06 - 0.03))));
+                Math.min(3.25, candidate.appeal() + random.nextDouble() * 0.008 - 0.004))));
         updateSupport();
     }
 
     private void updateSupport() {
         double progress = Math.min(1.0, Math.max(0.0,
                 (ELECTION_DURATION_TICKS - electionTicks) / (double) ELECTION_DURATION_TICKS));
-        double[] appealWeights = candidates.stream().mapToDouble(candidate -> Math.max(0.0, candidate.appeal() * progress)).toArray();
+        double[] appealWeights = candidates.stream().mapToDouble(candidate -> Math.max(0.0, candidate.appeal())).toArray();
         List<Integer> humanChoices = new ArrayList<>();
         for (UUID choice : playerVotes.values()) {
             for (int i = 0; i < candidates.size(); i++) {
@@ -3358,12 +3618,12 @@ public class WorldCalendar extends SavedData {
                 }
             }
         }
-        double[] shares = AiVoteMath.supportShares(appealWeights, aiVotesEnabled, humanChoices);
+        double[] shares = AiVoteMath.supportShares(appealWeights, aiVotesEnabled, humanChoices, progress);
         for (int i = 0; i < candidates.size(); i++) {
             candidates.get(i).setSupport(shares[i]);
         }
         for (Candidate candidate : candidates) {
-            candidate.setVotes(candidate.support() * 100_000.0);
+            candidate.setVotes(candidate.support() * 10_000.0);
         }
         candidates.sort(Comparator.comparingDouble(Candidate::support).reversed());
         setDirty();
@@ -3742,11 +4002,13 @@ public class WorldCalendar extends SavedData {
             if (party.getString("id").equals(currentRulingPartyId)) weight *= 1.35;
             if (!party.getString("coalitionId").isBlank()) weight *= 1.04;
             result.putDouble("weight", weight);
+            result.putDouble("baseWeight", weight);
             result.putDouble("support", 0.0);
             result.putInt("seats", 0);
             parliamentaryResults.add(result);
         }
-        updateParliamentSupport(random);
+        // Polling begins at zero. The first update will only reveal the first small
+        // portion of the electorate, then fill gradually over the full election timer.
         broadcastToNation(server, Component.translatable(
                 "message.elections_mod.parliament_started", parliamentSeatCount)
                 .withStyle(ChatFormatting.GOLD), false);
@@ -3759,22 +4021,32 @@ public class WorldCalendar extends SavedData {
     }
 
     private void updateParliamentSupport(Random random) {
+        if (parliamentaryResults.isEmpty()) return;
+        double progress = Math.max(0.0, Math.min(1.0,
+                (ELECTION_DURATION_TICKS - parliamentaryElectionTicks) / (double) ELECTION_DURATION_TICKS));
         double total = 0.0;
-        for (CompoundTag result : parliamentaryResults) {
-            double weight = Math.max(0.01, result.getDouble("weight"));
-            weight *= 0.985 + random.nextDouble() * 0.03;
-            result.putDouble("weight", weight);
-            total += weight;
+        double[] baseWeights = new double[parliamentaryResults.size()];
+        for (int i = 0; i < parliamentaryResults.size(); i++) {
+            CompoundTag result = parliamentaryResults.get(i);
+            double baseline = Math.max(0.01, result.contains("baseWeight")
+                    ? result.getDouble("baseWeight") : result.getDouble("weight"));
+            // Small bounded polling noise around the stable party rating; no cumulative random walk.
+            double adjusted = baseline * (0.99 + random.nextDouble() * 0.02);
+            baseWeights[i] = adjusted;
+            total += adjusted;
         }
         if (total <= 0.0) return;
-        double[] shares = new double[parliamentaryResults.size()];
+        double[] finalShares = new double[parliamentaryResults.size()];
         for (int i = 0; i < parliamentaryResults.size(); i++) {
-            shares[i] = parliamentaryResults.get(i).getDouble("weight") / total;
-            parliamentaryResults.get(i).putDouble("support", shares[i]);
+            finalShares[i] = baseWeights[i] / total;
+            parliamentaryResults.get(i).putDouble("support", finalShares[i] * progress);
         }
         NationElectionData.Allocation allocation = currentElectionProfile().allocation();
-        int[] seats = dev.kusyaka.elections_mod.world.ParliamentMath.apportionSeats(shares, parliamentSeatCount, allocation);
-        for (int i = 0; i < seats.length; i++) parliamentaryResults.get(i).putInt("seats", seats[i]);
+        int[] projectedSeats = ParliamentMath.apportionSeats(finalShares, parliamentSeatCount, allocation);
+        for (int i = 0; i < projectedSeats.length; i++) {
+            int visibleSeats = progress >= 0.999 ? projectedSeats[i] : (int)Math.floor(projectedSeats[i] * progress);
+            parliamentaryResults.get(i).putInt("seats", visibleSeats);
+        }
         parliamentaryResults.sort(Comparator.comparingDouble((CompoundTag entry) -> entry.getDouble("support")).reversed());
         setDirty();
     }
