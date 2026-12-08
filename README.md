@@ -1,7 +1,23 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.6.6` (development).
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.7.0` (development).
 
+
+## Update 0.7.0 — election pacing, debate events, international news and political identity
+
+- Executive and parliamentary polling begins at 0 and builds progressively over the full election window. Candidate appeal changes only slightly around its baseline; parliamentary support uses a stable party-rating baseline with bounded noise rather than a cumulative random walk. Displayed vote totals are reduced to a 10,000-vote scale.
+- Executive election rounds, including U.S. two-camp ballots and runoffs, now use the full timer. A runoff resets candidate vote totals and support to zero before it begins.
+- Scheduled candidate registration is kept open while its registration timer is active; calendar-day advancement is paused during registration so the window cannot be skipped by a fast calendar.
+- The generated starting government now has an incumbent leader from the ruling party, persisted as the initial president and announced in the political news feed.
+- Added political debates: invitations are issued no more than once every two in-game years; each debate lasts two real minutes and has four timed rounds. Answers affect the score, a win gives +5 political points, a loss gives −5, and declining has no rating penalty. The timer pauses while the player is offline.
+- Added richer domestic and international news. International briefs are generated from a rotating pool weighted toward major countries and are tagged as foreign coverage in the news feed.
+- Russian NPC name generation excludes the special North-Caucasus name pool from its ordinary pool; those names are only selected through a rare 2% branch. Russian male NPC portrait generation uses the same rare 2% Caucasus branch rather than mixing those portraits into the ordinary Russian pool.
+- AI portrait selection is shuffled in the character creator, with dedicated Ukraine, Russia, Belarus and Israel portrait variants moved to the end of the cycle. Roster generation avoids repeating portraits while unused eligible faces remain.
+- Starting a new life requires confirming the parliamentary chamber size again. Party colours are persistent and locked to the party; the player can cycle to a colour not used by another party. U.S. NPC party labels use the requested Democratic/Republican Party of America names, while custom player party names remain available. Added the Ukrainian surname «Шелемаха».
+
+### 0.7.0 validation boundary
+
+Standalone Java checks for political data and portrait pools pass, including portrait resource coverage, unique roster portraits, the rare Russian Caucasus pool, and the new Ukrainian surname. Locale JSON files parse and share the same key set. A full ForgeGradle build and in-game test remain unverified because the Gradle 8.8 distribution host (`services.gradle.org`) could not be resolved in this environment.
 
 ## Update 0.6.6 — respawn settings, NPC/AI controls, names and post-war politics
 
@@ -42,7 +58,7 @@ Java 17 compilation and executable smoke tests for the standalone political data
 
 ## Version history
 
-The mod version sequence started at `0.1.0`; the current source update is `0.6.6` (development). The Gradle archive version and generated mod metadata use this value.
+The mod version sequence started at `0.1.0`; the current source update is `0.7.0` (development). The Gradle archive version and generated mod metadata use this value.
 
 ## Build
 
@@ -58,7 +74,7 @@ The distributable jar is written to `build/libs/`. ForgeGradle downloads Minecra
 
 On a player's first join to a world, character setup appears. Profiles and the world calendar are saved. The New Life item opens the creator again. The calendar begins on 01.01.2000; the time controller supports pause and x1–x5 (x1 advances one calendar day per real second, x5 five days per second. Calendar updates run once per server tick with a duplicate-tick guard).
 
-Use the Elections item to open the election selector. The legacy Voting block and its registry entries are retained for existing worlds, but the Voting item is no longer shown in the creative inventory. Nominations remain open for ten seconds, allowing several players to join; the election then starts. At a scheduled date this window opens automatically, and if no one registers the next election is four years later. During each round, click a candidate in the election screen to vote once; reopen the screen using the Elections item while the parliamentary election is active. Completed parliamentary election screens stay locked until the next scheduled parliamentary election; historical results remain available from the Parties directory. A vote adds up to two percentage points, capped at 100%, with other shares reduced if necessary. Polls start at 0%; a candidate can finish the first round early at 45%, while the runoff early-finish threshold is 58%; otherwise the round ends when its timer expires.
+Use the Elections item to open the election selector. The legacy Voting block and its registry entries are retained for existing worlds, but the Voting item is no longer shown in the creative inventory. At a scheduled date, candidate registration opens for one real minute; the calendar date is held during that window so a fast time setting cannot skip it. If nobody registers, the next election is rescheduled. When registration ends, the executive election begins and runs for its full three-minute timer. During each round, click a candidate in the election screen to vote once; reopen the screen using the Elections item while the parliamentary election is active. Completed parliamentary election screens stay locked until the next scheduled parliamentary election; historical results remain available from the Parties directory. A vote adds up to two percentage points, capped at 100%, with other shares reduced if necessary. Presidential and parliamentary support starts at 0% and builds throughout the election timer. Neither the first executive round nor the runoff can finish early; each uses its full three-minute timer. Voters may cast one ballot in each round.
 
 Thirty days before the scheduled election, players can select five campaign promises to improve their candidate's appeal. Publicity is handled by the separate Publicity item and its daily cooldown rules. Use the Rating item to view approval. Characters age each year and leave politics between ages 68 and 77, after which the player creates a new character. Candidate incidents are rare, with a 0.5% chance per candidate at the start of each round.
 
@@ -70,7 +86,7 @@ The **Parties** item opens a server-synchronized political directory with tabs f
 
 ## Parliamentary elections (Stage 4)
 
-After a presidential / prime-minister election, the elected official is inaugurated one in-game month later. The parliamentary election is then scheduled five in-game months after the inauguration (six months after the executive election). If the first executive round has no winner, the runoff is held one in-game week after the first round. The party that won the national election receives a 35% support-weight advantage in version 0.5.1 (previously 22%). Party ratings also affect parliamentary vote shares. The chamber size can be entered in the start menu from 120 to 350 seats (default 180); seats are distributed proportionally using the largest-remainder method. During the election, the screen displays party leaders as text, vote percentages, integer seat counts and a seat diagram in the centre; leader portraits are omitted to keep the data readable.
+After a presidential / prime-minister election, the elected official is inaugurated one in-game month later. The parliamentary election is then scheduled five in-game months after the inauguration (six months after the executive election). If the first executive round has no winner, the runoff is held one in-game week after the first round. The party that won the national election receives a 35% support-weight advantage in version 0.5.1 (previously 22%). Party ratings also affect parliamentary vote shares. The chamber size can be entered in the start menu from 40 to 650 seats (default 180); seats are distributed proportionally using the largest-remainder method. During the election, the screen displays party leaders as text, vote percentages, integer seat counts and a seat diagram in the centre; leader portraits are omitted to keep the data readable.
 
 A player who loses the second round by a landslide (36% or less against a winner with at least 42%) can optionally challenge the result. A successful challenge has a 0.2% chance; declining has no penalty.
 
@@ -90,7 +106,7 @@ Older saves remain compatible: existing nation IDs are unchanged, while newly ad
 
 The original portrait pack is included under `textures/gui/portraits/` and normalized to 210×210 RGBA textures. The 0.6.4 update adds 13 Caucasus portraits from the newly supplied pack, with mixed Caucasus and white male pools for Georgia, Armenia, Azerbaijan, and selected Russian profiles. The character creator lets the player cycle through portraits that match gender, available age group, and the supported country-specific portrait pools. The selected portrait is validated on the server and synchronized to election screens, parliament results, the political directory, and the player HUD. Existing saves are migrated by assigning an eligible portrait when one is missing.
 
-The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 761 translation keys, including 0.6.6 gameplay messages. A small number of identical spellings are intentional country names and international loanwords.
+The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 813 translation keys, including the 0.7.0 gameplay messages. A small number of identical spellings are intentional country names and international loanwords.
 
 `PortraitDataTest`, `PoliticalDataTest`, `VoteMathTest`, and `ParliamentMathTest` pass when compiled with the JDK. All 210 portrait textures, all 95 flag textures, and all locale JSON files were validated. The complete Forge build and in-game smoke test remain pending because Gradle 8.8 cannot be downloaded in the current environment.
 
