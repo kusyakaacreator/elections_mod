@@ -22,33 +22,36 @@ public final class DebateScreen extends Screen {
 
     @Override
     protected void init() {
-        int panelWidth = Math.min(520, width - 24);
-        int left = (width - panelWidth) / 2;
-        int top = height / 2 + 45;
-        int buttonWidth = Math.min(460, panelWidth - 24);
+        int panelWidth = Math.min(520, Math.max(200, width - 16));
+        int panelHeight = Math.min(260, Math.max(180, height - 16));
+        int panelLeft = (width - panelWidth) / 2;
+        int panelTop = (height - panelHeight) / 2;
+        int buttonWidth = Math.max(170, panelWidth - 24);
         int buttonLeft = (width - buttonWidth) / 2;
+        int bottomButtonY = panelTop + panelHeight - 31;
         acceptButton = addRenderableWidget(Button.builder(Component.translatable("debate.elections_mod.accept"), b ->
                 ModNetwork.sendToServer(new ModNetwork.DebateActionC2SPacket(0)))
-                .bounds(buttonLeft, top, buttonWidth / 2 - 4, 24).build());
+                .bounds(buttonLeft, bottomButtonY, buttonWidth / 2 - 4, 20).build());
         declineButton = addRenderableWidget(Button.builder(Component.translatable("debate.elections_mod.decline"), b ->
                 ModNetwork.sendToServer(new ModNetwork.DebateActionC2SPacket(1)))
-                .bounds(buttonLeft + buttonWidth / 2 + 4, top, buttonWidth / 2 - 4, 24).build());
+                .bounds(buttonLeft + buttonWidth / 2 + 4, bottomButtonY, buttonWidth / 2 - 4, 20).build());
 
-        int answerY = height / 2 + 35;
+        int answerY = panelTop + panelHeight - 67;
         for (int i = 0; i < 3; i++) {
             final int answer = i;
             Button button = addRenderableWidget(Button.builder(answerLabel(i), b ->
                     ModNetwork.sendToServer(new ModNetwork.DebateActionC2SPacket(2 + answer)))
-                    .bounds(buttonLeft, answerY + i * 30, buttonWidth, 24).build());
+                    .bounds(buttonLeft, answerY + i * 21, buttonWidth, 18).build());
             answerButtons.add(button);
         }
         closeButton = addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-                .bounds(width / 2 - 50, height / 2 + 132, 100, 22).build());
+                .bounds(width / 2 - 50, bottomButtonY, 100, 20).build());
         refreshControls();
     }
 
     private Component answerLabel(int index) {
-        return Component.translatable("debate.elections_mod.answer." + ClientEvents.debateRound + "." + index);
+        int topic = ClientEvents.debateTopics[Math.max(0, Math.min(3, ClientEvents.debateRound))];
+        return Component.translatable("debate.elections_mod.answer." + topic + "." + index);
     }
 
     private void refreshControls() {
@@ -75,10 +78,10 @@ public final class DebateScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         refreshControls();
-        int panelWidth = Math.min(520, width - 24);
+        int panelWidth = Math.min(520, Math.max(200, width - 16));
         int left = (width - panelWidth) / 2;
-        int top = height / 2 - 105;
-        int panelHeight = Math.min(230, height - 30);
+        int panelHeight = Math.min(260, Math.max(180, height - 16));
+        int top = (height - panelHeight) / 2;
         graphics.fill(0, 0, width, height, 0xC8000000);
         graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xF0182634);
         graphics.fill(left, top, left + panelWidth, top + 3, 0xFFC18B5A);
@@ -95,17 +98,14 @@ public final class DebateScreen extends Screen {
             int seconds = Math.max(0, ClientEvents.debateTicks / 20);
             String time = "%02d:%02d".formatted(seconds / 60, seconds % 60);
             graphics.drawCenteredString(font, Component.translatable("debate.elections_mod.timer", time),
-                    width / 2, top + 51, 0xFFFFD18A);
+                    width / 2, top + 48, 0xFFFFD18A);
             graphics.drawCenteredString(font, Component.translatable("debate.elections_mod.round",
-                    ClientEvents.debateRound + 1, 4), width / 2, top + 68, 0xFF9FB5C0);
-            graphics.drawWordWrap(font, Component.translatable("debate.elections_mod.question." + ClientEvents.debateRound),
-                    left + 16, top + 88, panelWidth - 32, 0xFFEAF2F5);
-            graphics.drawCenteredString(font, Component.translatable("debate.elections_mod.score", ClientEvents.debateScore),
-                    width / 2, top + 132, 0xFF8FD3B0);
-            if ((ClientEvents.debateAnsweredMask & (1 << ClientEvents.debateRound)) != 0) {
-                graphics.drawCenteredString(font, Component.translatable("debate.elections_mod.answer_saved"),
-                        width / 2, top + 148, 0xFF9FB5C0);
-            }
+                    ClientEvents.debateRound + 1, 4), width / 2, top + 64, 0xFF9FB5C0);
+            int topic = ClientEvents.debateTopics[Math.max(0, Math.min(3, ClientEvents.debateRound))];
+            graphics.drawWordWrap(font, Component.translatable("debate.elections_mod.question." + topic),
+                    left + 16, top + 82, panelWidth - 32, 0xFFEAF2F5);
+            graphics.drawString(font, Component.translatable("debate.elections_mod.score", ClientEvents.debateScore),
+                    left + 12, top + 12, 0xFF8FD3B0, false);
         } else if (ClientEvents.debateState == 2) {
             boolean won = "won".equals(ClientEvents.debateResult);
             graphics.drawCenteredString(font, Component.translatable(won
@@ -123,14 +123,16 @@ public final class DebateScreen extends Screen {
     }
 
     @Override
-    public boolean shouldCloseOnEsc() {
-        return ClientEvents.debateState == 2 || ClientEvents.debateState == 3;
-    }
+    public boolean shouldCloseOnEsc() { return true; }
 
     @Override
     public void onClose() {
-        if (ClientEvents.debateState == 0) {
-            ModNetwork.sendToServer(new ModNetwork.DebateActionC2SPacket(1));
+        // Closing is only hiding the debate window. It does not decline an invitation
+        // or cancel an active debate; the server timer and current round keep running.
+        if (ClientEvents.returnToPartiesAfterDebate) {
+            ClientEvents.returnToPartiesAfterDebate = false;
+            minecraft.setScreen(new PartiesScreen(6));
+            return;
         }
         super.onClose();
     }

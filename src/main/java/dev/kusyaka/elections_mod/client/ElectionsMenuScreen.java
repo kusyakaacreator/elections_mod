@@ -28,9 +28,11 @@ public class ElectionsMenuScreen extends Screen {
         return (width - panelWidth()) / 2;
     }
 
+    private int panelHeight() { return Math.min(PANEL_HEIGHT, Math.max(220, height - 12)); }
+
     private int panelTop() {
         double progress = Math.min(1.0, age / 14.0);
-        return height - (int) (PANEL_HEIGHT * progress);
+        return height - (int) (panelHeight() * progress);
     }
 
     private int cardWidth() {
@@ -46,7 +48,7 @@ public class ElectionsMenuScreen extends Screen {
     }
 
     private int cardHeight() {
-        return 126;
+        return panelHeight() < PANEL_HEIGHT ? 96 : 126;
     }
 
     @Override
@@ -55,7 +57,8 @@ public class ElectionsMenuScreen extends Screen {
         int x = panelLeft();
         int y = panelTop();
         int w = panelWidth();
-        g.fill(x, y, x + w, y + PANEL_HEIGHT, 0xF0182634);
+        int panelH = panelHeight();
+        g.fill(x, y, x + w, y + panelH, 0xF0182634);
         g.fill(x, y, x + w, y + 3, 0xFF67C6D9);
         g.fill(x, y + 3, x + w, y + 4, 0x803E8294);
         g.drawCenteredString(font, title, width / 2, y + 14, 0xFFF2F6F8);
@@ -75,20 +78,22 @@ public class ElectionsMenuScreen extends Screen {
                 g.fill(cx, cy, cx + 2, cy + ch, ACCENTS[i]);
                 g.fill(cx + cw - 2, cy, cx + cw, cy + ch, ACCENTS[i]);
             }
-            drawElectionIcon(g, i, cx + cw / 2, cy + 35, ACCENTS[i]);
+            drawElectionIcon(g, i, cx + cw / 2, cy + (ch < 126 ? 28 : 35), ACCENTS[i]);
             String heading = switch (i) {
                 case 0 -> Component.translatable("menu.elections_mod.presidential").getString();
                 case 1 -> Component.translatable("menu.elections_mod.parliamentary").getString();
                 default -> Component.translatable("menu.elections_mod.municipal").getString();
             };
-            g.drawCenteredString(font, font.plainSubstrByWidth(heading, cw - 10), cx + cw / 2, cy + 66, 0xFFF1F5F7);
+            g.drawCenteredString(font, font.plainSubstrByWidth(heading, cw - 10), cx + cw / 2,
+                    cy + (ch < 126 ? 55 : 66), 0xFFF1F5F7);
             String info = optionInfo(i);
-            drawCenteredWrapped(g, info, cx + cw / 2, cy + 84, cw - 12, 2, i == 2 ? 0xFFABB5BB : 0xFFB8C9D1);
+            drawCenteredWrapped(g, info, cx + cw / 2, cy + (ch < 126 ? 72 : 84), cw - 12,
+                    ch < 126 ? 1 : 2, i == 2 ? 0xFFABB5BB : 0xFFB8C9D1);
         }
 
         int watchWidth = Math.min(360, w - 40);
         int watchX = width / 2 - watchWidth / 2;
-        int watchY = y + 194;
+        int watchY = y + panelH - 94;
         boolean watchHovered = mouseX >= watchX && mouseX <= watchX + watchWidth
                 && mouseY >= watchY && mouseY <= watchY + 28;
         g.fill(watchX, watchY, watchX + watchWidth, watchY + 28,
@@ -97,9 +102,19 @@ public class ElectionsMenuScreen extends Screen {
         g.drawCenteredString(font, Component.translatable("menu.elections_mod.watch_other"),
                 width / 2, watchY + 9, 0xFFF1F5F7);
 
+        int autonomyWidth = Math.min(360, w - 40);
+        int autonomyX = width / 2 - autonomyWidth / 2;
+        int autonomyY = y + panelH - 62;
+        boolean autonomyHovered = mouseX >= autonomyX && mouseX <= autonomyX + autonomyWidth
+                && mouseY >= autonomyY && mouseY <= autonomyY + 22;
+        g.fill(autonomyX, autonomyY, autonomyX + autonomyWidth, autonomyY + 22,
+                autonomyHovered ? 0xFF315264 : 0xFF253E4B);
+        g.drawCenteredString(font, Component.translatable("menu.elections_mod.autonomy"),
+                width / 2, autonomyY + 7, 0xFFDCEAF0);
+
         int exitWidth = 200;
         int exitX = width / 2 - exitWidth / 2;
-        int exitY = y + 252;
+        int exitY = y + panelH - 34;
         boolean exitHovered = mouseX >= exitX && mouseX <= exitX + exitWidth
                 && mouseY >= exitY && mouseY <= exitY + 30;
         g.fill(exitX, exitY, exitX + exitWidth, exitY + 30, exitHovered ? 0xFF344A59 : 0xFF263744);
@@ -182,6 +197,7 @@ public class ElectionsMenuScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
         int y = panelTop();
+        int panelH = panelHeight();
         for (int i = 0; i < 3; i++) {
             int x = cardX(i);
             if (mouseX >= x && mouseX <= x + cardWidth()
@@ -193,15 +209,24 @@ public class ElectionsMenuScreen extends Screen {
         }
         int watchWidth = Math.min(360, panelWidth() - 40);
         int watchX = width / 2 - watchWidth / 2;
-        int watchY = y + 194;
+        int watchY = y + panelH - 94;
         if (mouseX >= watchX && mouseX <= watchX + watchWidth
                 && mouseY >= watchY && mouseY <= watchY + 28) {
             ModNetwork.sendToServer(new ModNetwork.WatchElectionsC2SPacket());
             onClose();
             return true;
         }
+        int autonomyWidth = Math.min(360, panelWidth() - 40);
+        int autonomyX = width / 2 - autonomyWidth / 2;
+        int autonomyY = y + panelH - 62;
+        if (mouseX >= autonomyX && mouseX <= autonomyX + autonomyWidth
+                && mouseY >= autonomyY && mouseY <= autonomyY + 22) {
+            ModNetwork.sendToServer(new ModNetwork.AutonomyViewRequestC2SPacket());
+            onClose();
+            return true;
+        }
         int exitX = width / 2 - 100;
-        int exitY = y + 252;
+        int exitY = y + panelH - 34;
         if (mouseX >= exitX && mouseX <= exitX + 200 && mouseY >= exitY && mouseY <= exitY + 30) {
             onClose();
             return true;

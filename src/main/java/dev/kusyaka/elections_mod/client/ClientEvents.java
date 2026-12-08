@@ -56,6 +56,9 @@ public class ClientEvents {
     public static volatile int debateScore;
     public static volatile int debateAnsweredMask;
     public static volatile String debateResult = "";
+    /** True when the debate was opened from the Parties item and Esc should return there. */
+    public static volatile boolean returnToPartiesAfterDebate;
+    public static volatile int[] debateTopics = {0, 1, 2, 3};
     public static volatile boolean playerFemale;
     public static volatile String playerPortrait = "";
     public static volatile String playerIdeology = "";
@@ -259,7 +262,21 @@ public class ClientEvents {
         debateScore = Math.max(0, Math.min(8, packet.score()));
         debateAnsweredMask = Math.max(0, Math.min(15, packet.answeredMask()));
         debateResult = packet.result() == null ? "" : packet.result();
-        if (packet.openScreen()) pendingScreen = "debate";
+        int[] parsedTopics = {0, 1, 2, 3};
+        try {
+            String[] values = (packet.topics() == null ? "0,1,2,3" : packet.topics()).split(",");
+            for (int i = 0; i < Math.min(4, values.length); i++) parsedTopics[i] = Math.max(0, Math.min(7, Integer.parseInt(values[i])));
+        } catch (NumberFormatException ignored) { }
+        debateTopics = parsedTopics;
+        if (packet.openScreen()) {
+            // Keep the current Parties tab as the return destination when the debate
+            // invitation or resume action was opened from that screen. Do not overwrite
+            // it when the player accepts an invitation from an already-open debate.
+            if (!(Minecraft.getInstance().screen instanceof DebateScreen)) {
+                returnToPartiesAfterDebate = Minecraft.getInstance().screen instanceof PartiesScreen;
+            }
+            pendingScreen = "debate";
+        }
     }
 
     public static void updateParliament(ParliamentSyncS2CPacket packet) {

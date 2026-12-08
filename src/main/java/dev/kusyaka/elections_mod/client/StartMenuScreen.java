@@ -6,6 +6,7 @@ import net.minecraft.client.gui.components.EditBox;
 import dev.kusyaka.elections_mod.network.ModNetwork;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
 public class StartMenuScreen extends Screen {
     private long openedAt;
@@ -93,7 +94,17 @@ public class StartMenuScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (newLifeMode && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            minecraft.setScreen(null);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
     public void onClose() {
+        if (newLifeMode && minecraft.player != null) { minecraft.setScreen(null); return; }
         if (minecraft.player != null) return;
         super.onClose();
     }

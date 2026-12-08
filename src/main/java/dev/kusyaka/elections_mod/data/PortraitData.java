@@ -238,8 +238,7 @@ public final class PortraitData {
         List<String> general = new ArrayList<>();
         List<String> countrySpecific = new ArrayList<>();
         for (String id : available(nation, gender, age)) {
-            if (id.startsWith("skin5_russia_") || id.startsWith("skin5_ukraine_")
-                    || id.startsWith("skin5_belarus_") || id.startsWith("skin5_jewish_israel_")) {
+            if (isCountrySpecific(id)) {
                 countrySpecific.add(id);
             } else {
                 general.add(id);
@@ -249,6 +248,12 @@ public final class PortraitData {
         java.util.Collections.shuffle(countrySpecific, random);
         general.addAll(countrySpecific);
         return List.copyOf(general);
+    }
+
+    private static boolean isCountrySpecific(String id) {
+        if (id.startsWith("skin5_russia_") || id.startsWith("skin5_ukraine_")
+                || id.startsWith("skin5_belarus_") || id.startsWith("skin5_jewish_israel_")) return true;
+        return id.matches(".*_(ukr|ua|ru|rus|bel|by|us|usa|pl|de|fr|es|it|pt|tr|jp|br)(?:_[0-9]+)?$");
     }
 
     public static boolean isAllowed(PoliticalData.Nation nation, PoliticalData.Gender gender, int age, String id) {
