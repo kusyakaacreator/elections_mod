@@ -1196,7 +1196,7 @@ public class WorldCalendar extends SavedData {
                 Math.max(0, profile.getInt("debateTicks")), Math.max(0, Math.min(3, profile.getInt("debateRound"))),
                 Math.max(0, Math.min(8, profile.getInt("debateScore"))),
                 Math.max(0, Math.min(15, profile.getInt("debateAnsweredMask"))),
-                profile.getString("debateResult"), profile.getString("debateTopics", "0,1,2,3"), openScreen));
+                profile.getString("debateResult"), profile.contains("debateTopics") ? profile.getString("debateTopics") : "0,1,2,3", openScreen));
     }
 
     /** Handles the invitation, refusal, and round answer actions for one player. */
