@@ -85,8 +85,17 @@ public final class PortraitDataTest {
         check(caucasusDraws <= 300, "Russian candidate Caucasus portraits should remain rare (2% target), got " + caucasusDraws);
         var pickerOrder = PortraitData.selectionOrder(PoliticalData.Nation.UKRAINE, PoliticalData.Gender.MALE, 35,
                 new java.util.Random(77L));
-        check(pickerOrder.get(pickerOrder.size() - 1).startsWith("skin5_ukraine_"),
-                "Country-specific Ukraine portraits should appear at the end of the portrait picker");
+        check(pickerOrder.get(pickerOrder.size() - 1).startsWith("skin5_ukraine_")
+                        || pickerOrder.get(pickerOrder.size() - 1).endsWith("_ru"),
+                "Country-specific Ukraine/Russia portraits should appear at the end of the portrait picker");
+        boolean encounteredCountrySpecific = false;
+        for (String portrait : pickerOrder) {
+            boolean specific = portrait.startsWith("skin5_russia_") || portrait.startsWith("skin5_ukraine_")
+                    || portrait.matches(".*_(ukr|ua|ru|rus|bel|by|us|usa|pl|de|fr|es|it|pt|tr|jp|br)(?:_[0-9]+)?$");
+            if (specific) encounteredCountrySpecific = true;
+            else check(!encounteredCountrySpecific,
+                    "General portraits must be listed before country-specific suffix portraits");
+        }
         java.util.Set<String> uniquePortraits = new java.util.HashSet<>();
         java.util.Random uniqueRandom = new java.util.Random(7701L);
         for (int i = 0; i < 20; i++) {
