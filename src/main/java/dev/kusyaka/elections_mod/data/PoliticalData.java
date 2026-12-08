@@ -1,5 +1,6 @@
 package dev.kusyaka.elections_mod.data;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -137,7 +138,7 @@ public final class PoliticalData {
                 : List.of("Іванова", "Каваленка", "Сідарэнка", "Краўчанка", "Ганчар", "Бяляева", "Казлова", "Мельнік", "Пятрова", "Мароз", "Жукоўская", "Савіцкая", "Бандарэнка", "Лук'янава", "Кісялёва", "Навіцкая", "Раманоўская", "Шаўчэнка", "Ярмоленка", "Кавальчук"));
         if (nation == Nation.UKRAINE) return append(baseSurnames(Nation.RUSSIA, gender), List.of(
                 "Шевченко", "Коваленко", "Бондаренко", "Бойко", "Ткаченко", "Кравченко", "Мельник", "Ковальчук", "Поліщук", "Мороз",
-                "Савченко", "Петренко", "Гриценко", "Лисенко", "Романюк", "Олійник", "Павлюк", "Козак", "Сидоренко", "Мазур"));
+                "Савченко", "Петренко", "Гриценко", "Лисенко", "Романюк", "Олійник", "Павлюк", "Козак", "Сидоренко", "Мазур", "Шелемаха"));
         if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return baseSurnames(Nation.USA, gender);
         if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return baseSurnames(Nation.FRANCE, gender);
         if (nation != Nation.RUSSIA && nation != Nation.USA && nation != Nation.FRANCE) return NationNameData.surnames(nation, gender);
@@ -245,7 +246,7 @@ public final class PoliticalData {
     }
 
     public static String randomName(Nation nation, Gender gender, Random random) {
-        if (nation == Nation.RUSSIA && random.nextInt(100) < 12) {
+        if (nation == Nation.RUSSIA && random.nextInt(100) < 2) {
             List<String> given = RussianMountainNameData.names(gender);
             List<String> family = RussianMountainNameData.surnames(gender);
             return given.get(random.nextInt(given.size())) + " " + family.get(random.nextInt(family.size()));
@@ -255,8 +256,14 @@ public final class PoliticalData {
             List<String> family = JewishNameData.surnames(nation);
             return given.get(random.nextInt(given.size())) + " " + family.get(random.nextInt(family.size()));
         }
-        List<String> givenNames = names(nation, gender);
-        List<String> familyNames = surnames(nation, gender);
+        List<String> givenNames = new ArrayList<>(names(nation, gender));
+        List<String> familyNames = new ArrayList<>(surnames(nation, gender));
+        if (nation == Nation.RUSSIA) {
+            // Keep Caucasus-origin names available in the character creator, but out of
+            // the normal NPC roll so they only appear through the rare branch above.
+            givenNames.removeAll(RussianMountainNameData.names(gender));
+            familyNames.removeAll(RussianMountainNameData.surnames(gender));
+        }
         return givenNames.get(random.nextInt(givenNames.size())) + " " + familyNames.get(random.nextInt(familyNames.size()));
     }
 

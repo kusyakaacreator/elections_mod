@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "19";
+    private static final String PROTOCOL = "20";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -43,6 +43,12 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(ElectionChallengeC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ElectionChallengeC2SPacket::encode).decoder(ElectionChallengeC2SPacket::new)
                 .consumerMainThread(ElectionChallengeC2SPacket::handle).add();
+        CHANNEL.messageBuilder(DebateActionC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(DebateActionC2SPacket::encode).decoder(DebateActionC2SPacket::new)
+                .consumerMainThread(DebateActionC2SPacket::handle).add();
+        CHANNEL.messageBuilder(DebateStateS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(DebateStateS2CPacket::encode).decoder(DebateStateS2CPacket::new)
+                .consumerMainThread(DebateStateS2CPacket::handle).add();
         CHANNEL.messageBuilder(OpenSetupS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(OpenSetupS2CPacket::encode).decoder(OpenSetupS2CPacket::new).consumerMainThread(OpenSetupS2CPacket::handle).add();
         CHANNEL.messageBuilder(OpenElectionS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
@@ -141,18 +147,21 @@ public final class ModNetwork {
 
     public record SetupC2SPacket(String nation, String gender, String given, String family, int age,
                                  int birthdayDay, int birthdayMonth, String ideology, String party,
-                                 String governmentSystem, String portrait, boolean npcsEnabled, boolean aiVotesEnabled, boolean newLife) {
+                                 String governmentSystem, String portrait, boolean npcsEnabled, boolean aiVotesEnabled,
+                                 int parliamentSeats, boolean newLife) {
         public SetupC2SPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(40), buffer.readUtf(8), buffer.readUtf(64), buffer.readUtf(64), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(64), buffer.readUtf(64),
-                    buffer.readUtf(32), buffer.readUtf(48), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean());
+                    buffer.readUtf(32), buffer.readUtf(48), buffer.readBoolean(), buffer.readBoolean(),
+                    buffer.readVarInt(), buffer.readBoolean());
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeUtf(nation, 40); buffer.writeUtf(gender, 8); buffer.writeUtf(given, 64);
             buffer.writeUtf(family, 64); buffer.writeVarInt(age); buffer.writeVarInt(birthdayDay);
             buffer.writeVarInt(birthdayMonth); buffer.writeUtf(ideology, 64);
             buffer.writeUtf(party, 64); buffer.writeUtf(governmentSystem, 32); buffer.writeUtf(portrait, 48);
-            buffer.writeBoolean(npcsEnabled); buffer.writeBoolean(aiVotesEnabled); buffer.writeBoolean(newLife);
+            buffer.writeBoolean(npcsEnabled); buffer.writeBoolean(aiVotesEnabled);
+            buffer.writeVarInt(Math.max(40, Math.min(650, parliamentSeats))); buffer.writeBoolean(newLife);
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
@@ -213,6 +222,7 @@ public final class ModNetwork {
             profile.putString("governmentSystem", governmentSystem);
             profile.putBoolean("npcsEnabled", npcsEnabled);
             profile.putBoolean("aiVotesEnabled", aiVotesEnabled);
+            profile.putInt("parliamentSeats", Math.max(40, Math.min(650, parliamentSeats)));
             profile.putBoolean("complete", true);
             if (previousCalendar != calendar) {
                 previousCalendar.removePlayerProfileForCountryMove(player.getUUID());
@@ -278,6 +288,40 @@ public final class ModNetwork {
         }
     }
 
+
+    /** action: 0 accept invitation, 1 decline, 2-4 answer choices 0-2. */
+    public record DebateActionC2SPacket(int action) {
+        public DebateActionC2SPacket(FriendlyByteBuf buffer) { this(buffer.readVarInt()); }
+        public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(action); }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            ServerPlayer player = contextSupplier.get().getSender();
+            if (player != null && action >= 0 && action <= 4) {
+                WorldCalendar.getForPlayer(player).handleDebateAction(player, action);
+            }
+        }
+    }
+
+    public record DebateStateS2CPacket(int state, String opponent, String party, int ticks,
+                                       int round, int score, int answeredMask, String result, boolean openScreen) {
+        public DebateStateS2CPacket(FriendlyByteBuf buffer) {
+            this(buffer.readVarInt(), buffer.readUtf(64), buffer.readUtf(64), buffer.readVarInt(),
+                    buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(128), buffer.readBoolean());
+        }
+        public void encode(FriendlyByteBuf buffer) {
+            buffer.writeVarInt(state);
+            buffer.writeUtf(opponent == null ? "" : opponent, 64);
+            buffer.writeUtf(party == null ? "" : party, 64);
+            buffer.writeVarInt(Math.max(0, ticks));
+            buffer.writeVarInt(Math.max(0, Math.min(3, round)));
+            buffer.writeVarInt(Math.max(0, Math.min(8, score)));
+            buffer.writeVarInt(Math.max(0, Math.min(15, answeredMask)));
+            buffer.writeUtf(result == null ? "" : result, 128);
+            buffer.writeBoolean(openScreen);
+        }
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
+            dev.kusyaka.elections_mod.client.ClientEvents.updateDebate(this);
+        }
+    }
 
     public record ElectionMenuActionC2SPacket(int action) {
         public ElectionMenuActionC2SPacket(FriendlyByteBuf buffer) { this(buffer.readVarInt()); }
@@ -443,7 +487,7 @@ public final class ModNetwork {
         public OpenSetupS2CPacket(FriendlyByteBuf buffer) { this(buffer.readBoolean()); }
         public void encode(FriendlyByteBuf buffer) { buffer.writeBoolean(showStart); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
-            dev.kusyaka.elections_mod.client.ClientEvents.requestScreen(showStart ? "setup" : "creator");
+            dev.kusyaka.elections_mod.client.ClientEvents.requestScreen(showStart ? "setup" : "newlife_setup");
         }
     }
     public record OpenElectionS2CPacket() {

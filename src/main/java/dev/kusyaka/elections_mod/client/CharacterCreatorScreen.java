@@ -40,6 +40,7 @@ public class CharacterCreatorScreen extends Screen {
     private boolean npcsEnabled = ClientEvents.npcsEnabled;
     private boolean aiVotesEnabled = ClientEvents.aiVotesEnabled;
     private String portraitId = "man30_40";
+    private java.util.List<String> portraitChoices = java.util.List.of();
     private String generatedPartyToken = "";
     private String generatedPartyText = "";
     private int contentTop;
@@ -87,6 +88,7 @@ public class CharacterCreatorScreen extends Screen {
         rowHeight = Math.min(25, Math.max(13, (confirmY - contentTop - 33) / 8));
         rowStep = rowHeight + 5;
         campaignControlWidth = campaignWidth;
+        refreshPortraitChoices();
         ensurePortrait();
         nationButton = addRenderableWidget(Button.builder(nationLabel(), b ->
                 minecraft.setScreen(new NationSelectionScreen(this, nation)))
@@ -94,16 +96,17 @@ public class CharacterCreatorScreen extends Screen {
         genderButton = addRenderableWidget(Button.builder(genderLabel(), b -> {
             gender = gender == PoliticalData.Gender.MALE ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
             nameIndex = surnameIndex = 0;
+            refreshPortraitChoices();
             ensurePortrait();
             refreshButtons();
         }).bounds(left, contentTop + rowStep, leftWidth, rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("−"), b -> {
             age = Math.max(18, age - 1);
-            ensurePortrait(); refreshButtons();
+            refreshPortraitChoices(); ensurePortrait(); refreshButtons();
         }).bounds(left, contentTop + rowStep * 2, 38, rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("+"), b -> {
             age = Math.min(100, age + 1);
-            ensurePortrait(); refreshButtons();
+            refreshPortraitChoices(); ensurePortrait(); refreshButtons();
         }).bounds(left + leftWidth - 38, contentTop + rowStep * 2, 38, rowHeight).build());
         nameButton = addRenderableWidget(Button.builder(nameLabel(), b -> {
             nameIndex = (nameIndex + 1) % PoliticalData.names(nation, gender).size();
@@ -184,6 +187,7 @@ public class CharacterCreatorScreen extends Screen {
 
     public void selectNation(PoliticalData.Nation selectedNation) {
         this.nation = selectedNation;
+        refreshPortraitChoices();
         this.governmentSystem = NationElectionData.forNation(selectedNation).defaultGovernmentSystem();
         if (governmentSystemButton != null) {
             governmentSystemButton.visible = selectedNation != PoliticalData.Nation.USA;
@@ -206,22 +210,28 @@ public class CharacterCreatorScreen extends Screen {
         if (birthdayMonthButton != null) birthdayMonthButton.setMessage(birthdayMonthLabel());
     }
 
+    private void refreshPortraitChoices() {
+        portraitChoices = PortraitData.selectionOrder(nation, gender, age, new Random());
+    }
+
     private void ensurePortrait() {
-        if (!PortraitData.isAllowed(nation, gender, age, portraitId)) {
-            portraitId = PortraitData.random(nation, gender, age, new Random());
+        if (portraitChoices.isEmpty()) refreshPortraitChoices();
+        if (!portraitChoices.contains(portraitId)) {
+            portraitId = portraitChoices.isEmpty() ? PortraitData.fallback(nation, gender == PoliticalData.Gender.FEMALE, age)
+                    : portraitChoices.get(new Random().nextInt(portraitChoices.size()));
         }
     }
 
     private void cyclePortrait() {
-        java.util.List<String> choices = PortraitData.available(nation, gender, age);
-        int current = choices.indexOf(portraitId);
-        portraitId = choices.get((current + 1) % choices.size());
+        if (portraitChoices.isEmpty()) refreshPortraitChoices();
+        int current = portraitChoices.indexOf(portraitId);
+        portraitId = portraitChoices.get((current + 1) % portraitChoices.size());
         refreshButtons();
     }
 
     private Component portraitLabel() {
-        java.util.List<String> choices = PortraitData.available(nation, gender, age);
-        int variant = Math.max(0, choices.indexOf(portraitId)) + 1;
+        if (portraitChoices.isEmpty()) refreshPortraitChoices();
+        int variant = Math.max(0, portraitChoices.indexOf(portraitId)) + 1;
         return Component.translatable("label.elections_mod.portrait_variant", variant);
     }
 
@@ -285,7 +295,8 @@ public class CharacterCreatorScreen extends Screen {
         ModNetwork.sendToServer(new ModNetwork.SetupC2SPacket(nation.name(), gender.name(),
                 PoliticalData.names(nation, gender).get(nameIndex), PoliticalData.surnames(nation, gender).get(surnameIndex),
                 age, birthdayDay, birthdayMonth, PoliticalData.ideologies(nation).get(ideologyIndex), party,
-                governmentSystem, portraitId, npcsEnabled, aiVotesEnabled, !returnToStart));
+                governmentSystem, portraitId, npcsEnabled, aiVotesEnabled,
+                Math.max(40, Math.min(650, ClientEvents.parliamentSeats)), !returnToStart));
         minecraft.setScreen(null);
     }
 

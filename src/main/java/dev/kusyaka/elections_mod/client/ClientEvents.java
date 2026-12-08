@@ -10,6 +10,7 @@ import dev.kusyaka.elections_mod.network.ModNetwork.ParliamentPartyState;
 import dev.kusyaka.elections_mod.network.ModNetwork.OpenPublicityS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.AutonomyStateS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.AutonomyCandidateState;
+import dev.kusyaka.elections_mod.network.ModNetwork.DebateStateS2CPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -47,6 +48,14 @@ public class ClientEvents {
     public static volatile String challengeOpponent = "";
     public static volatile int challengeOpponentSupport;
     public static volatile int challengePlayerSupport;
+    public static volatile int debateState = 3;
+    public static volatile String debateOpponent = "";
+    public static volatile String debateParty = "";
+    public static volatile int debateTicks;
+    public static volatile int debateRound;
+    public static volatile int debateScore;
+    public static volatile int debateAnsweredMask;
+    public static volatile String debateResult = "";
     public static volatile boolean playerFemale;
     public static volatile String playerPortrait = "";
     public static volatile String playerIdeology = "";
@@ -91,7 +100,7 @@ public class ClientEvents {
     private static volatile String pendingReferendumRegion = "";
 
     public static void requestScreen(String screen) {
-        if (screen.equals("setup") || screen.equals("creator")) pendingDecisions.clear();
+        if (screen.equals("setup") || screen.equals("newlife_setup") || screen.equals("creator")) pendingDecisions.clear();
         pendingScreen = screen;
     }
     public static void requestElectionMenu(String presidentialDate, long daysUntilPresidential,
@@ -241,6 +250,18 @@ public class ClientEvents {
         challengePlayerSupport = Math.max(0, Math.min(100, playerSupport));
     }
 
+    public static void updateDebate(DebateStateS2CPacket packet) {
+        debateState = packet.state();
+        debateOpponent = packet.opponent() == null ? "" : packet.opponent();
+        debateParty = packet.party() == null ? "" : packet.party();
+        debateTicks = Math.max(0, packet.ticks());
+        debateRound = Math.max(0, Math.min(3, packet.round()));
+        debateScore = Math.max(0, Math.min(8, packet.score()));
+        debateAnsweredMask = Math.max(0, Math.min(15, packet.answeredMask()));
+        debateResult = packet.result() == null ? "" : packet.result();
+        if (packet.openScreen()) pendingScreen = "debate";
+    }
+
     public static void updateParliament(ParliamentSyncS2CPacket packet) {
         parliamentaryElectionActive = packet.active();
         parliamentaryElectionCompleted = !packet.active() && !packet.parties().isEmpty();
@@ -272,6 +293,14 @@ public class ClientEvents {
         playerPortrait = "";
         playerIdeology = "";
         playerParty = "";
+        debateState = 3;
+        debateOpponent = "";
+        debateParty = "";
+        debateTicks = 0;
+        debateRound = 0;
+        debateScore = 0;
+        debateAnsweredMask = 0;
+        debateResult = "";
         electionActive = false;
         spectatingElection = false;
         spectatorNation = "";
@@ -310,12 +339,14 @@ public class ClientEvents {
         pendingScreen = "";
         switch (screen) {
             case "setup" -> minecraft.setScreen(new StartMenuScreen());
+            case "newlife_setup" -> minecraft.setScreen(new StartMenuScreen(true));
             case "creator" -> minecraft.setScreen(new CharacterCreatorScreen(false));
             case "election" -> minecraft.setScreen(new ElectionScreen());
             case "parliament" -> minecraft.setScreen(new ParliamentElectionScreen());
             case "elections" -> minecraft.setScreen(new ElectionsMenuScreen());
             case "election_watch" -> minecraft.setScreen(new ElectionWatchListScreen());
             case "challenge" -> minecraft.setScreen(new ElectionChallengeScreen());
+            case "debate" -> minecraft.setScreen(new DebateScreen());
             case "time" -> minecraft.setScreen(new TimeSpeedOverlay());
             case "rating" -> minecraft.setScreen(new RatingOverlay());
             case "parties" -> minecraft.setScreen(new PartiesScreen());

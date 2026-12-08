@@ -29,4 +29,17 @@ public final class AiVoteMath {
         for (int index : humanChoices) if (index >= 0 && index < shares.length) shares[index] += oneVote;
         return shares;
     }
+
+    /**
+     * Returns the electorate shares scaled by the elapsed election progress.
+     * Polling therefore starts at zero and fills gradually over the ballot window,
+     * instead of showing the entire simulated electorate on the first update.
+     */
+    public static double[] supportShares(double[] appealWeights, boolean aiVotesEnabled,
+                                         List<Integer> humanChoices, double progress) {
+        double[] shares = supportShares(appealWeights, aiVotesEnabled, humanChoices);
+        double scale = Math.max(0.0, Math.min(1.0, progress));
+        for (int i = 0; i < shares.length; i++) shares[i] *= scale;
+        return shares;
+    }
 }

@@ -138,7 +138,7 @@ public final class PortraitData {
             if (nation == PoliticalData.Nation.BELARUS && older) result.add("skin5_belarus_male50_70");
             if (nation == PoliticalData.Nation.UKRAINE) result.add(older ? "skin5_ukraine_male50_70" : "skin5_ukraine_male30_40");
             if (nation == PoliticalData.Nation.ISRAEL && older) result.add("skin5_jewish_israel_male50_70");
-            if (usesCaucasusMalePool(nation)) result.addAll(older ? CAUCASUS_MALE_50_70 : CAUCASUS_MALE_30_40);
+            if (isCaucasus(nation)) result.addAll(older ? CAUCASUS_MALE_50_70 : CAUCASUS_MALE_30_40);
 
             if (isAnglo(nation)) result.addAll(older ? ANGLO_MALE_50_70 : ANGLO_MALE_30_40);
             if (nation == PoliticalData.Nation.USA) result.addAll(USA_MALE);
@@ -157,6 +157,12 @@ public final class PortraitData {
 
     public static String random(PoliticalData.Nation nation, PoliticalData.Gender gender, int age, Random random) {
         List<String> pool = available(nation, gender, age);
+        // Caucasus-origin portraits are deliberately very uncommon among Russian election candidates.
+        if (nation == PoliticalData.Nation.RUSSIA && gender == PoliticalData.Gender.MALE
+                && random.nextInt(100) < 2) {
+            List<String> caucasus = age >= 50 ? CAUCASUS_MALE_50_70 : CAUCASUS_MALE_30_40;
+            return caucasus.get(random.nextInt(caucasus.size()));
+        }
         // Generated male politicians are clean-shaven in at least 85% of draws;
         // facial hair remains available as an occasional variant.
         if (gender == PoliticalData.Gender.MALE && random.nextInt(100) < 85) {
@@ -164,6 +170,25 @@ public final class PortraitData {
             if (!cleanShaven.isEmpty()) return cleanShaven.get(random.nextInt(cleanShaven.size()));
         }
         return pool.get(random.nextInt(pool.size()));
+    }
+
+    public static String randomUnique(PoliticalData.Nation nation, PoliticalData.Gender gender, int age,
+                                      Random random, java.util.Set<String> alreadyUsed) {
+        if (alreadyUsed == null) return random(nation, gender, age, random);
+        for (int attempt = 0; attempt < 48; attempt++) {
+            String candidate = random(nation, gender, age, random);
+            if (alreadyUsed.add(candidate)) return candidate;
+        }
+        List<String> unused = new ArrayList<>(available(nation, gender, age));
+        unused.removeIf(alreadyUsed::contains);
+        if (!unused.isEmpty()) {
+            String candidate = unused.get(random.nextInt(unused.size()));
+            alreadyUsed.add(candidate);
+            return candidate;
+        }
+        String fallback = random(nation, gender, age, random);
+        alreadyUsed.add(fallback);
+        return fallback;
     }
 
     private static List<String> cleanShavenMalePool(PoliticalData.Nation nation, int age, List<String> available) {
@@ -201,6 +226,29 @@ public final class PortraitData {
                     "skin6_male30_50_06", "skin6_male30_50_07");
         }
         return available.stream().filter(preferred::contains).toList();
+    }
+
+
+    /**
+     * Portrait picker order: shuffle the common pool for variety, while keeping
+     * country-specific skins (for example Ukraine/Russia) at the end of the cycle.
+     */
+    public static List<String> selectionOrder(PoliticalData.Nation nation, PoliticalData.Gender gender,
+                                              int age, Random random) {
+        List<String> general = new ArrayList<>();
+        List<String> countrySpecific = new ArrayList<>();
+        for (String id : available(nation, gender, age)) {
+            if (id.startsWith("skin5_russia_") || id.startsWith("skin5_ukraine_")
+                    || id.startsWith("skin5_belarus_") || id.startsWith("skin5_jewish_israel_")) {
+                countrySpecific.add(id);
+            } else {
+                general.add(id);
+            }
+        }
+        java.util.Collections.shuffle(general, random);
+        java.util.Collections.shuffle(countrySpecific, random);
+        general.addAll(countrySpecific);
+        return List.copyOf(general);
     }
 
     public static boolean isAllowed(PoliticalData.Nation nation, PoliticalData.Gender gender, int age, String id) {

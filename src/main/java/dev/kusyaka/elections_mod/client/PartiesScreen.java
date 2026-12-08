@@ -34,6 +34,7 @@ public class PartiesScreen extends Screen {
     private Button coalitionTargetButton;
     private Button coalitionButton;
     private Button leaveCoalitionButton;
+    private Button partyColorButton;
 
     public PartiesScreen() {
         super(Component.translatable("screen.elections_mod.parties"));
@@ -88,6 +89,8 @@ public class PartiesScreen extends Screen {
         leaveCoalitionButton = addRenderableWidget(Button.builder(Component.translatable("parties.action.leave_coalition"), b ->
                 ModNetwork.sendPoliticalAction(2, ""))
                 .bounds(contentLeft + half + gap, rowY + 48, half, 21).build());
+        partyColorButton = addRenderableWidget(Button.builder(Component.empty(), b -> ModNetwork.cycleParliamentColor())
+                .bounds(contentLeft, rowY, Math.max(100, contentRight - contentLeft), 24).build());
 
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
                 .bounds(panelRight - 88, panelTop + 12, 76, 24).build());
@@ -117,6 +120,11 @@ public class PartiesScreen extends Screen {
         coalitionTargetButton.visible = show;
         coalitionButton.visible = show;
         leaveCoalitionButton.visible = show;
+        partyColorButton.visible = selectedTab == 6;
+        CompoundTag ownParty = findParty(ClientEvents.partyDirectory.getString("playerPartyId"));
+        partyColorButton.active = ownParty != null;
+        int ownColor = ownParty == null ? 0 : Math.floorMod(ownParty.getInt("parliamentColor"), 12);
+        partyColorButton.setMessage(Component.translatable("parties.action.change_color", ownColor + 1));
         boolean inOpposition = ClientEvents.partyDirectory.getBoolean("playerOpposition");
         oppositionButton.setMessage(Component.translatable(inOpposition
                 ? "parties.action.leave_opposition" : "parties.action.join_opposition"));
