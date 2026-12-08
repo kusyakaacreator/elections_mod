@@ -73,8 +73,27 @@ public final class PortraitDataTest {
             check(caucasusFemale.contains("kavkazW30_40"), "Caucasus female portraits must be available: " + nation);
         }
         check(PortraitData.available(PoliticalData.Nation.RUSSIA, PoliticalData.Gender.MALE, 35).stream()
-                        .anyMatch(id -> id.startsWith("kavkaz30_40")),
-                "Russian male portrait pool must include Caucasus faces for Caucasus regions within Russia");
+                        .noneMatch(id -> id.startsWith("kavkaz30_40")),
+                "Caucasus portraits should not be part of the general Russian candidate pool");
+        int samples = 10_000;
+        java.util.Random caucasusRandom = new java.util.Random(2207L);
+        int caucasusDraws = 0;
+        for (int i = 0; i < samples; i++) {
+            if (PortraitData.random(PoliticalData.Nation.RUSSIA, PoliticalData.Gender.MALE, 35, caucasusRandom)
+                    .startsWith("kavkaz")) caucasusDraws++;
+        }
+        check(caucasusDraws <= 300, "Russian candidate Caucasus portraits should remain rare (2% target), got " + caucasusDraws);
+        var pickerOrder = PortraitData.selectionOrder(PoliticalData.Nation.UKRAINE, PoliticalData.Gender.MALE, 35,
+                new java.util.Random(77L));
+        check(pickerOrder.get(pickerOrder.size() - 1).startsWith("skin5_ukraine_"),
+                "Country-specific Ukraine portraits should appear at the end of the portrait picker");
+        java.util.Set<String> uniquePortraits = new java.util.HashSet<>();
+        java.util.Random uniqueRandom = new java.util.Random(7701L);
+        for (int i = 0; i < 20; i++) {
+            PortraitData.randomUnique(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 35,
+                    uniqueRandom, uniquePortraits);
+        }
+        check(uniquePortraits.size() == 20, "Initial generated politician roster should avoid repeated portraits");
         for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.SPAIN, PoliticalData.Nation.PORTUGAL}) {
             var iberianMale = PortraitData.available(nation, PoliticalData.Gender.MALE, 35);
             check(iberianMale.contains("latino30_40"), "Iberian pool must retain Latino portraits: " + nation);
@@ -99,7 +118,6 @@ public final class PortraitDataTest {
         // Randomly generated male politicians should overwhelmingly receive clean-shaven portraits.
         java.util.Random cleanShaveRandom = new java.util.Random(85015L);
         int cleanShaven = 0;
-        int samples = 10_000;
         for (int i = 0; i < samples; i++) {
             String portrait = PortraitData.random(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 35, cleanShaveRandom);
             if (java.util.Set.of("man30_40", "man30_40_3", "skin6_male30_50_01", "skin6_male30_50_02",

@@ -16,6 +16,13 @@ class AiVoteMathTest {
         assertArrayEquals(new double[]{0.0, 0.0}, shares);
     }
 
+    @Test void pollingSharesStartAtZeroAndScaleGradually() {
+        double[] shares = AiVoteMath.supportShares(new double[]{3.0, 1.0}, true, List.of(), 0.25);
+        assertEquals(0.1875, shares[0], 0.00001);
+        assertEquals(0.0625, shares[1], 0.00001);
+        assertEquals(0.0, AiVoteMath.supportShares(new double[]{3.0, 1.0}, true, List.of(), 0.0)[0], 0.00001);
+    }
+
     @Test void enabledAiPreservesPollingAppealAndAddsHumanBallotBonus() {
         double[] shares = AiVoteMath.supportShares(new double[]{3.0, 1.0}, true, List.of(1));
 

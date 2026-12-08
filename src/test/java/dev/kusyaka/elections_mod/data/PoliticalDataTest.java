@@ -106,6 +106,18 @@ public final class PoliticalDataTest {
             throw new AssertionError("Israeli setup ideology list is incorrect");
         if (!PoliticalData.electionIdeologies(PoliticalData.Nation.ISRAEL).contains("arab_liberalism"))
             throw new AssertionError("Israeli national elections must include Arab party options");
+        java.util.Random caucasusNameRandom = new java.util.Random(2207L);
+        int caucasusNameCount = 0;
+        var caucasusGivenNames = java.util.Set.copyOf(RussianMountainNameData.names(PoliticalData.Gender.MALE));
+        var caucasusSurnames = java.util.Set.copyOf(RussianMountainNameData.surnames(PoliticalData.Gender.MALE));
+        for (int i = 0; i < 10_000; i++) {
+            String generated = PoliticalData.randomName(PoliticalData.Nation.RUSSIA, PoliticalData.Gender.MALE, caucasusNameRandom);
+            String[] parts = generated.split(" ");
+            if (parts.length >= 2 && (caucasusGivenNames.contains(parts[0]) || caucasusSurnames.contains(parts[1]))) caucasusNameCount++;
+        }
+        if (caucasusNameCount > 300) throw new AssertionError("Caucasus-origin Russian NPC names should remain rare; got " + caucasusNameCount);
+        if (!PoliticalData.surnames(PoliticalData.Nation.UKRAINE, PoliticalData.Gender.MALE).contains("Шелемаха"))
+            throw new AssertionError("Ukraine surname pool must include Шелемаха");
         java.util.Random random = new java.util.Random(12345L);
         java.util.Set<String> variations = new java.util.HashSet<>();
         for (int i = 0; i < 1000; i++) variations.add(PoliticalData.randomParty("liberalism", random));
