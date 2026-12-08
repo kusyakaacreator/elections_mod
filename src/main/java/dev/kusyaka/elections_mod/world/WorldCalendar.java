@@ -3447,8 +3447,8 @@ public class WorldCalendar extends SavedData {
             int playerAge = Math.max(18, Math.min(100, playerProfile(player.getUUID()).getInt("age")));
             int desiredYoungBots = Math.max(0, targetPartyCount / 2 - (playerAge <= 48 ? 1 : 0));
             long currentYoungBots = botLeaders.stream()
-                    .filter(existing -> existing.getString("nation").equals(nation.name()) && existing.getInt("age") <= 48)
-                    .count();
+        .filter(existing -> existing.getString("nation").equals(candidateNation.name()) && existing.getInt("age") <= 48)
+        .count();
             int generatedAge = currentYoungBots < desiredYoungBots
                     ? 33 + random.nextInt(16) : 49 + random.nextInt(16);
             leader.putInt("age", generatedAge);
