@@ -98,9 +98,8 @@ public final class AutonomyElectionScreen extends Screen {
             int y = top + 62 + row * (cardH + 6);
             g.fill(x, y, x + cardW, y + cardH, 0xFF202F3B);
             g.fill(x, y, x + 3, y + cardH, candidate.separatist() ? 0xFFE07070 : 0xFF67BBD0);
-            var face = PortraitTextures.location(candidate.portrait(), candidate.female());
             int faceSize = Math.min(32, cardH - 24);
-            g.blit(face, x + 8, y + 7, 0, 0, faceSize, faceSize, 210, 210);
+            PortraitTextures.blit(g, candidate.portrait(), candidate.female(), x + 8, y + 7, faceSize, faceSize);
             int textX = x + faceSize + 15;
             g.drawString(font, font.plainSubstrByWidth(candidate.name(), Math.max(40, cardW - faceSize - 22)), textX, y + 7, 0xFFF0F5F7);
             g.drawString(font, font.plainSubstrByWidth(Component.translatable(candidate.platformKey()).getString(),

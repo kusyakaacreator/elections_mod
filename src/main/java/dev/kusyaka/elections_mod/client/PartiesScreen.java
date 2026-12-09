@@ -182,7 +182,6 @@ public class PartiesScreen extends Screen {
         CompoundTag own = findParty(ownId);
         String coalition = own == null ? "" : own.getString("coalitionId");
         return parties().stream().filter(p -> !p.getString("id").equals(ownId))
-                .filter(p -> !p.getBoolean("playerParty"))
                 .filter(p -> coalition.isBlank() || !coalition.equals(p.getString("coalitionId")))
                 .toList();
     }
@@ -360,8 +359,8 @@ public class PartiesScreen extends Screen {
         for (int i = end - 1; i >= start; i--) {
             CompoundTag candidate = entries.get(i);
             drawRow(graphics, rowY, rowHeight - 2);
-            graphics.blit(PortraitTextures.location(candidate.getString("portrait"), candidate.getBoolean("female")),
-                    contentLeft + 5, rowY + 3, 27, 27, 0, 0, 210, 210, 210, 210);
+            PortraitTextures.blit(graphics, candidate.getString("portrait"), candidate.getBoolean("female"),
+                    contentLeft + 5, rowY + 3, 27, 27);
             String party = partyNameById(candidate.getString("party"));
             String name = candidate.getString("name");
             graphics.drawString(font, font.plainSubstrByWidth(name, Math.max(70, contentRight - contentLeft - 175)),
