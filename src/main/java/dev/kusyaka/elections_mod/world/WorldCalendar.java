@@ -733,6 +733,8 @@ public class WorldCalendar extends SavedData {
             if (!profile.contains("debateOpponentTrend")) { profile.putString("debateOpponentTrend", "50"); changed = true; }
             if (!profile.contains("debateOpponentTwoTrend")) { profile.putString("debateOpponentTwoTrend", "0"); changed = true; }
             if (!profile.contains("debateTopicClosedRound")) { profile.putInt("debateTopicClosedRound", -1); changed = true; }
+            if (!profile.contains("debatePlayerInitiated")) { profile.putBoolean("debatePlayerInitiated", false); changed = true; }
+            if (!profile.contains("debateLastBotReplyKey")) { profile.putString("debateLastBotReplyKey", ""); changed = true; }
             if (!profile.contains("debateNextInviteDate") || !isValidDate(profile.getString("debateNextInviteDate"))) {
                 profile.putString("debateNextInviteDate", date.plusYears(2).toString());
                 changed = true;
@@ -1201,18 +1203,18 @@ public class WorldCalendar extends SavedData {
     private void sendDebateState(ServerPlayer player, CompoundTag profile, int state, boolean openScreen) {
         ModNetwork.sendToPlayer(player, new ModNetwork.DebateStateS2CPacket(state,
                 profile.getString("debateOpponentName"), profile.getString("debateOpponentParty"),
-                profile.getString("debateOpponentTwoName"), profile.getString("debateOpponentTwoParty"),
-                Math.max(0, profile.getInt("debateTicks")), Math.max(0, Math.min(2, profile.getInt("debateRound"))),
-                Math.max(0, Math.min(48, profile.getInt("debateScore"))),
-                Math.max(0, Math.min(0xFFFFFF, profile.getInt("debateAnsweredMask"))),
+                "", "", Math.max(0, profile.getInt("debateTicks")),
+                Math.max(0, Math.min(2, profile.getInt("debateRound"))),
+                Math.max(0, Math.min(DebateMath.MAX_SCORE, profile.getInt("debateScore"))),
+                Math.max(0, Math.min((1 << DebateMath.TOTAL_STEPS) - 1, profile.getInt("debateAnsweredMask"))),
                 Math.max(0, Math.min(DebateMath.TOTAL_STEPS, profile.getInt("debateStep"))),
                 Math.max(-1, Math.min(2, profile.getInt("debateTopicClosedRound"))),
                 Math.max(0, Math.min(100, profile.getInt("debatePlayerSupport"))),
-                Math.max(0, Math.min(100, profile.getInt("debateOpponentSupport"))),
-                Math.max(0, Math.min(100, profile.getInt("debateOpponentTwoSupport"))),
-                profile.getString("debatePlayerTrend"), profile.getString("debateOpponentTrend"),
-                profile.getString("debateOpponentTwoTrend"), profile.getString("debateResult"),
-                profile.contains("debateTopics") ? profile.getString("debateTopics") : "0,1,2", openScreen));
+                Math.max(0, Math.min(100, profile.getInt("debateOpponentSupport"))), 0,
+                profile.getString("debatePlayerTrend"), profile.getString("debateOpponentTrend"), "0",
+                profile.getString("debateResult"),
+                profile.contains("debateTopics") ? profile.getString("debateTopics") : "0,1,2",
+                profile.getBoolean("debatePlayerInitiated"), profile.getString("debateLastBotReplyKey"), openScreen));
     }
 
     /** Handles invitation, refusal, answers, counter-questions, and debate resume. */
@@ -1231,47 +1233,46 @@ public class WorldCalendar extends SavedData {
             if (!profile.getBoolean("debatePending") || profile.getBoolean("debateActive")) return;
             profile.putBoolean("debatePending", false);
             profile.putBoolean("debateActive", true);
-            profile.putInt("debateTicks", DEBATE_DURATION_TICKS);
+            profile.putInt("debateTicks", DebateMath.DURATION_TICKS);
             profile.putInt("debateRound", 0);
             profile.putInt("debateStep", 0);
             profile.putInt("debateTopicClosedRound", -1);
             profile.putInt("debateScore", 0);
             profile.putInt("debateAnsweredMask", 0);
             profile.putString("debateResult", "");
+            profile.putString("debateLastBotReplyKey", "");
+            profile.putString("debateOpponentTwoName", "");
+            profile.putString("debateOpponentTwoParty", "");
+            profile.putInt("debateOpponentTwoSupport", 0);
+            profile.putString("debateOpponentTwoTrend", "0");
             int playerRating = Math.max(0, Math.min(100, profile.getInt("rating")));
             int opponentRating = Math.max(0, Math.min(100, profile.getInt("debateOpponentRating")));
-            int opponentTwoRating = Math.max(0, Math.min(100, profile.getInt("debateOpponentTwoRating")));
-            int playerStart = DebateMath.clampPlayerSupport(30 + playerRating / 5);
-            int remainingSupport = 100 - playerStart;
-            boolean hasSecondOpponent = !profile.getString("debateOpponentTwoParty").isBlank();
-            int opponentOneStart = hasSecondOpponent
-                    ? Math.max(5, Math.min(remainingSupport - 5,
-                    Math.round(remainingSupport * (20.0f + opponentRating) / (40.0f + opponentRating + opponentTwoRating))))
-                    : remainingSupport;
-            int opponentTwoStart = remainingSupport - opponentOneStart;
+            int playerStart = DebateMath.clampPlayerSupport(50 + (playerRating - opponentRating) / 8);
+            int opponentStart = 100 - playerStart;
             profile.putInt("debatePlayerSupport", playerStart);
-            profile.putInt("debateOpponentSupport", opponentOneStart);
-            profile.putInt("debateOpponentTwoSupport", opponentTwoStart);
+            profile.putInt("debateOpponentSupport", opponentStart);
             profile.putString("debatePlayerTrend", Integer.toString(playerStart));
-            profile.putString("debateOpponentTrend", Integer.toString(opponentOneStart));
-            profile.putString("debateOpponentTwoTrend", Integer.toString(opponentTwoStart));
+            profile.putString("debateOpponentTrend", Integer.toString(opponentStart));
             List<Integer> topicPool = new ArrayList<>(List.of(0, 1, 2, 3, 4, 5, 6, 7));
             java.util.Collections.shuffle(topicPool, new Random(player.getUUID().getMostSignificantBits() ^ date.toEpochDay()));
             int[] preferredAnswers = {0, 1, 2, 0, 2, 1, 0, 2};
-            int[] counterAnswers = {2, 0, 1, 2, 0, 2, 1, 0};
+            int[] preferredQuestions = {2, 0, 1, 2, 0, 1, 2, 0};
+            int[] preferredFollowupAnswers = {2, 0, 1, 1, 0, 2, 1, 0};
+            int[] preferredFollowupQuestions = {1, 2, 0, 1, 2, 0, 1, 2};
             StringBuilder topicIds = new StringBuilder();
             for (int i = 0; i < DebateMath.ROUND_COUNT; i++) {
                 int topic = topicPool.get(i);
                 if (i > 0) topicIds.append(',');
                 topicIds.append(topic);
                 profile.putInt("debateBest" + i, preferredAnswers[topic]);
-                profile.putInt("debateCounterBest" + i, counterAnswers[topic]);
-                profile.putInt("debateBestTwo" + i, (preferredAnswers[topic] + 1) % 3);
-                profile.putInt("debateCounterBestTwo" + i, (counterAnswers[topic] + 1) % 3);
+                profile.putInt("debateCounterBest" + i, preferredQuestions[topic]);
+                profile.putInt("debateFollowupBest" + i, preferredFollowupAnswers[topic]);
+                profile.putInt("debateFollowupCounterBest" + i, preferredFollowupQuestions[topic]);
             }
             profile.putString("debateTopics", topicIds.toString());
-            profile.putInt("debateTargetScore", DebateMath.opponentTarget((opponentRating + (hasSecondOpponent ? opponentTwoRating : opponentRating)) / (hasSecondOpponent ? 2 : 1)));
-            player.sendSystemMessage(Component.translatable("message.elections_mod.debate_started",
+            profile.putInt("debateTargetScore", DebateMath.opponentTarget(opponentRating));
+            player.sendSystemMessage(Component.translatable(profile.getBoolean("debatePlayerInitiated")
+                    ? "message.elections_mod.debate_challenge_started" : "message.elections_mod.debate_started",
                     Component.literal(profile.getString("debateOpponentName"))).withStyle(ChatFormatting.GOLD));
             sendDebateState(player, profile, 1, true);
         } else if (action == 1) {
@@ -1282,36 +1283,43 @@ public class WorldCalendar extends SavedData {
             sendDebateState(player, profile, 3, false);
         } else if (action >= 2 && action <= 4) {
             if (!profile.getBoolean("debateActive") || profile.getInt("debateTicks") <= 0) return;
-            int elapsed = DEBATE_DURATION_TICKS - profile.getInt("debateTicks");
-            int expectedStep = Math.min(DebateMath.TOTAL_STEPS - 1, Math.max(0, elapsed / DEBATE_STEP_TICKS));
+            int elapsed = DebateMath.DURATION_TICKS - profile.getInt("debateTicks");
+            int expectedStep = Math.min(DebateMath.TOTAL_STEPS - 1, Math.max(0, elapsed / DebateMath.STEP_TICKS));
             int step = profile.getInt("debateStep");
             if (step >= DebateMath.TOTAL_STEPS || step != expectedStep) return;
             int bit = 1 << step;
-            int answered = profile.getInt("debateAnsweredMask");
-            if ((answered & bit) != 0) return;
+            if ((profile.getInt("debateAnsweredMask") & bit) != 0) return;
             int round = step / DebateMath.STEPS_PER_ROUND;
-            int exchange = step % DebateMath.STEPS_PER_ROUND;
-            boolean counterQuestion = (exchange % 2) == 1;
-            int opponentIndex = (exchange < 2 || exchange >= 4 && exchange < 6) ? 1 : 2;
-            if (opponentIndex == 2 && profile.getString("debateOpponentTwoParty").isBlank()) opponentIndex = 1;
-            String answerKey = opponentIndex == 2 ? "debateBestTwo" : "debateBest";
-            String counterKey = opponentIndex == 2 ? "debateCounterBestTwo" : "debateCounterBest";
-            int preferred = profile.getInt((counterQuestion ? counterKey : answerKey) + round);
+            int localStep = step % DebateMath.STEPS_PER_ROUND;
+            boolean counterQuestion = (localStep % 2) == 1;
+            int topic = debateTopicAt(profile, round);
+            boolean followupQuestion = localStep >= 2;
+            String preferredKey = counterQuestion
+                    ? (followupQuestion ? "debateFollowupCounterBest" : "debateCounterBest") + round
+                    : (followupQuestion ? "debateFollowupBest" : "debateBest") + round;
+            int preferred = profile.getInt(preferredKey);
             int choice = action - 2;
-            int score = DebateMath.answerScore(choice, preferred);
-            profile.putInt("debateScore", Math.min(48, profile.getInt("debateScore") + score));
-            applyDebateAudienceShift(profile, opponentIndex, DebateMath.audienceShift(choice, preferred, counterQuestion));
-            profile.putInt("debateAnsweredMask", answered | bit);
-            if (score == 0) {
-                // An evasive or irrelevant response closes the current topic for the rest of this round.
-                profile.putInt("debateTopicClosedRound", round);
-                int roundStart = round * DebateMath.STEPS_PER_ROUND;
-                int roundEnd = roundStart + DebateMath.STEPS_PER_ROUND;
-                int closedMask = 0;
-                for (int closedStep = step + 1; closedStep < roundEnd; closedStep++) closedMask |= 1 << closedStep;
-                profile.putInt("debateAnsweredMask", profile.getInt("debateAnsweredMask") | closedMask);
+            int score = counterQuestion
+                    ? DebateMath.counterQuestionScore(choice, preferred)
+                    : DebateMath.answerScore(choice, preferred);
+            profile.putInt("debateScore", Math.min(DebateMath.MAX_SCORE, profile.getInt("debateScore") + score));
+            profile.putInt("debateAnsweredMask", profile.getInt("debateAnsweredMask") | bit);
+            boolean closeTopic = false;
+            if (counterQuestion) {
+                int replyQuality = DebateMath.opponentReplyQuality(profile.getInt("debateOpponentRating"), score, round);
+                profile.putString("debateLastBotReplyKey", "debate.elections_mod.reply.counter." + replyQuality);
+                applyDebateAudienceShift(profile, DebateMath.botReplyAudienceShift(replyQuality));
+                closeTopic = replyQuality == 0;
+            } else {
+                int responseQuality = DebateMath.opponentAnswerReaction(
+                        profile.getInt("debateOpponentRating"), score, round);
+                profile.putString("debateLastBotReplyKey", "debate.elections_mod.reply.answer." + responseQuality);
+                applyDebateAudienceShift(profile, DebateMath.audienceShift(score, false));
+                closeTopic = score == 0;
             }
-            player.sendSystemMessage(Component.translatable("debate.elections_mod.answer_saved"));
+            if (closeTopic) closeDebateRound(profile, round, step);
+            player.sendSystemMessage(Component.translatable(counterQuestion
+                    ? "debate.elections_mod.counter_saved" : "debate.elections_mod.answer_saved"));
             sendDebateState(player, profile, 1, false);
         }
         player.getPersistentData().put("elections_mod_profile", profile.copy());
@@ -1319,27 +1327,34 @@ public class WorldCalendar extends SavedData {
         setDirty();
     }
 
-    private void applyDebateAudienceShift(CompoundTag profile, int opponentIndex, int shift) {
-        int player = Math.max(5, Math.min(90, profile.getInt("debatePlayerSupport")));
-        int opponentOne = Math.max(0, profile.getInt("debateOpponentSupport"));
-        int opponentTwo = Math.max(0, profile.getInt("debateOpponentTwoSupport"));
-        if (opponentIndex == 2 && profile.getString("debateOpponentTwoParty").isBlank()) opponentIndex = 1;
-        int target = opponentIndex == 2 ? opponentTwo : opponentOne;
+    private int debateTopicAt(CompoundTag profile, int round) {
+        String[] values = profile.getString("debateTopics").split(",");
+        if (round < 0 || round >= values.length) return Math.max(0, Math.min(7, round));
+        try { return Math.max(0, Math.min(7, Integer.parseInt(values[round]))); }
+        catch (NumberFormatException ignored) { return Math.max(0, Math.min(7, round)); }
+    }
+
+    private void closeDebateRound(CompoundTag profile, int round, int currentStep) {
+        profile.putInt("debateTopicClosedRound", round);
+        int mask = profile.getInt("debateAnsweredMask");
+        int roundEnd = (round + 1) * DebateMath.STEPS_PER_ROUND;
+        for (int i = currentStep + 1; i < roundEnd; i++) mask |= 1 << i;
+        profile.putInt("debateAnsweredMask", mask);
+    }
+
+    private void applyDebateAudienceShift(CompoundTag profile, int shift) {
+        int player = DebateMath.clampPlayerSupport(profile.getInt("debatePlayerSupport"));
+        int opponent = DebateMath.clampOpponentSupport(profile.getInt("debateOpponentSupport"));
         int transfer;
-        if (shift >= 0) {
-            transfer = Math.min(shift, Math.min(target, 90 - player));
-        } else {
-            transfer = -Math.min(-shift, Math.min(player - 5, 90 - target));
-        }
+        if (shift >= 0) transfer = Math.min(shift, Math.min(opponent - 10, 90 - player));
+        else transfer = -Math.min(-shift, Math.min(player - 10, 90 - opponent));
         player += transfer;
-        target -= transfer;
-        if (opponentIndex == 2) opponentTwo = target; else opponentOne = target;
+        opponent -= transfer;
         profile.putInt("debatePlayerSupport", player);
-        profile.putInt("debateOpponentSupport", opponentOne);
-        profile.putInt("debateOpponentTwoSupport", opponentTwo);
+        profile.putInt("debateOpponentSupport", opponent);
+        profile.putInt("debateOpponentTwoSupport", 0);
         appendDebateTrend(profile, "debatePlayerTrend", player);
-        appendDebateTrend(profile, "debateOpponentTrend", opponentOne);
-        appendDebateTrend(profile, "debateOpponentTwoTrend", opponentTwo);
+        appendDebateTrend(profile, "debateOpponentTrend", opponent);
     }
 
     private void appendDebateTrend(CompoundTag profile, String key, int value) {
@@ -1361,27 +1376,19 @@ public class WorldCalendar extends SavedData {
             if (player == null) continue;
             int ticks = Math.max(0, profile.getInt("debateTicks") - 1);
             profile.putInt("debateTicks", ticks);
-            int elapsed = DEBATE_DURATION_TICKS - ticks;
-            int expectedStep = Math.min(DebateMath.TOTAL_STEPS, elapsed / DEBATE_STEP_TICKS);
+            int elapsed = DebateMath.DURATION_TICKS - ticks;
+            int expectedStep = Math.min(DebateMath.TOTAL_STEPS, elapsed / DebateMath.STEP_TICKS);
             int step = Math.max(0, Math.min(DebateMath.TOTAL_STEPS, profile.getInt("debateStep")));
             boolean changed = false;
             while (step < expectedStep && step < DebateMath.TOTAL_STEPS) {
                 int bit = 1 << step;
                 if ((profile.getInt("debateAnsweredMask") & bit) == 0) {
-                    // Avoiding a question costs audience confidence and closes this topic
-                    // until the next round, just like an evasive/irrelevant answer.
-                    int exchange = step % DebateMath.STEPS_PER_ROUND;
-                    int opponentIndex = (exchange < 2 || exchange >= 4 && exchange < 6) ? 1 : 2;
-                    if (opponentIndex == 2 && profile.getString("debateOpponentTwoParty").isBlank()) opponentIndex = 1;
-                    applyDebateAudienceShift(profile, opponentIndex, -2);
                     int round = step / DebateMath.STEPS_PER_ROUND;
-                    profile.putInt("debateTopicClosedRound", round);
-                    int closedMask = profile.getInt("debateAnsweredMask") | bit;
-                    int roundEnd = (round + 1) * DebateMath.STEPS_PER_ROUND;
-                    for (int closedStep = step + 1; closedStep < roundEnd; closedStep++) {
-                        closedMask |= 1 << closedStep;
-                    }
-                    profile.putInt("debateAnsweredMask", closedMask);
+                    boolean counterQuestion = (step % DebateMath.STEPS_PER_ROUND) % 2 == 1;
+                    applyDebateAudienceShift(profile, DebateMath.missedTurnAudienceShift(counterQuestion));
+                    profile.putString("debateLastBotReplyKey", counterQuestion
+                            ? "debate.elections_mod.reply.missed_question" : "debate.elections_mod.reply.missed_answer");
+                    closeDebateRound(profile, round, step);
                 }
                 step++;
                 changed = true;
@@ -1400,7 +1407,7 @@ public class WorldCalendar extends SavedData {
     }
 
     private void finishDebate(ServerPlayer player, CompoundTag profile) {
-        int score = Math.max(0, Math.min(48, profile.getInt("debateScore")));
+        int score = Math.max(0, Math.min(DebateMath.MAX_SCORE, profile.getInt("debateScore")));
         boolean won = DebateMath.playerWins(score, profile.getInt("debateTargetScore"));
         int newRating = Math.max(0, Math.min(100, profile.getInt("rating") + (won ? 5 : -5)));
         profile.putInt("rating", newRating);
@@ -1425,7 +1432,6 @@ public class WorldCalendar extends SavedData {
     private void applyDebateOpponentRatingChange(MinecraftServer server, CompoundTag debateProfile, boolean playerWon) {
         int change = playerWon ? -5 : 5;
         applyDebateOpponentRatingChange(server, debateProfile.getString("debateOpponentParty"), change);
-        applyDebateOpponentRatingChange(server, debateProfile.getString("debateOpponentTwoParty"), change);
     }
 
     private void applyDebateOpponentRatingChange(MinecraftServer server, String opponentPartyId, int change) {
@@ -1544,7 +1550,7 @@ public class WorldCalendar extends SavedData {
         player.getPersistentData().put("elections_mod_profile", profile.copy());
         syncPlayerParty(player.getUUID(), profile);
         playerProfiles.put(player.getUUID(), profile.copy());
-        String category = campaign ? "campaign" : "daily";
+        String category = PublicityData.category(campaign, index);
         String publicityNewsKey = change > 0 ? "news.publicity." + category + ".positive"
                 : change < 0 ? "news.publicity." + category + ".negative"
                 : "news.publicity." + category + ".neutral";
@@ -1676,6 +1682,8 @@ public class WorldCalendar extends SavedData {
             profile.putString("debateOpponentParty", "");
             profile.putString("debateOpponentTwoName", "");
             profile.putString("debateOpponentTwoParty", "");
+            profile.putBoolean("debatePlayerInitiated", false);
+            profile.putString("debateLastBotReplyKey", "");
             profile.putString("debateResult", "");
         }
         if (!profile.contains("newsNotifications")) profile.putBoolean("newsNotifications", true);
@@ -1936,9 +1944,13 @@ public class WorldCalendar extends SavedData {
         } else if (npcsEnabled) {
             List<String> ideologies = PoliticalData.electionIdeologies(nation);
             List<String> usedPartyIds = new ArrayList<>();
+            List<String> rosterIdeologies = new ArrayList<>();
+            rosterIdeologies.add(playerProfile.getString("ideology"));
             for (int i = 0; i < Math.max(1, targetPartyCount - 1); i++) {
                 boolean dpa = nation == PoliticalData.Nation.MACEDONIA && i == 6;
-                String ideology = dpa ? "albanian_nationalism" : ideologies.get(random.nextInt(ideologies.size()));
+                String ideology = dpa ? "albanian_nationalism"
+                        : chooseBalancedIdeology(ideologies, rosterIdeologies, random);
+                rosterIdeologies.add(ideology);
                 String partyId = dpa ? "party.elections_mod.macedonian_dpa" : PoliticalData.randomParty(ideology, random);
                 int retries = 0;
                 while (usedPartyIds.contains(partyId) && retries++ < 30) partyId = PoliticalData.randomParty(ideology, random);
@@ -2074,6 +2086,35 @@ public class WorldCalendar extends SavedData {
             sync(server);
             refreshPoliticalDirectory(server);
         }
+    }
+
+    private String chooseBalancedIdeology(List<String> ideologies, List<String> chosen, Random random) {
+        if (ideologies == null || ideologies.isEmpty()) return "centrism";
+        Map<String, Integer> familyCounts = new HashMap<>();
+        for (String ideology : chosen) familyCounts.merge(ideologyFamily(ideology), 1, Integer::sum);
+        int familyLimit = Math.max(2, (targetPartyCount + 3) / 4);
+        List<String> candidates = ideologies.stream()
+                .filter(ideology -> !chosen.contains(ideology))
+                .filter(ideology -> familyCounts.getOrDefault(ideologyFamily(ideology), 0) < familyLimit)
+                .toList();
+        if (candidates.isEmpty()) candidates = ideologies.stream().filter(ideology -> !chosen.contains(ideology)).toList();
+        if (candidates.isEmpty()) candidates = ideologies;
+        int leastRepresented = candidates.stream().mapToInt(ideology ->
+                familyCounts.getOrDefault(ideologyFamily(ideology), 0)).min().orElse(0);
+        List<String> balanced = candidates.stream().filter(ideology ->
+                familyCounts.getOrDefault(ideologyFamily(ideology), 0) == leastRepresented).toList();
+        return balanced.get(random.nextInt(balanced.size()));
+    }
+
+    private String ideologyFamily(String ideology) {
+        String value = ideology == null ? "" : ideology.toLowerCase(java.util.Locale.ROOT);
+        if (value.contains("commun") || value.contains("social") || value.contains("left")
+                || value.contains("green") || value.contains("labour")) return "left";
+        if (value.contains("conserv") || value.contains("right") || value.contains("national")
+                || value.contains("christian") || value.contains("religious") || value.contains("monarch")) return "right";
+        if (value.contains("liberal") || value.contains("democrat") || value.contains("progress")) return "liberal";
+        if (value.contains("centr") || value.contains("moderate")) return "center";
+        return "other";
     }
 
     private void createNpcPartyWithoutBroadcast(Random random) {
@@ -2929,21 +2970,15 @@ public class WorldCalendar extends SavedData {
             }
             profile.putBoolean("debatePending", true);
             profile.putBoolean("debateActive", false);
+            profile.putBoolean("debatePlayerInitiated", true);
+            profile.putString("debateLastBotReplyKey", "");
             profile.putInt("debateTopicClosedRound", -1);
             profile.putString("debateOpponentName", target.getString("leader"));
             profile.putString("debateOpponentParty", target.getString("id"));
             profile.putInt("debateOpponentRating", Math.max(0, Math.min(100, target.getInt("rating"))));
-            CompoundTag secondOpponent = politicalParties.stream()
-                    .filter(party -> !party.getString("id").equals(ownPartyId)
-                            && !party.getString("id").equals(targetPartyId)
-                            && !party.getBoolean("playerParty"))
-                    .filter(party -> target.getString("coalitionId").isBlank()
-                            || !target.getString("coalitionId").equals(party.getString("coalitionId")))
-                    .max(Comparator.comparingInt(party -> party.getInt("rating"))).orElse(null);
-            profile.putString("debateOpponentTwoName", secondOpponent == null ? "" : secondOpponent.getString("leader"));
-            profile.putString("debateOpponentTwoParty", secondOpponent == null ? "" : secondOpponent.getString("id"));
-            profile.putInt("debateOpponentTwoRating", secondOpponent == null ? 0
-                    : Math.max(0, Math.min(100, secondOpponent.getInt("rating"))));
+            profile.putString("debateOpponentTwoName", "");
+            profile.putString("debateOpponentTwoParty", "");
+            profile.putInt("debateOpponentTwoRating", 0);
             profile.putString("debateNextInviteDate", date.plusYears(2).toString());
             player.getPersistentData().put("elections_mod_profile", profile.copy());
             sendDebateState(player, profile, 0, true);
@@ -3648,12 +3683,17 @@ public class WorldCalendar extends SavedData {
             candidates.add(candidate);
         }
         registeredCandidates.clear();
-        List<String> ideologies = PoliticalData.electionIdeologies(nation);
+        List<String> ideologies = PoliticalData.electionIdeologies(candidateNation);
+        List<String> candidateIdeologies = new ArrayList<>();
+        candidateIdeologies.add(profile.getString("ideology"));
+        botLeaders.stream().filter(leader -> leader.getString("nation").equals(candidateNation.name()))
+                .map(leader -> leader.getString("ideology")).forEach(candidateIdeologies::add);
         if (npcsEnabled) {
         while (botLeaders.stream().filter(leader -> leader.getString("nation").equals(candidateNation.name())).count()
                 < Math.max(1, targetPartyCount - 1)) {
             PoliticalData.Gender gender = PoliticalDemographics.randomPoliticianGender(random);
-            String ideology = ideologies.get(random.nextInt(ideologies.size()));
+            String ideology = chooseBalancedIdeology(ideologies, candidateIdeologies, random);
+            candidateIdeologies.add(ideology);
             CompoundTag leader = new CompoundTag();
             leader.putUUID("id", UUID.randomUUID());
             leader.putString("nation", nation.name());
@@ -3869,21 +3909,15 @@ public class WorldCalendar extends SavedData {
                     CompoundTag opponent = opponents.get(new Random(date.toEpochDay() ^ entry.getKey().getLeastSignificantBits())
                             .nextInt(opponents.size()));
                     profile.putBoolean("debatePending", true);
+                    profile.putBoolean("debatePlayerInitiated", false);
+                    profile.putString("debateLastBotReplyKey", "");
                     profile.putInt("debateTopicClosedRound", -1);
                     profile.putString("debateOpponentName", opponent.getString("leader"));
                     profile.putString("debateOpponentParty", opponent.getString("id"));
                     profile.putInt("debateOpponentRating", Math.max(0, Math.min(100, opponent.getInt("rating"))));
-                    CompoundTag secondOpponent = politicalParties.stream()
-                            .filter(party -> !party.getString("id").equals(profile.getString("party"))
-                                    && !party.getString("id").equals(opponent.getString("id"))
-                                    && !party.getBoolean("playerParty"))
-                            .filter(party -> opponent.getString("coalitionId").isBlank()
-                                    || !opponent.getString("coalitionId").equals(party.getString("coalitionId")))
-                            .max(Comparator.comparingInt(party -> party.getInt("rating"))).orElse(null);
-                    profile.putString("debateOpponentTwoName", secondOpponent == null ? "" : secondOpponent.getString("leader"));
-                    profile.putString("debateOpponentTwoParty", secondOpponent == null ? "" : secondOpponent.getString("id"));
-                    profile.putInt("debateOpponentTwoRating", secondOpponent == null ? 0
-                            : Math.max(0, Math.min(100, secondOpponent.getInt("rating"))));
+                    profile.putString("debateOpponentTwoName", "");
+                    profile.putString("debateOpponentTwoParty", "");
+                    profile.putInt("debateOpponentTwoRating", 0);
                     profile.putString("debateNextInviteDate", date.plusYears(2).toString());
                     setDirty();
                 } else {

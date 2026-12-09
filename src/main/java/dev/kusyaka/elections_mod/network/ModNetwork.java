@@ -23,7 +23,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "22";
+    private static final String PROTOCOL = "23";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -326,12 +326,14 @@ public final class ModNetwork {
                                        int round, int score, int answeredMask, int step, int topicClosedRound,
                                        int playerSupport, int opponentSupport, int opponentTwoSupport,
                                        String playerTrend, String opponentTrend, String opponentTwoTrend,
-                                       String result, String topics, boolean openScreen) {
+                                       String result, String topics, boolean playerInitiated,
+                                       String lastBotReply, boolean openScreen) {
         public DebateStateS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readVarInt(), buffer.readUtf(64), buffer.readUtf(64), buffer.readUtf(64), buffer.readUtf(64),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(128),
-                    buffer.readUtf(128), buffer.readUtf(128), buffer.readUtf(128), buffer.readUtf(32), buffer.readBoolean());
+                    buffer.readUtf(128), buffer.readUtf(128), buffer.readUtf(128), buffer.readUtf(32),
+                    buffer.readBoolean(), buffer.readUtf(128), buffer.readBoolean());
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeVarInt(state);
@@ -341,8 +343,8 @@ public final class ModNetwork {
             buffer.writeUtf(partyTwo == null ? "" : partyTwo, 64);
             buffer.writeVarInt(Math.max(0, ticks));
             buffer.writeVarInt(Math.max(0, Math.min(2, round)));
-            buffer.writeVarInt(Math.max(0, Math.min(48, score)));
-            buffer.writeVarInt(Math.max(0, Math.min(0xFFFFFF, answeredMask)));
+            buffer.writeVarInt(Math.max(0, Math.min(DebateMath.MAX_SCORE, score)));
+            buffer.writeVarInt(Math.max(0, Math.min((1 << DebateMath.TOTAL_STEPS) - 1, answeredMask)));
             buffer.writeVarInt(Math.max(0, Math.min(DebateMath.TOTAL_STEPS, step)));
             buffer.writeVarInt(Math.max(-1, Math.min(2, topicClosedRound)));
             buffer.writeVarInt(Math.max(0, Math.min(100, playerSupport)));
@@ -353,6 +355,8 @@ public final class ModNetwork {
             buffer.writeUtf(opponentTwoTrend == null ? "" : opponentTwoTrend, 128);
             buffer.writeUtf(result == null ? "" : result, 128);
             buffer.writeUtf(topics == null ? "0,1,2" : topics, 32);
+            buffer.writeBoolean(playerInitiated);
+            buffer.writeUtf(lastBotReply == null ? "" : lastBotReply, 128);
             buffer.writeBoolean(openScreen);
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
