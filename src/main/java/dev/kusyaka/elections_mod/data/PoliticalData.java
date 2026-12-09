@@ -246,23 +246,41 @@ public final class PoliticalData {
     }
 
     public static String randomName(Nation nation, Gender gender, Random random) {
+        if (random == null) throw new IllegalArgumentException("random must not be null");
+        // Special cultural pools are deliberately sampled as rare branches. The
+        // character-creator pools remain broad, but must not dominate NPC rosters.
         if (nation == Nation.RUSSIA && random.nextInt(100) < 2) {
             List<String> given = RussianMountainNameData.names(gender);
             List<String> family = RussianMountainNameData.surnames(gender);
             return given.get(random.nextInt(given.size())) + " " + family.get(random.nextInt(family.size()));
         }
-        if (JewishNameData.supports(nation) && random.nextInt(100) < 7) {
+        if (JewishNameData.supports(nation) && random.nextInt(100) < (nation == Nation.RUSSIA ? 2 : 3)) {
             List<String> given = JewishNameData.names(nation, gender);
             List<String> family = JewishNameData.surnames(nation);
             return given.get(random.nextInt(given.size())) + " " + family.get(random.nextInt(family.size()));
         }
-        List<String> givenNames = new ArrayList<>(names(nation, gender));
-        List<String> familyNames = new ArrayList<>(surnames(nation, gender));
+        List<String> givenNames = nation == Nation.RUSSIA || !AfricanNameData.supports(nation)
+                ? append(baseNames(nation, gender), SupplementalNameData.extraNames(nation, gender))
+                : AfricanNameData.names(nation, gender);
+        List<String> familyNames = nation == Nation.RUSSIA || !AfricanNameData.supports(nation)
+                ? append(baseSurnames(nation, gender), SupplementalNameData.extraSurnames(nation))
+                : AfricanNameData.surnames(nation);
+
+        // Keep minority-specific lists out of the ordinary regional pool. Otherwise
+        // supplemental data can silently make the rare Caucasus/Jewish branches much
+        // more common than their explicit probability suggests.
         if (nation == Nation.RUSSIA) {
-            // Keep Caucasus-origin names available in the character creator, but out of
-            // the normal NPC roll so they only appear through the rare branch above.
-            givenNames.removeAll(RussianMountainNameData.names(gender));
-            familyNames.removeAll(RussianMountainNameData.surnames(gender));
+            java.util.Set<String> specialGiven = new java.util.HashSet<>(RussianMountainNameData.names(gender));
+            specialGiven.addAll(JewishNameData.names(nation, gender));
+            java.util.Set<String> specialFamily = new java.util.HashSet<>(RussianMountainNameData.surnames(gender));
+            specialFamily.addAll(JewishNameData.surnames(nation));
+            givenNames = givenNames.stream().filter(value -> !specialGiven.contains(value)).toList();
+            familyNames = familyNames.stream().filter(value -> !specialFamily.contains(value)).toList();
+        } else if (JewishNameData.supports(nation) && !AfricanNameData.supports(nation)) {
+            java.util.Set<String> specialGiven = new java.util.HashSet<>(JewishNameData.names(nation, gender));
+            java.util.Set<String> specialFamily = new java.util.HashSet<>(JewishNameData.surnames(nation));
+            givenNames = givenNames.stream().filter(value -> !specialGiven.contains(value)).toList();
+            familyNames = familyNames.stream().filter(value -> !specialFamily.contains(value)).toList();
         }
         return givenNames.get(random.nextInt(givenNames.size())) + " " + familyNames.get(random.nextInt(familyNames.size()));
     }

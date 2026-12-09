@@ -6,132 +6,121 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Two-column publicity picker. Selecting an idea is staged; only Done submits it. */
+/** Daily PR, civic promises, public initiatives and election-campaign tools. */
 public class PublicityScreen extends Screen {
-    private boolean campaignTab;
+    private int section;
     private int page;
     private int selectedAction = -1;
-    private boolean selectedCampaign;
-    private int panelLeft;
-    private int panelTop;
-    private int panelWidth;
-    private int panelHeight;
-    private int listTop;
-    private int rowHeight;
-    private int columnWidth;
-    private int columnGap;
-    private Button dailyTab;
-    private Button campaignTabButton;
-    private Button previousButton;
-    private Button doneButton;
-    private Button nextButton;
+    private int selectedSection = -1;
+    private int panelLeft, panelTop, panelWidth, panelHeight, listTop, rowHeight, columnWidth, columnGap;
+    private Button[] tabs = new Button[4];
+    private Button previousButton, doneButton, nextButton;
 
     public PublicityScreen() {
         super(Component.translatable("screen.elections_mod.publicity_menu"));
-        campaignTab = !ClientEvents.dailyPublicityAvailable && ClientEvents.campaignPublicityAvailable;
+        section = !ClientEvents.dailyPublicityAvailable && ClientEvents.campaignPublicityAvailable ? 3 : 0;
     }
 
-    @Override
-    protected void init() {
-        panelWidth = Math.min(700, Math.max(296, width - 20));
-        panelHeight = Math.min(430, Math.max(250, height - 16));
+    private int sectionCount() { return switch (section) { case 1, 2 -> 12; case 3 -> 30; default -> 50; }; }
+    private int maxPage() { return Math.max(0, (sectionCount() - 1) / 10); }
+    private boolean campaign() { return section == 3; }
+    private String category() { return switch (section) { case 1 -> "promises"; case 2 -> "initiatives"; case 3 -> "campaign"; default -> "daily"; }; }
+    private int networkIndex() { return switch (section) { case 1 -> 50 + selectedAction; case 2 -> 62 + selectedAction; default -> selectedAction; }; }
+    private boolean sectionAvailable() { return campaign() ? ClientEvents.campaignPublicityAvailable : ClientEvents.dailyPublicityAvailable; }
+    private String tabKey(int index) { return switch (index) {
+        case 1 -> "publicity.elections_mod.promises_tab";
+        case 2 -> "publicity.elections_mod.initiatives_tab";
+        case 3 -> "publicity.elections_mod.campaign_tab";
+        default -> "publicity.elections_mod.daily_tab";
+    }; }
+
+    @Override protected void init() {
+        panelWidth = Math.min(760, Math.max(296, width - 20));
+        panelHeight = Math.min(450, Math.max(250, height - 16));
         panelLeft = (width - panelWidth) / 2;
         panelTop = (height - panelHeight) / 2;
-        int tabWidth = (panelWidth - 28) / 2;
-        dailyTab = addRenderableWidget(Button.builder(Component.translatable("publicity.elections_mod.daily_tab"), b -> {
-            campaignTab = false; page = 0; selectedAction = -1; rebuildWidgets();
-        }).bounds(panelLeft + 10, panelTop + 32, tabWidth, 20).build());
-        campaignTabButton = addRenderableWidget(Button.builder(Component.translatable("publicity.elections_mod.campaign_tab"), b -> {
-            campaignTab = true; page = 0; selectedAction = -1; rebuildWidgets();
-        }).bounds(panelLeft + 18 + tabWidth, panelTop + 32, tabWidth, 20).build());
-
+        int tabGap = 5;
+        int tabWidth = (panelWidth - 25 - tabGap) / 2;
+        for (int i = 0; i < 4; i++) {
+            final int target = i;
+            int col = i % 2, row = i / 2;
+            int x = panelLeft + 10 + col * (tabWidth + tabGap);
+            int y = panelTop + 31 + row * 23;
+            tabs[i] = addRenderableWidget(Button.builder(Component.translatable(tabKey(i)), b -> {
+                section = target; page = 0; selectedAction = -1; selectedSection = -1; rebuildWidgets();
+            }).bounds(x, y, tabWidth, 20).build());
+        }
         listTop = panelTop + 112;
         int footerY = panelTop + panelHeight - 31;
         int listBottom = footerY - 12;
         rowHeight = Math.max(14, Math.min(29, (listBottom - listTop - 12) / 5));
         columnGap = 8;
         columnWidth = (panelWidth - 28 - columnGap) / 2;
-        int count = campaignTab ? 30 : 50;
-        String category = campaignTab ? "campaign" : "daily";
-        boolean available = campaignTab ? ClientEvents.campaignPublicityAvailable : ClientEvents.dailyPublicityAvailable;
-        for (int row = 0; row < 5; row++) {
-            for (int column = 0; column < 2; column++) {
-                final int index = page * 10 + row * 2 + column;
-                if (index >= count) continue;
-                int x = panelLeft + 10 + column * (columnWidth + columnGap);
-                int y = listTop + row * (rowHeight + 3);
-                Button option = Button.builder(Component.translatable("publicity.elections_mod." + category + "." + index), b -> {
-                    selectedAction = index;
-                    selectedCampaign = campaignTab;
-                }).bounds(x, y, columnWidth, rowHeight).build();
-                option.active = available;
-                addRenderableWidget(option);
-            }
+        boolean available = sectionAvailable();
+        for (int row = 0; row < 5; row++) for (int column = 0; column < 2; column++) {
+            final int index = page * 10 + row * 2 + column;
+            if (index >= sectionCount()) continue;
+            int x = panelLeft + 10 + column * (columnWidth + columnGap);
+            int y = listTop + row * (rowHeight + 3);
+            Button option = Button.builder(Component.translatable("publicity.elections_mod." + category() + "." + index), b -> {
+                selectedAction = index; selectedSection = section;
+            }).bounds(x, y, columnWidth, rowHeight).build();
+            option.active = available;
+            addRenderableWidget(option);
         }
-
         int footerWidth = (panelWidth - 28) / 3;
         int footerGap = 4;
         previousButton = addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.previous_page"), b -> {
-            page = Math.max(0, page - 1);
-            rebuildWidgets();
+            page = Math.max(0, page - 1); rebuildWidgets();
         }).bounds(panelLeft + 10, footerY, footerWidth, 20).build());
         doneButton = addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> {
-            if (selectedAction >= 0 && selectedCampaign == campaignTab) {
-                ModNetwork.sendToServer(new ModNetwork.PublicityActionC2SPacket(selectedCampaign, selectedAction));
+            if (selectedAction >= 0 && selectedSection == section && sectionAvailable()) {
+                ModNetwork.sendToServer(new ModNetwork.PublicityActionC2SPacket(campaign(), campaign() ? selectedAction : networkIndex()));
                 minecraft.setScreen(null);
-            } else {
-                onClose();
-            }
+            } else onClose();
         }).bounds(panelLeft + 10 + footerWidth + footerGap, footerY, footerWidth, 20).build());
         nextButton = addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.next_page"), b -> {
-            int maxPage = campaignTab ? 2 : 4;
-            page = Math.min(maxPage, page + 1);
-            rebuildWidgets();
+            page = Math.min(maxPage(), page + 1); rebuildWidgets();
         }).bounds(panelLeft + 10 + (footerWidth + footerGap) * 2, footerY, footerWidth, 20).build());
-        previousButton.active = page > 0;
-        nextButton.active = page < (campaignTab ? 2 : 4);
-        doneButton.active = selectedAction >= 0 && selectedCampaign == campaignTab;
+        updateControls();
     }
 
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    private void updateControls() {
+        if (tabs[0] == null) return;
+        for (int i = 0; i < tabs.length; i++) tabs[i].active = i != section;
+        previousButton.active = page > 0;
+        nextButton.active = page < maxPage();
+        doneButton.active = selectedAction >= 0 && selectedSection == section && sectionAvailable();
+    }
+
+    @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, width, height, 0xD90A111B);
         graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, 0xF0182634);
         graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + 3, 0xFF67C6D9);
-        graphics.drawCenteredString(font, Component.translatable("screen.elections_mod.publicity_menu"),
-                width / 2, panelTop + 11, 0xFFEAF2F5);
+        graphics.drawCenteredString(font, Component.translatable("screen.elections_mod.publicity_menu"), width / 2, panelTop + 10, 0xFFEAF2F5);
         graphics.drawString(font, Component.translatable("screen.elections_mod.rating_value", ClientEvents.publicityRating),
-                panelLeft + 12, panelTop + 58, 0xFF8FD3B0, false);
-        boolean available = campaignTab ? ClientEvents.campaignPublicityAvailable : ClientEvents.dailyPublicityAvailable;
-        long wait = campaignTab ? ClientEvents.daysUntilCampaignPublicity : ClientEvents.daysUntilDailyPublicity;
-        Component status;
-        if (available) status = Component.translatable("publicity.elections_mod.available");
-        else if (campaignTab && !ClientEvents.campaignPublicityWindowOpen)
-            status = Component.translatable("publicity.elections_mod.campaign_window_wait", wait);
-        else if (!campaignTab && !ClientEvents.dailyPublicityWindowOpen)
-            status = Component.translatable("publicity.elections_mod.daily_window_closed");
-        else status = Component.translatable("publicity.elections_mod.wait", wait);
-        graphics.drawWordWrap(font, status, panelLeft + 12, panelTop + 73,
-                panelWidth - 24, available ? 0xFF8FD3B0 : 0xFFE5C879);
+                panelLeft + 12, panelTop + 81, 0xFF8FD3B0, false);
+        boolean available = sectionAvailable();
+        long wait = campaign() ? ClientEvents.daysUntilCampaignPublicity : ClientEvents.daysUntilDailyPublicity;
+        Component status = available ? Component.translatable("publicity.elections_mod.available")
+                : campaign() && !ClientEvents.campaignPublicityWindowOpen
+                ? Component.translatable("publicity.elections_mod.campaign_window_wait", wait)
+                : !campaign() && !ClientEvents.dailyPublicityWindowOpen
+                ? Component.translatable("publicity.elections_mod.daily_window_closed")
+                : Component.translatable("publicity.elections_mod.wait", wait);
+        graphics.drawWordWrap(font, status, panelLeft + 130, panelTop + 82, panelWidth - 142, available ? 0xFF8FD3B0 : 0xFFE5C879);
 
-        if (selectedAction >= page * 10 && selectedAction < page * 10 + 10 && selectedCampaign == campaignTab) {
-            int local = selectedAction - page * 10;
-            int row = local / 2;
-            int col = local % 2;
+        if (selectedAction >= page * 10 && selectedAction < page * 10 + 10 && selectedSection == section) {
+            int local = selectedAction - page * 10, row = local / 2, col = local % 2;
             int x = panelLeft + 8 + col * (columnWidth + columnGap);
             int y = listTop + row * (rowHeight + 3) - 2;
             graphics.fill(x, y, x + columnWidth + 4, y + rowHeight + 4, 0xFF67C6D9);
         }
-        dailyTab.active = campaignTab;
-        campaignTabButton.active = !campaignTab;
-        previousButton.active = page > 0;
-        nextButton.active = page < (campaignTab ? 2 : 4);
-        doneButton.active = selectedAction >= 0 && selectedCampaign == campaignTab;
-        graphics.drawCenteredString(font, Component.translatable("publicity.elections_mod.page", page + 1, campaignTab ? 3 : 5),
+        updateControls();
+        graphics.drawCenteredString(font, Component.translatable("publicity.elections_mod.page", page + 1, maxPage() + 1),
                 width / 2, panelTop + panelHeight - 43, 0xFF9FB5C0);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
-    @Override
-    public boolean isPauseScreen() { return false; }
+    @Override public boolean isPauseScreen() { return false; }
 }

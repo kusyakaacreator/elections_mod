@@ -44,8 +44,11 @@ public class ElectionScreen extends Screen {
         int rowY = panelTop + 36;
         int graphX = panelLeft + panelWidth - 142;
         int barWidth = 82;
+        // Party markers share one fixed column (matching the vertical divider in the UI mock-up).
+        int partyMarkerX = panelLeft + panelWidth * 54 / 100;
         int rowCount = Math.min(6, ClientEvents.candidates.size());
         int rowAreaBottom = panelTop + panelHeight - 22;
+        if (rowCount > 0) g.fill(partyMarkerX, rowY + 2, partyMarkerX + 2, rowAreaBottom - 2, 0x88465B6A);
         int rowHeight = rowCount == 0 ? 0 : Math.max(1, (rowAreaBottom - rowY) / rowCount);
         scrollOffset = Math.min(scrollOffset, Math.max(0, ClientEvents.candidates.size() - rowCount));
         for (int i = 0; i < rowCount; i++) {
@@ -66,6 +69,10 @@ public class ElectionScreen extends Screen {
             g.drawString(font, Component.translatable("election.elections_mod.party", party),
                     panelLeft + 43, textY + lineStep * 2, 0xFF78A9B7, false);
             int percent = (int)Math.round(candidate.support() * 100);
+            int markerY = y + rowHeight / 2 - 6;
+            g.fill(partyMarkerX - 7, markerY - 1, partyMarkerX + 7, markerY + 13, 0xFF0D1720);
+            g.fill(partyMarkerX - 5, markerY + 1, partyMarkerX + 5, markerY + 11,
+                    ClientEvents.partyColor(candidate.party()));
             int barY = y + rowHeight / 2 - 4;
             g.fill(graphX, barY, graphX + barWidth, barY + 8, 0xFF2A3A48);
             g.fill(graphX, barY, graphX + Math.max(0, (int)(barWidth * candidate.support())), barY + 8,

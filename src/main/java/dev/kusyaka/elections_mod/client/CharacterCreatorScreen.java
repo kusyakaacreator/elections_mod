@@ -32,6 +32,13 @@ public class CharacterCreatorScreen extends Screen {
     private Button governmentSystemButton;
     private Button npcModeButton;
     private Button aiVotesModeButton;
+    private Button nameValueButton;
+    private Button surnameValueButton;
+    private Button birthDayValueButton;
+    private Button birthMonthValueButton;
+    private Button ideologyValueButton;
+    private Button portraitValueButton;
+    private Button partyColorValueButton;
     private int partyColor = 0;
     private boolean npcsEnabled = ClientEvents.npcsEnabled;
     private boolean aiVotesEnabled = ClientEvents.aiVotesEnabled;
@@ -114,6 +121,8 @@ public class CharacterCreatorScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("↻"), b -> {
             nameIndex = new Random().nextInt(PoliticalData.names(nation, gender).size()); refreshButtons();
         }).bounds(left + leftWidth - randomWidth, nameY, randomWidth, rowHeight).build());
+        nameValueButton = addRenderableWidget(Button.builder(nameLabel(), b -> { })
+                .bounds(left + nameArrow, nameY, nameLabelWidth, rowHeight).build());
 
         int surnameY = contentTop + rowStep * 4;
         addRenderableWidget(Button.builder(Component.literal("‹"), b -> shiftSurname(-1))
@@ -123,6 +132,8 @@ public class CharacterCreatorScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("↻"), b -> {
             surnameIndex = new Random().nextInt(PoliticalData.surnames(nation, gender).size()); refreshButtons();
         }).bounds(left + leftWidth - randomWidth, surnameY, randomWidth, rowHeight).build());
+        surnameValueButton = addRenderableWidget(Button.builder(surnameLabel(), b -> { })
+                .bounds(left + nameArrow, surnameY, nameLabelWidth, rowHeight).build());
 
         int birthdayGap = 6;
         int birthdayHalf = Math.max(48, (leftWidth - birthdayGap) / 2);
@@ -137,12 +148,20 @@ public class CharacterCreatorScreen extends Screen {
                 .bounds(monthX, contentTop + rowStep * 5, birthdayArrow, rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("›"), b -> shiftMonth(1))
                 .bounds(monthX + monthW - birthdayArrow, contentTop + rowStep * 5, birthdayArrow, rowHeight).build());
+        birthDayValueButton = addRenderableWidget(Button.builder(birthdayDayLabel(), b -> { })
+                .bounds(left + birthdayArrow, contentTop + rowStep * 5,
+                        birthdayHalf - birthdayArrow * 2, rowHeight).build());
+        birthMonthValueButton = addRenderableWidget(Button.builder(birthdayMonthLabel(), b -> { })
+                .bounds(monthX + birthdayArrow, contentTop + rowStep * 5,
+                        monthW - birthdayArrow * 2, rowHeight).build());
 
         int selectorArrow = 18;
         addRenderableWidget(Button.builder(Component.literal("‹"), b -> shiftIdeology(-1))
                 .bounds(right, contentTop, selectorArrow, rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("›"), b -> shiftIdeology(1))
                 .bounds(right + campaignControlWidth - selectorArrow, contentTop, selectorArrow, rowHeight).build());
+        ideologyValueButton = addRenderableWidget(Button.builder(ideologyLabel(), b -> { })
+                .bounds(right + selectorArrow, contentTop, campaignControlWidth - selectorArrow * 2, rowHeight).build());
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.random_party"), b -> setGeneratedParty())
                 .bounds(right, contentTop + rowStep, campaignControlWidth, rowHeight).build());
         partyName = new EditBox(font, right, contentTop + rowStep * 2, campaignControlWidth, rowHeight,
@@ -164,6 +183,10 @@ public class CharacterCreatorScreen extends Screen {
                 .bounds(right, contentTop + rowStep * 4, selectorArrow, rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("›"), b -> shiftPortrait(1))
                 .bounds(right + campaignControlWidth - selectorArrow, contentTop + rowStep * 4, selectorArrow, rowHeight).build());
+        int portraitPreviewWidth = Math.min(30, Math.max(12, rowHeight));
+        int portraitValueWidth = Math.max(28, campaignControlWidth - selectorArrow * 2 - portraitPreviewWidth - 4);
+        portraitValueButton = addRenderableWidget(Button.builder(portraitLabel(), b -> { })
+                .bounds(right + selectorArrow, contentTop + rowStep * 4, portraitValueWidth, rowHeight).build());
         int randomizeWidth = Math.max(80, campaignControlWidth - 86);
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.randomize_all"), b -> {
             Random random = new Random();
@@ -186,6 +209,9 @@ public class CharacterCreatorScreen extends Screen {
                 .bounds(right, contentTop + rowStep * 6, colorArrow, rowHeight).build());
         addRenderableWidget(Button.builder(Component.literal("›"), b -> shiftPartyColor(1))
                 .bounds(right + campaignControlWidth - colorArrow, contentTop + rowStep * 6, colorArrow, rowHeight).build());
+        partyColorValueButton = addRenderableWidget(Button.builder(partyColorLabel(), b -> { })
+                .bounds(right + colorArrow, contentTop + rowStep * 6,
+                        campaignControlWidth - colorArrow * 2, rowHeight).build());
         addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.confirm"), b -> submit())
                 .bounds(width / 2 - Math.min(150, innerWidth / 2), confirmY,
                         Math.min(300, innerWidth), confirmHeight).build());
@@ -211,6 +237,13 @@ public class CharacterCreatorScreen extends Screen {
     private void refreshButtons() {
         if (nationButton != null) nationButton.setMessage(nationLabel());
         if (genderButton != null) genderButton.setMessage(genderLabel());
+        if (nameValueButton != null) nameValueButton.setMessage(nameLabel());
+        if (surnameValueButton != null) surnameValueButton.setMessage(surnameLabel());
+        if (birthDayValueButton != null) birthDayValueButton.setMessage(birthdayDayLabel());
+        if (birthMonthValueButton != null) birthMonthValueButton.setMessage(birthdayMonthLabel());
+        if (ideologyValueButton != null) ideologyValueButton.setMessage(ideologyLabel());
+        if (portraitValueButton != null) portraitValueButton.setMessage(portraitLabel());
+        if (partyColorValueButton != null) partyColorValueButton.setMessage(partyColorLabel());
     }
 
     private void refreshPortraitChoices() {
@@ -369,7 +402,6 @@ public class CharacterCreatorScreen extends Screen {
         graphics.drawString(font, Component.translatable("label.elections_mod.identity"), left, contentTop - 16, 0xFF7ECADB, false);
         graphics.drawString(font, Component.translatable("label.elections_mod.campaign"), right, contentTop - 16, 0xFF7ECADB, false);
         super.render(graphics, mouseX, mouseY, partialTick);
-        renderPassiveSelectors(graphics);
         graphics.drawCenteredString(font, Component.translatable("label.elections_mod.age_value", age),
                 left + leftWidth / 2, contentTop + rowStep * 2 + (rowHeight - 9) / 2, 0xFFE9F0F3);
         int portraitWidth = Math.min(30, Math.max(12, rowHeight));
@@ -382,47 +414,6 @@ public class CharacterCreatorScreen extends Screen {
         int colorY = contentTop + rowStep * 6 + Math.max(2, (rowHeight - 13) / 2);
         graphics.fill(colorX, colorY, colorX + 13, colorY + 13, 0xFF0D151D);
         graphics.fill(colorX + 2, colorY + 2, colorX + 11, colorY + 11, ParliamentColors.color(partyColor));
-    }
-
-    /** Selector labels are deliberately not widgets: mouse hover/click only works on the arrows. */
-    private void renderPassiveSelectors(GuiGraphics graphics) {
-        int nameArrow = 20, randomWidth = 24;
-        int nameLabelWidth = Math.max(38, leftWidth - nameArrow * 2 - randomWidth);
-        drawPassiveSelector(graphics, left + nameArrow, contentTop + rowStep * 3,
-                nameLabelWidth, rowHeight, nameLabel());
-        drawPassiveSelector(graphics, left + nameArrow, contentTop + rowStep * 4,
-                nameLabelWidth, rowHeight, surnameLabel());
-
-        int birthdayGap = 6;
-        int birthdayHalf = Math.max(48, (leftWidth - birthdayGap) / 2);
-        int birthdayArrow = 16;
-        drawPassiveSelector(graphics, left + birthdayArrow, contentTop + rowStep * 5,
-                birthdayHalf - birthdayArrow * 2, rowHeight, birthdayDayLabel());
-        int monthX = left + birthdayHalf + birthdayGap;
-        int monthW = leftWidth - birthdayHalf - birthdayGap;
-        drawPassiveSelector(graphics, monthX + birthdayArrow, contentTop + rowStep * 5,
-                monthW - birthdayArrow * 2, rowHeight, birthdayMonthLabel());
-
-        int selectorArrow = 18;
-        drawPassiveSelector(graphics, right + selectorArrow, contentTop,
-                campaignControlWidth - selectorArrow * 2, rowHeight, ideologyLabel());
-        int portraitPreview = Math.min(30, Math.max(12, rowHeight));
-        int portraitLabelWidth = Math.max(28, campaignControlWidth - selectorArrow * 2 - portraitPreview - 4);
-        drawPassiveSelector(graphics, right + selectorArrow, contentTop + rowStep * 4,
-                portraitLabelWidth, rowHeight, portraitLabel());
-        int colorArrow = 18;
-        drawPassiveSelector(graphics, right + colorArrow, contentTop + rowStep * 6,
-                campaignControlWidth - colorArrow * 2, rowHeight, partyColorLabel());
-    }
-
-    private void drawPassiveSelector(GuiGraphics graphics, int x, int y, int w, int h, Component value) {
-        graphics.fill(x, y, x + w, y + h, 0xFF454545);
-        graphics.fill(x, y, x + w, y + 1, 0xFF777777);
-        graphics.fill(x, y, x + 1, y + h, 0xFF777777);
-        graphics.fill(x, y + h - 1, x + w, y + h, 0xFF222222);
-        graphics.fill(x + w - 1, y, x + w, y + h, 0xFF222222);
-        String label = font.plainSubstrByWidth(value.getString(), Math.max(1, w - 8));
-        graphics.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, 0xFFE6E6E6);
     }
 
     private void drawPortrait(GuiGraphics g, int x, int y, int portraitWidth, int portraitHeight) {

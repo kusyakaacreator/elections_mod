@@ -1,5 +1,7 @@
 package dev.kusyaka.elections_mod.client;
 
+import dev.kusyaka.elections_mod.data.ParliamentColors;
+
 import dev.kusyaka.elections_mod.network.ModNetwork.CandidateState;
 import dev.kusyaka.elections_mod.network.ModNetwork.ElectionWatchEntry;
 import dev.kusyaka.elections_mod.network.ModNetwork.ElectionWatchListS2CPacket;
@@ -65,6 +67,8 @@ public class ClientEvents {
     public static volatile String debateOpponentTrend = "25";
     public static volatile String debateOpponentTwoTrend = "25";
     public static volatile String debateResult = "";
+    public static volatile boolean debatePlayerInitiated;
+    public static volatile String debateLastBotReplyKey = "";
     /** True when the debate was opened from the Parties item and Esc should return there. */
     public static volatile boolean returnToPartiesAfterDebate;
     public static volatile int[] debateTopics = {0, 1, 2};
@@ -200,6 +204,19 @@ public class ClientEvents {
         return Component.literal(id);
     }
 
+
+    public static int partyColor(String partyId) {
+        if (partyId == null || partyId.isBlank()) return ParliamentColors.color(7);
+        net.minecraft.nbt.ListTag parties = partyDirectory.getList("parties", 10);
+        for (int i = 0; i < parties.size(); i++) {
+            CompoundTag party = parties.getCompound(i);
+            if (party.getString("id").equals(partyId)) {
+                return ParliamentColors.color(party.getInt("parliamentColor"));
+            }
+        }
+        return ParliamentColors.color(Math.floorMod(partyId.hashCode(), ParliamentColors.size()));
+    }
+
     public static void updatePartyDirectory(CompoundTag directory) {
         partyDirectory = directory == null ? new CompoundTag() : directory.copy();
         pendingScreen = "parties";
@@ -270,9 +287,9 @@ public class ClientEvents {
         debatePartyTwo = packet.partyTwo() == null ? "" : packet.partyTwo();
         debateTicks = Math.max(0, packet.ticks());
         debateRound = Math.max(0, Math.min(2, packet.round()));
-        debateScore = Math.max(0, Math.min(48, packet.score()));
-        debateAnsweredMask = Math.max(0, Math.min(0xFFFFFF, packet.answeredMask()));
-        debateStep = Math.max(0, Math.min(24, packet.step()));
+        debateScore = Math.max(0, Math.min(24, packet.score()));
+        debateAnsweredMask = Math.max(0, Math.min((1 << 12) - 1, packet.answeredMask()));
+        debateStep = Math.max(0, Math.min(12, packet.step()));
         debateTopicClosedRound = Math.max(-1, Math.min(2, packet.topicClosedRound()));
         debatePlayerSupport = Math.max(0, Math.min(100, packet.playerSupport()));
         debateOpponentSupport = Math.max(0, Math.min(100, packet.opponentSupport()));
@@ -281,6 +298,8 @@ public class ClientEvents {
         debateOpponentTrend = packet.opponentTrend() == null ? "" : packet.opponentTrend();
         debateOpponentTwoTrend = packet.opponentTwoTrend() == null ? "" : packet.opponentTwoTrend();
         debateResult = packet.result() == null ? "" : packet.result();
+        debatePlayerInitiated = packet.playerInitiated();
+        debateLastBotReplyKey = packet.lastBotReply() == null ? "" : packet.lastBotReply();
         int[] parsedTopics = {0, 1, 2};
         try {
             String[] values = (packet.topics() == null ? "0,1,2" : packet.topics()).split(",");
@@ -349,6 +368,8 @@ public class ClientEvents {
         debateOpponentTrend = "25";
         debateOpponentTwoTrend = "25";
         debateResult = "";
+        debatePlayerInitiated = false;
+        debateLastBotReplyKey = "";
         electionActive = false;
         spectatingElection = false;
         spectatorNation = "";
