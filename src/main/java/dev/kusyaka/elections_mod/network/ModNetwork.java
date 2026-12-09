@@ -6,6 +6,7 @@ import dev.kusyaka.elections_mod.data.ParliamentColors;
 import dev.kusyaka.elections_mod.data.PortraitData;
 import dev.kusyaka.elections_mod.world.BirthdayCalendar;
 import dev.kusyaka.elections_mod.world.WorldCalendar;
+import dev.kusyaka.elections_mod.world.DebateMath;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -22,7 +23,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "20";
+    private static final String PROTOCOL = "22";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -153,12 +154,12 @@ public final class ModNetwork {
                                  int birthdayDay, int birthdayMonth, String ideology, String party,
                                  String governmentSystem, String portrait, boolean npcsEnabled, boolean aiVotesEnabled,
                                  int parliamentSeats, int partyCount, boolean signaturesRequired,
-                                 int partyColor, boolean newLife) {
+                                 int partyColor, boolean electionsImmediately, boolean newLife) {
         public SetupC2SPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(40), buffer.readUtf(8), buffer.readUtf(64), buffer.readUtf(64), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(64), buffer.readUtf(64),
                     buffer.readUtf(32), buffer.readUtf(48), buffer.readBoolean(), buffer.readBoolean(),
-                    buffer.readVarInt(), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(), buffer.readBoolean());
+                    buffer.readVarInt(), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean());
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeUtf(nation, 40); buffer.writeUtf(gender, 8); buffer.writeUtf(given, 64);
@@ -169,7 +170,7 @@ public final class ModNetwork {
             buffer.writeVarInt(Math.max(40, Math.min(650, parliamentSeats)));
             buffer.writeVarInt(Math.max(2, Math.min(20, partyCount)));
             buffer.writeBoolean(signaturesRequired); buffer.writeVarInt(Math.max(0, Math.min(ParliamentColors.size() - 1, partyColor)));
-            buffer.writeBoolean(newLife);
+            buffer.writeBoolean(electionsImmediately); buffer.writeBoolean(newLife);
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
@@ -233,6 +234,7 @@ public final class ModNetwork {
             profile.putInt("parliamentSeats", Math.max(40, Math.min(650, parliamentSeats)));
             profile.putInt("targetPartyCount", parsedNation == PoliticalData.Nation.USA ? 2 : Math.max(2, Math.min(20, partyCount)));
             profile.putBoolean("signaturesRequired", signaturesRequired);
+            profile.putBoolean("electionsImmediately", electionsImmediately);
             profile.putInt("parliamentColor", parsedNation == PoliticalData.Nation.USA
                     ? (ideology.startsWith("republican") ? 1 : 0) : Math.max(0, Math.min(ParliamentColors.size() - 1, partyColor)));
             int signatureTarget = WorldCalendar.signatureThresholdForNation(parsedNation);
@@ -258,7 +260,7 @@ public final class ModNetwork {
         public void encode(FriendlyByteBuf buffer) { buffer.writeVarInt(speed); }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
-            if (player != null && speed >= 0 && speed <= 5) WorldCalendar.getForPlayer(player).setSpeed(speed, player.getServer());
+            if (player != null && speed >= 0 && speed <= 6) WorldCalendar.getForPlayer(player).setSpeed(speed, player.getServer());
         }
     }
 
@@ -319,24 +321,38 @@ public final class ModNetwork {
         CHANNEL.sendToServer(new DebateActionC2SPacket(Math.max(0, Math.min(5, action))));
     }
 
-    public record DebateStateS2CPacket(int state, String opponent, String party, int ticks,
-                                       int round, int score, int answeredMask, String result,
-                                       String topics, boolean openScreen) {
+    public record DebateStateS2CPacket(int state, String opponent, String party,
+                                       String opponentTwo, String partyTwo, int ticks,
+                                       int round, int score, int answeredMask, int step, int topicClosedRound,
+                                       int playerSupport, int opponentSupport, int opponentTwoSupport,
+                                       String playerTrend, String opponentTrend, String opponentTwoTrend,
+                                       String result, String topics, boolean openScreen) {
         public DebateStateS2CPacket(FriendlyByteBuf buffer) {
-            this(buffer.readVarInt(), buffer.readUtf(64), buffer.readUtf(64), buffer.readVarInt(),
-                    buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(128),
-                    buffer.readUtf(32), buffer.readBoolean());
+            this(buffer.readVarInt(), buffer.readUtf(64), buffer.readUtf(64), buffer.readUtf(64), buffer.readUtf(64),
+                    buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
+                    buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(128),
+                    buffer.readUtf(128), buffer.readUtf(128), buffer.readUtf(128), buffer.readUtf(32), buffer.readBoolean());
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeVarInt(state);
             buffer.writeUtf(opponent == null ? "" : opponent, 64);
             buffer.writeUtf(party == null ? "" : party, 64);
+            buffer.writeUtf(opponentTwo == null ? "" : opponentTwo, 64);
+            buffer.writeUtf(partyTwo == null ? "" : partyTwo, 64);
             buffer.writeVarInt(Math.max(0, ticks));
-            buffer.writeVarInt(Math.max(0, Math.min(3, round)));
-            buffer.writeVarInt(Math.max(0, Math.min(8, score)));
-            buffer.writeVarInt(Math.max(0, Math.min(15, answeredMask)));
+            buffer.writeVarInt(Math.max(0, Math.min(2, round)));
+            buffer.writeVarInt(Math.max(0, Math.min(48, score)));
+            buffer.writeVarInt(Math.max(0, Math.min(0xFFFFFF, answeredMask)));
+            buffer.writeVarInt(Math.max(0, Math.min(DebateMath.TOTAL_STEPS, step)));
+            buffer.writeVarInt(Math.max(-1, Math.min(2, topicClosedRound)));
+            buffer.writeVarInt(Math.max(0, Math.min(100, playerSupport)));
+            buffer.writeVarInt(Math.max(0, Math.min(100, opponentSupport)));
+            buffer.writeVarInt(Math.max(0, Math.min(100, opponentTwoSupport)));
+            buffer.writeUtf(playerTrend == null ? "" : playerTrend, 128);
+            buffer.writeUtf(opponentTrend == null ? "" : opponentTrend, 128);
+            buffer.writeUtf(opponentTwoTrend == null ? "" : opponentTwoTrend, 128);
             buffer.writeUtf(result == null ? "" : result, 128);
-            buffer.writeUtf(topics == null ? "0,1,2,3" : topics, 32);
+            buffer.writeUtf(topics == null ? "0,1,2" : topics, 32);
             buffer.writeBoolean(openScreen);
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {

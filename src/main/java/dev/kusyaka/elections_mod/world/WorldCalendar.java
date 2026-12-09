@@ -45,8 +45,8 @@ public class WorldCalendar extends SavedData {
     private String calendarNationKey = "";
     private static final int ELECTION_DURATION_TICKS = 20 * 60 * 3;
     private static final int ELECTION_REGISTRATION_TICKS = 20 * 10; // 10-second registration window
-    private static final int DEBATE_DURATION_TICKS = 20 * 60 * 2;
-    private static final int DEBATE_ROUND_TICKS = DEBATE_DURATION_TICKS / 4;
+    private static final int DEBATE_DURATION_TICKS = DebateMath.DURATION_TICKS;
+    private static final int DEBATE_STEP_TICKS = DebateMath.STEP_TICKS;
     private LocalDate date = LocalDate.of(2000, 1, 1);
     private int speed = 1;
     private int dayTicks;
@@ -350,9 +350,9 @@ public class WorldCalendar extends SavedData {
         calendar.date = readSavedDate(tag, "date", LocalDate.of(2000, 1, 1));
         calendar.electionStartDate = calendar.date;
         calendar.nextElection = calendar.date.plusYears(4);
-        // Speed 0 is pause; supported rates are x1..x5.
-        calendar.speed = tag.contains("speed")
-                ? Math.max(0, Math.min(CalendarRateMath.MAX_SPEED, tag.getInt("speed"))) : 1;
+        // Speed 0 is pause; 1..5 are fast rates and 6 is the slightly slower standard rate.
+        int savedSpeed = tag.contains("speed") ? tag.getInt("speed") : 1;
+        calendar.speed = savedSpeed == 6 ? 6 : Math.max(0, Math.min(5, savedSpeed));
         calendar.dayTicks = CalendarRateMath.migrateProgress(tag.getInt("dayTicks"), tag.getInt("calendarVersion"));
         calendar.electionActive = tag.getBoolean("electionActive");
         calendar.secondRoundPending = tag.getBoolean("secondRoundPending");
@@ -600,7 +600,7 @@ public class WorldCalendar extends SavedData {
         }
         boolean migratedProfiles = calendar.migrateSavedProfiles();
         calendar.ensureSavedPortraits();
-        if (migratedNationData || migratedProfiles || tag.getInt("calendarVersion") < 22) calendar.setDirty();
+        if (migratedNationData || migratedProfiles || tag.getInt("calendarVersion") < 23) calendar.setDirty();
         return calendar;
     }
 
@@ -725,6 +725,14 @@ public class WorldCalendar extends SavedData {
                 int seats = Math.max(40, Math.min(650, profile.getInt("parliamentSeats")));
                 if (seats != profile.getInt("parliamentSeats")) { profile.putInt("parliamentSeats", seats); changed = true; }
             }
+            if (!profile.contains("debateOpponentTwoName")) { profile.putString("debateOpponentTwoName", ""); changed = true; }
+            if (!profile.contains("debateOpponentTwoParty")) { profile.putString("debateOpponentTwoParty", ""); changed = true; }
+            if (!profile.contains("debateOpponentTwoRating")) { profile.putInt("debateOpponentTwoRating", 0); changed = true; }
+            if (!profile.contains("debateOpponentTwoSupport")) { profile.putInt("debateOpponentTwoSupport", 0); changed = true; }
+            if (!profile.contains("debatePlayerTrend")) { profile.putString("debatePlayerTrend", "50"); changed = true; }
+            if (!profile.contains("debateOpponentTrend")) { profile.putString("debateOpponentTrend", "50"); changed = true; }
+            if (!profile.contains("debateOpponentTwoTrend")) { profile.putString("debateOpponentTwoTrend", "0"); changed = true; }
+            if (!profile.contains("debateTopicClosedRound")) { profile.putInt("debateTopicClosedRound", -1); changed = true; }
             if (!profile.contains("debateNextInviteDate") || !isValidDate(profile.getString("debateNextInviteDate"))) {
                 profile.putString("debateNextInviteDate", date.plusYears(2).toString());
                 changed = true;
@@ -782,7 +790,7 @@ public class WorldCalendar extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag) {
-        tag.putInt("calendarVersion", 22);
+        tag.putInt("calendarVersion", 23);
         tag.putString("calendarNationKey", calendarNationKey);
         tag.putString("date", date.toString());
         tag.putInt("speed", speed);
@@ -1193,13 +1201,21 @@ public class WorldCalendar extends SavedData {
     private void sendDebateState(ServerPlayer player, CompoundTag profile, int state, boolean openScreen) {
         ModNetwork.sendToPlayer(player, new ModNetwork.DebateStateS2CPacket(state,
                 profile.getString("debateOpponentName"), profile.getString("debateOpponentParty"),
-                Math.max(0, profile.getInt("debateTicks")), Math.max(0, Math.min(3, profile.getInt("debateRound"))),
-                Math.max(0, Math.min(8, profile.getInt("debateScore"))),
-                Math.max(0, Math.min(15, profile.getInt("debateAnsweredMask"))),
-                profile.getString("debateResult"), profile.contains("debateTopics") ? profile.getString("debateTopics") : "0,1,2,3", openScreen));
+                profile.getString("debateOpponentTwoName"), profile.getString("debateOpponentTwoParty"),
+                Math.max(0, profile.getInt("debateTicks")), Math.max(0, Math.min(2, profile.getInt("debateRound"))),
+                Math.max(0, Math.min(48, profile.getInt("debateScore"))),
+                Math.max(0, Math.min(0xFFFFFF, profile.getInt("debateAnsweredMask"))),
+                Math.max(0, Math.min(DebateMath.TOTAL_STEPS, profile.getInt("debateStep"))),
+                Math.max(-1, Math.min(2, profile.getInt("debateTopicClosedRound"))),
+                Math.max(0, Math.min(100, profile.getInt("debatePlayerSupport"))),
+                Math.max(0, Math.min(100, profile.getInt("debateOpponentSupport"))),
+                Math.max(0, Math.min(100, profile.getInt("debateOpponentTwoSupport"))),
+                profile.getString("debatePlayerTrend"), profile.getString("debateOpponentTrend"),
+                profile.getString("debateOpponentTwoTrend"), profile.getString("debateResult"),
+                profile.contains("debateTopics") ? profile.getString("debateTopics") : "0,1,2", openScreen));
     }
 
-    /** Handles the invitation, refusal, and round answer actions for one player. */
+    /** Handles invitation, refusal, answers, counter-questions, and debate resume. */
     public void handleDebateAction(ServerPlayer player, int action) {
         CompoundTag profile = playerProfiles.get(player.getUUID());
         if (!isProfileForThisNation(profile)) return;
@@ -1217,22 +1233,44 @@ public class WorldCalendar extends SavedData {
             profile.putBoolean("debateActive", true);
             profile.putInt("debateTicks", DEBATE_DURATION_TICKS);
             profile.putInt("debateRound", 0);
+            profile.putInt("debateStep", 0);
+            profile.putInt("debateTopicClosedRound", -1);
             profile.putInt("debateScore", 0);
             profile.putInt("debateAnsweredMask", 0);
             profile.putString("debateResult", "");
-            // Select four distinct topics for this debate; preferred answers are authored per topic.
+            int playerRating = Math.max(0, Math.min(100, profile.getInt("rating")));
+            int opponentRating = Math.max(0, Math.min(100, profile.getInt("debateOpponentRating")));
+            int opponentTwoRating = Math.max(0, Math.min(100, profile.getInt("debateOpponentTwoRating")));
+            int playerStart = DebateMath.clampPlayerSupport(30 + playerRating / 5);
+            int remainingSupport = 100 - playerStart;
+            boolean hasSecondOpponent = !profile.getString("debateOpponentTwoParty").isBlank();
+            int opponentOneStart = hasSecondOpponent
+                    ? Math.max(5, Math.min(remainingSupport - 5,
+                    Math.round(remainingSupport * (20.0f + opponentRating) / (40.0f + opponentRating + opponentTwoRating))))
+                    : remainingSupport;
+            int opponentTwoStart = remainingSupport - opponentOneStart;
+            profile.putInt("debatePlayerSupport", playerStart);
+            profile.putInt("debateOpponentSupport", opponentOneStart);
+            profile.putInt("debateOpponentTwoSupport", opponentTwoStart);
+            profile.putString("debatePlayerTrend", Integer.toString(playerStart));
+            profile.putString("debateOpponentTrend", Integer.toString(opponentOneStart));
+            profile.putString("debateOpponentTwoTrend", Integer.toString(opponentTwoStart));
             List<Integer> topicPool = new ArrayList<>(List.of(0, 1, 2, 3, 4, 5, 6, 7));
             java.util.Collections.shuffle(topicPool, new Random(player.getUUID().getMostSignificantBits() ^ date.toEpochDay()));
             int[] preferredAnswers = {0, 1, 2, 0, 2, 1, 0, 2};
+            int[] counterAnswers = {2, 0, 1, 2, 0, 2, 1, 0};
             StringBuilder topicIds = new StringBuilder();
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < DebateMath.ROUND_COUNT; i++) {
                 int topic = topicPool.get(i);
                 if (i > 0) topicIds.append(',');
                 topicIds.append(topic);
                 profile.putInt("debateBest" + i, preferredAnswers[topic]);
+                profile.putInt("debateCounterBest" + i, counterAnswers[topic]);
+                profile.putInt("debateBestTwo" + i, (preferredAnswers[topic] + 1) % 3);
+                profile.putInt("debateCounterBestTwo" + i, (counterAnswers[topic] + 1) % 3);
             }
             profile.putString("debateTopics", topicIds.toString());
-            profile.putInt("debateTargetScore", DebateMath.opponentTarget(profile.getInt("debateOpponentRating")));
+            profile.putInt("debateTargetScore", DebateMath.opponentTarget((opponentRating + (hasSecondOpponent ? opponentTwoRating : opponentRating)) / (hasSecondOpponent ? 2 : 1)));
             player.sendSystemMessage(Component.translatable("message.elections_mod.debate_started",
                     Component.literal(profile.getString("debateOpponentName"))).withStyle(ChatFormatting.GOLD));
             sendDebateState(player, profile, 1, true);
@@ -1240,25 +1278,78 @@ public class WorldCalendar extends SavedData {
             if (!profile.getBoolean("debatePending")) return;
             profile.putBoolean("debatePending", false);
             profile.putString("debateResult", "declined");
-            player.sendSystemMessage(Component.translatable("message.elections_mod.debate_declined")
-                    .withStyle(ChatFormatting.GRAY));
+            player.sendSystemMessage(Component.translatable("message.elections_mod.debate_declined").withStyle(ChatFormatting.GRAY));
             sendDebateState(player, profile, 3, false);
         } else if (action >= 2 && action <= 4) {
             if (!profile.getBoolean("debateActive") || profile.getInt("debateTicks") <= 0) return;
-            int round = Math.max(0, Math.min(3, (DEBATE_DURATION_TICKS - profile.getInt("debateTicks")) / DEBATE_ROUND_TICKS));
-            int bit = 1 << round;
+            int elapsed = DEBATE_DURATION_TICKS - profile.getInt("debateTicks");
+            int expectedStep = Math.min(DebateMath.TOTAL_STEPS - 1, Math.max(0, elapsed / DEBATE_STEP_TICKS));
+            int step = profile.getInt("debateStep");
+            if (step >= DebateMath.TOTAL_STEPS || step != expectedStep) return;
+            int bit = 1 << step;
             int answered = profile.getInt("debateAnsweredMask");
             if ((answered & bit) != 0) return;
+            int round = step / DebateMath.STEPS_PER_ROUND;
+            int exchange = step % DebateMath.STEPS_PER_ROUND;
+            boolean counterQuestion = (exchange % 2) == 1;
+            int opponentIndex = (exchange < 2 || exchange >= 4 && exchange < 6) ? 1 : 2;
+            if (opponentIndex == 2 && profile.getString("debateOpponentTwoParty").isBlank()) opponentIndex = 1;
+            String answerKey = opponentIndex == 2 ? "debateBestTwo" : "debateBest";
+            String counterKey = opponentIndex == 2 ? "debateCounterBestTwo" : "debateCounterBest";
+            int preferred = profile.getInt((counterQuestion ? counterKey : answerKey) + round);
             int choice = action - 2;
-            int preferred = profile.getInt("debateBest" + round);
-            profile.putInt("debateScore", Math.min(8, profile.getInt("debateScore") + DebateMath.answerScore(choice, preferred)));
+            int score = DebateMath.answerScore(choice, preferred);
+            profile.putInt("debateScore", Math.min(48, profile.getInt("debateScore") + score));
+            applyDebateAudienceShift(profile, opponentIndex, DebateMath.audienceShift(choice, preferred, counterQuestion));
             profile.putInt("debateAnsweredMask", answered | bit);
-            profile.putInt("debateRound", round);
+            if (score == 0) {
+                // An evasive or irrelevant response closes the current topic for the rest of this round.
+                profile.putInt("debateTopicClosedRound", round);
+                int roundStart = round * DebateMath.STEPS_PER_ROUND;
+                int roundEnd = roundStart + DebateMath.STEPS_PER_ROUND;
+                int closedMask = 0;
+                for (int closedStep = step + 1; closedStep < roundEnd; closedStep++) closedMask |= 1 << closedStep;
+                profile.putInt("debateAnsweredMask", profile.getInt("debateAnsweredMask") | closedMask);
+            }
+            player.sendSystemMessage(Component.translatable("debate.elections_mod.answer_saved"));
             sendDebateState(player, profile, 1, false);
         }
         player.getPersistentData().put("elections_mod_profile", profile.copy());
         playerProfiles.put(player.getUUID(), profile.copy());
         setDirty();
+    }
+
+    private void applyDebateAudienceShift(CompoundTag profile, int opponentIndex, int shift) {
+        int player = Math.max(5, Math.min(90, profile.getInt("debatePlayerSupport")));
+        int opponentOne = Math.max(0, profile.getInt("debateOpponentSupport"));
+        int opponentTwo = Math.max(0, profile.getInt("debateOpponentTwoSupport"));
+        if (opponentIndex == 2 && profile.getString("debateOpponentTwoParty").isBlank()) opponentIndex = 1;
+        int target = opponentIndex == 2 ? opponentTwo : opponentOne;
+        int transfer;
+        if (shift >= 0) {
+            transfer = Math.min(shift, Math.min(target, 90 - player));
+        } else {
+            transfer = -Math.min(-shift, Math.min(player - 5, 90 - target));
+        }
+        player += transfer;
+        target -= transfer;
+        if (opponentIndex == 2) opponentTwo = target; else opponentOne = target;
+        profile.putInt("debatePlayerSupport", player);
+        profile.putInt("debateOpponentSupport", opponentOne);
+        profile.putInt("debateOpponentTwoSupport", opponentTwo);
+        appendDebateTrend(profile, "debatePlayerTrend", player);
+        appendDebateTrend(profile, "debateOpponentTrend", opponentOne);
+        appendDebateTrend(profile, "debateOpponentTwoTrend", opponentTwo);
+    }
+
+    private void appendDebateTrend(CompoundTag profile, String key, int value) {
+        String previous = profile.getString(key);
+        String next = previous.isBlank() ? Integer.toString(value) : previous + "," + value;
+        String[] values = next.split(",");
+        if (values.length > DebateMath.TOTAL_STEPS + 1) {
+            next = String.join(",", java.util.Arrays.copyOfRange(values, values.length - DebateMath.TOTAL_STEPS - 1, values.length));
+        }
+        profile.putString(key, next);
     }
 
     /** The debate clock runs in real server ticks, irrespective of the calendar speed setting. */
@@ -1267,16 +1358,41 @@ public class WorldCalendar extends SavedData {
             CompoundTag profile = entry.getValue();
             if (!profile.getBoolean("debateActive")) continue;
             ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-            // Pausing while disconnected prevents an invitation from expiring while the player is away.
             if (player == null) continue;
             int ticks = Math.max(0, profile.getInt("debateTicks") - 1);
             profile.putInt("debateTicks", ticks);
-            int round = Math.min(3, (DEBATE_DURATION_TICKS - ticks) / DEBATE_ROUND_TICKS);
-            profile.putInt("debateRound", round);
+            int elapsed = DEBATE_DURATION_TICKS - ticks;
+            int expectedStep = Math.min(DebateMath.TOTAL_STEPS, elapsed / DEBATE_STEP_TICKS);
+            int step = Math.max(0, Math.min(DebateMath.TOTAL_STEPS, profile.getInt("debateStep")));
+            boolean changed = false;
+            while (step < expectedStep && step < DebateMath.TOTAL_STEPS) {
+                int bit = 1 << step;
+                if ((profile.getInt("debateAnsweredMask") & bit) == 0) {
+                    // Avoiding a question costs audience confidence and closes this topic
+                    // until the next round, just like an evasive/irrelevant answer.
+                    int exchange = step % DebateMath.STEPS_PER_ROUND;
+                    int opponentIndex = (exchange < 2 || exchange >= 4 && exchange < 6) ? 1 : 2;
+                    if (opponentIndex == 2 && profile.getString("debateOpponentTwoParty").isBlank()) opponentIndex = 1;
+                    applyDebateAudienceShift(profile, opponentIndex, -2);
+                    int round = step / DebateMath.STEPS_PER_ROUND;
+                    profile.putInt("debateTopicClosedRound", round);
+                    int closedMask = profile.getInt("debateAnsweredMask") | bit;
+                    int roundEnd = (round + 1) * DebateMath.STEPS_PER_ROUND;
+                    for (int closedStep = step + 1; closedStep < roundEnd; closedStep++) {
+                        closedMask |= 1 << closedStep;
+                    }
+                    profile.putInt("debateAnsweredMask", closedMask);
+                }
+                step++;
+                changed = true;
+            }
+            profile.putInt("debateStep", step);
+            profile.putInt("debateRound", Math.min(2, step / DebateMath.STEPS_PER_ROUND));
             if (ticks <= 0) {
                 finishDebate(player, profile);
-            } else if (ticks % 20 == 0) {
+            } else if (changed || ticks % 20 == 0) {
                 player.getPersistentData().put("elections_mod_profile", profile.copy());
+                playerProfiles.put(entry.getKey(), profile.copy());
                 sendDebateState(player, profile, 1, false);
                 setDirty();
             }
@@ -1284,7 +1400,7 @@ public class WorldCalendar extends SavedData {
     }
 
     private void finishDebate(ServerPlayer player, CompoundTag profile) {
-        int score = Math.max(0, Math.min(8, profile.getInt("debateScore")));
+        int score = Math.max(0, Math.min(48, profile.getInt("debateScore")));
         boolean won = DebateMath.playerWins(score, profile.getInt("debateTargetScore"));
         int newRating = Math.max(0, Math.min(100, profile.getInt("rating") + (won ? 5 : -5)));
         profile.putInt("rating", newRating);
@@ -1292,6 +1408,7 @@ public class WorldCalendar extends SavedData {
         profile.putBoolean("debatePending", false);
         profile.putInt("debateTicks", 0);
         profile.putString("debateResult", won ? "won" : "lost");
+        applyDebateOpponentRatingChange(player.getServer(), profile, won);
         playerProfiles.put(player.getUUID(), profile.copy());
         player.getPersistentData().put("elections_mod_profile", profile.copy());
         syncPlayerParty(player.getUUID(), profile);
@@ -1303,6 +1420,35 @@ public class WorldCalendar extends SavedData {
         sendDebateState(player, profile, 2, true);
         refreshPoliticalDirectory(player.getServer());
         setDirty();
+    }
+
+    private void applyDebateOpponentRatingChange(MinecraftServer server, CompoundTag debateProfile, boolean playerWon) {
+        int change = playerWon ? -5 : 5;
+        applyDebateOpponentRatingChange(server, debateProfile.getString("debateOpponentParty"), change);
+        applyDebateOpponentRatingChange(server, debateProfile.getString("debateOpponentTwoParty"), change);
+    }
+
+    private void applyDebateOpponentRatingChange(MinecraftServer server, String opponentPartyId, int change) {
+        if (opponentPartyId == null || opponentPartyId.isBlank()) return;
+        CompoundTag opponentParty = findParty(opponentPartyId);
+        if (opponentParty == null) return;
+        int updated = Math.max(0, Math.min(100, opponentParty.getInt("rating") + change));
+        opponentParty.putInt("rating", updated);
+        if (opponentParty.getBoolean("playerParty")) {
+            try {
+                UUID owner = UUID.fromString(opponentParty.getString("ownerUuid"));
+                CompoundTag rivalProfile = playerProfiles.get(owner);
+                if (rivalProfile != null) {
+                    rivalProfile.putInt("rating", updated);
+                    playerProfiles.put(owner, rivalProfile.copy());
+                    ServerPlayer rival = server.getPlayerList().getPlayer(owner);
+                    if (rival != null) rival.getPersistentData().put("elections_mod_profile", rivalProfile.copy());
+                    syncPlayerParty(owner, rivalProfile);
+                }
+            } catch (IllegalArgumentException ignored) {
+                LOGGER.warn("Invalid debate opponent owner UUID for party {}", opponentPartyId);
+            }
+        }
     }
 
     public void submitDecision(ServerPlayer player, boolean campaign, int selection) {
@@ -1524,6 +1670,12 @@ public class WorldCalendar extends SavedData {
             profile.putInt("debateRound", 0);
             profile.putInt("debateScore", 0);
             profile.putInt("debateAnsweredMask", 0);
+            profile.putInt("debateStep", 0);
+            profile.putInt("debateTopicClosedRound", -1);
+            profile.putString("debateOpponentName", "");
+            profile.putString("debateOpponentParty", "");
+            profile.putString("debateOpponentTwoName", "");
+            profile.putString("debateOpponentTwoParty", "");
             profile.putString("debateResult", "");
         }
         if (!profile.contains("newsNotifications")) profile.putBoolean("newsNotifications", true);
@@ -1847,6 +1999,27 @@ public class WorldCalendar extends SavedData {
         newsNotificationCount = 0;
         nextInternationalNewsDate = date.plusDays(30 + random.nextInt(31));
         addPoliticalNews("news.politics.initial_president", initialPresidentName, initialPresidentPartyId);
+        boolean electionsImmediately = !playerProfile.contains("electionsImmediately") || playerProfile.getBoolean("electionsImmediately");
+        if (electionsImmediately) {
+            nextElection = date;
+            electionInvitationIssued = true;
+            electionInviteTicks = ELECTION_REGISTRATION_TICKS;
+            registeredCandidates.add(playerId);
+            electionParticipants.add(playerId);
+        } else {
+            nextElection = date.plusYears(electionProfile.leadershipTermYears());
+            // Do not let the start-up tick interpret an empty registration window as an expired election.
+            // The normal cycle will open registration ten seconds before this future date.
+            electionInvitationIssued = false;
+            electionInviteTicks = 0;
+            latestPresidentialDate = date.toString();
+            latestPresidentialNextDate = nextElection.toString();
+            latestPresidentialWinner = initialPresidentName;
+            latestPresidentialWinnerParty = initialPresidentPartyId;
+            CompoundTag initialWinnerParty = findParty(initialPresidentPartyId);
+            latestPresidentialWinnerSupport = initialWinnerParty == null ? 0 : initialWinnerParty.getInt("rating");
+            addPoliticalNews("news.politics.initial_election_result", initialPresidentName, initialPresidentPartyId);
+        }
         addPoliticalNews("news.politics.government_announcement", currentRulingPartyId, "");
         addPoliticalNews("news.world.diplomacy", "", "");
         schedulePotentialReferendum(nation, random);
@@ -2744,7 +2917,7 @@ public class WorldCalendar extends SavedData {
                 return;
             }
             CompoundTag target = findParty(targetPartyId);
-            if (target == null || target == ownParty || target.getBoolean("playerParty")) {
+            if (target == null || target == ownParty) {
                 player.sendSystemMessage(Component.translatable("message.elections_mod.invalid_debate_target"));
                 return;
             }
@@ -2756,21 +2929,65 @@ public class WorldCalendar extends SavedData {
             }
             profile.putBoolean("debatePending", true);
             profile.putBoolean("debateActive", false);
+            profile.putInt("debateTopicClosedRound", -1);
             profile.putString("debateOpponentName", target.getString("leader"));
             profile.putString("debateOpponentParty", target.getString("id"));
             profile.putInt("debateOpponentRating", Math.max(0, Math.min(100, target.getInt("rating"))));
+            CompoundTag secondOpponent = politicalParties.stream()
+                    .filter(party -> !party.getString("id").equals(ownPartyId)
+                            && !party.getString("id").equals(targetPartyId)
+                            && !party.getBoolean("playerParty"))
+                    .filter(party -> target.getString("coalitionId").isBlank()
+                            || !target.getString("coalitionId").equals(party.getString("coalitionId")))
+                    .max(Comparator.comparingInt(party -> party.getInt("rating"))).orElse(null);
+            profile.putString("debateOpponentTwoName", secondOpponent == null ? "" : secondOpponent.getString("leader"));
+            profile.putString("debateOpponentTwoParty", secondOpponent == null ? "" : secondOpponent.getString("id"));
+            profile.putInt("debateOpponentTwoRating", secondOpponent == null ? 0
+                    : Math.max(0, Math.min(100, secondOpponent.getInt("rating"))));
             profile.putString("debateNextInviteDate", date.plusYears(2).toString());
             player.getPersistentData().put("elections_mod_profile", profile.copy());
             sendDebateState(player, profile, 0, true);
             addPoliticalNews("news.politics.debate_offered", ownPartyId, targetPartyId);
             player.sendSystemMessage(Component.translatable("message.elections_mod.debate_offer_sent",
                     Component.literal(target.getString("leader"))));
+            if (target.getBoolean("playerParty")) {
+                try {
+                    UUID rivalId = UUID.fromString(target.getString("ownerUuid"));
+                    ServerPlayer rival = player.getServer().getPlayerList().getPlayer(rivalId);
+                    if (rival != null) rival.sendSystemMessage(Component.translatable(
+                            "message.elections_mod.debate_player_challenged", Component.literal(profile.getString("name")))
+                            .withStyle(ChatFormatting.GOLD));
+                } catch (IllegalArgumentException ignored) {
+                    LOGGER.warn("Invalid debate challenge owner UUID for party {}", targetPartyId);
+                }
+            }
         } else {
             player.sendSystemMessage(Component.translatable("message.elections_mod.political_action_failed"));
             return;
         }
         setDirty();
         refreshPoliticalDirectory(player.getServer());
+    }
+
+    /** Keep one active NPC leader record per party; prefer the leader currently shown by the party card. */
+    private void deduplicateBotLeaders() {
+        Map<String, CompoundTag> preferred = new LinkedHashMap<>();
+        for (CompoundTag leader : botLeaders) {
+            String partyId = leader.getString("party");
+            if (partyId.isBlank()) continue;
+            CompoundTag existing = preferred.get(partyId);
+            if (existing == null) {
+                preferred.put(partyId, leader);
+                continue;
+            }
+            CompoundTag party = findParty(partyId);
+            String canonicalLeader = party == null ? "" : party.getString("leader");
+            boolean newIsCanonical = leader.getString("name").equals(canonicalLeader);
+            boolean oldIsCanonical = existing.getString("name").equals(canonicalLeader);
+            if (newIsCanonical && !oldIsCanonical) preferred.put(partyId, leader);
+        }
+        botLeaders.clear();
+        botLeaders.addAll(preferred.values());
     }
 
     private void resetReferendumState() {
@@ -3447,8 +3664,8 @@ public class WorldCalendar extends SavedData {
             int playerAge = Math.max(18, Math.min(100, playerProfile(player.getUUID()).getInt("age")));
             int desiredYoungBots = Math.max(0, targetPartyCount / 2 - (playerAge <= 48 ? 1 : 0));
             long currentYoungBots = botLeaders.stream()
-        .filter(existing -> existing.getString("nation").equals(candidateNation.name()) && existing.getInt("age") <= 48)
-        .count();
+                    .filter(existing -> existing.getString("nation").equals(candidateNation.name()) && existing.getInt("age") <= 48)
+                    .count();
             int generatedAge = currentYoungBots < desiredYoungBots
                     ? 33 + random.nextInt(16) : 49 + random.nextInt(16);
             leader.putInt("age", generatedAge);
@@ -3652,9 +3869,21 @@ public class WorldCalendar extends SavedData {
                     CompoundTag opponent = opponents.get(new Random(date.toEpochDay() ^ entry.getKey().getLeastSignificantBits())
                             .nextInt(opponents.size()));
                     profile.putBoolean("debatePending", true);
+                    profile.putInt("debateTopicClosedRound", -1);
                     profile.putString("debateOpponentName", opponent.getString("leader"));
                     profile.putString("debateOpponentParty", opponent.getString("id"));
                     profile.putInt("debateOpponentRating", Math.max(0, Math.min(100, opponent.getInt("rating"))));
+                    CompoundTag secondOpponent = politicalParties.stream()
+                            .filter(party -> !party.getString("id").equals(profile.getString("party"))
+                                    && !party.getString("id").equals(opponent.getString("id"))
+                                    && !party.getBoolean("playerParty"))
+                            .filter(party -> opponent.getString("coalitionId").isBlank()
+                                    || !opponent.getString("coalitionId").equals(party.getString("coalitionId")))
+                            .max(Comparator.comparingInt(party -> party.getInt("rating"))).orElse(null);
+                    profile.putString("debateOpponentTwoName", secondOpponent == null ? "" : secondOpponent.getString("leader"));
+                    profile.putString("debateOpponentTwoParty", secondOpponent == null ? "" : secondOpponent.getString("id"));
+                    profile.putInt("debateOpponentTwoRating", secondOpponent == null ? 0
+                            : Math.max(0, Math.min(100, secondOpponent.getInt("rating"))));
                     profile.putString("debateNextInviteDate", date.plusYears(2).toString());
                     setDirty();
                 } else {
@@ -4053,6 +4282,7 @@ public class WorldCalendar extends SavedData {
         LocalDate nextDate = ExecutiveElectionTimeline.nextExecutiveElectionDate(
                 ExecutiveElectionTimeline.inaugurationDate(date), leadershipTermYears());
         latestPresidentialNextDate = "%02d.%02d.%04d".formatted(nextDate.getDayOfMonth(), nextDate.getMonthValue(), nextDate.getYear());
+        deduplicateBotLeaders();
         latestPresidentialWinner = winner == null ? "—" : winner.name();
         latestPresidentialWinnerParty = winner == null ? "" : winner.party();
         latestPresidentialOpposition = opposition == null ? "—" : opposition.name();
@@ -4307,6 +4537,7 @@ public class WorldCalendar extends SavedData {
                         Math.round(result.getDouble("support") * 100), result.getInt("seats")), false);
             }
         }
+        deduplicateBotLeaders();
         parliamentaryCycleInitialized = true;
         nextParliamentaryElectionDate = nextParliament;
         breakCoalitions(server, 0.25, "news.politics.coalition_broke_post_election");
@@ -4348,11 +4579,41 @@ public class WorldCalendar extends SavedData {
         if (parts.length == 3) {
             try {
                 int suffix = Integer.parseInt(parts[2]);
-                return Component.translatable("party.elections_mod.prefix." + parts[1]).getString() + " "
-                        + Component.translatable("party.elections_mod.suffix." + suffix).getString();
+                String prefix = Component.translatable("party.elections_mod.prefix." + parts[1]).getString();
+                if (Set.of(3, 4, 8, 10, 13, 14, 15, 24, 25, 26, 27, 28, 36, 38, 39, 45, 47, 49).contains(suffix)) {
+                    prefix = masculineRussianPartyPrefix(parts[1], prefix);
+                }
+                return prefix + " " + Component.translatable("party.elections_mod.suffix." + suffix).getString();
             } catch (NumberFormatException ignored) { }
         }
         return id;
+    }
+
+    private String masculineRussianPartyPrefix(String ideology, String translatedPrefix) {
+        if (translatedPrefix == null || translatedPrefix.isBlank()
+                || translatedPrefix.chars().noneMatch(ch -> ch >= 0x0400 && ch <= 0x04FF)) return translatedPrefix;
+        return switch (ideology) {
+            case "left_populism" -> "Народно-трудовой";
+            case "populism" -> "Народный";
+            case "right_populism" -> "Народно-консервативный";
+            case "green" -> "Зелёный";
+            case "centrism" -> "Центристский";
+            case "christian_democracy" -> "Христианско-демократический";
+            case "communism" -> "Коммунистический";
+            case "conservatism" -> "Консервативный";
+            case "democracy" -> "Демократический";
+            case "democrat_moderate" -> "Умеренно-демократический";
+            case "democrat_progressive" -> "Прогрессивно-демократический";
+            case "liberalism" -> "Либеральный";
+            case "national_liberal", "national_liberalism" -> "Национал-либеральный";
+            case "nationalism" -> "Националистический";
+            case "social_democracy" -> "Социал-демократический";
+            case "social_liberal" -> "Социал-либеральный";
+            case "socialism" -> "Социалистический";
+            case "republican_conservative" -> "Консервативно-республиканский";
+            case "republican_libertarian" -> "Либертарианско-республиканский";
+            default -> translatedPrefix;
+        };
     }
 
     private void broadcastParliamentState(MinecraftServer server) {
