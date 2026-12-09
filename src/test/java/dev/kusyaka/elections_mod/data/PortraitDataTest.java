@@ -162,6 +162,52 @@ public final class PortraitDataTest {
                 "Missing skins6 male 30-50 portrait " + i);
         for (int i = 1; i <= 3; i++) check(java.nio.file.Files.isRegularFile(portraitDir.resolve(String.format("skin6_male50_70_%02d.png", i))),
                 "Missing skins6 male 50-70 portrait " + i);
+        check(PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.FEMALE, 35)
+                        .contains("skin65_female30_50_01"),
+                "The new skins6.5 female 30-50 portrait must be available to age-appropriate generic pools");
+        check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.FEMALE, 65)
+                        .contains("skin65_female30_50_01"),
+                "The new female 30-50 portrait must not appear for senior characters");
+        for (String id : java.util.List.of("skin65_female60_70_01", "skin65_female60_70_02",
+                "skin65_female60_70_03", "skin65_female60_70_04")) {
+            check(PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.FEMALE, 65).contains(id),
+                    "Missing skins6.5 senior female portrait from the age-appropriate pool: " + id);
+        }
+        check(PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 35)
+                        .contains("skin65_male30_50_01"),
+                "The new skins6.5 male 30-50 portrait must be available to age-appropriate generic pools");
+        check(!PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 65)
+                        .contains("skin65_male30_50_01"),
+                "The new male 30-50 portrait must not appear for senior characters");
+        for (String id : java.util.List.of("skin65_male60_70_01", "skin65_male60_70_02",
+                "skin65_male60_70_03", "skin65_male60_70_04")) {
+            check(PortraitData.available(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 65).contains(id),
+                    "Missing skins6.5 senior male portrait from the age-appropriate pool: " + id);
+        }
+        for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.MOROCCO,
+                PoliticalData.Nation.EGYPT, PoliticalData.Nation.JAPAN, PoliticalData.Nation.KAZAKHSTAN,
+                PoliticalData.Nation.NIGERIA, PoliticalData.Nation.SOUTH_AFRICA}) {
+            for (PoliticalData.Gender gender : PoliticalData.Gender.values()) {
+                for (int age : new int[]{35, 65}) {
+                    check(PortraitData.available(nation, gender, age).stream().noneMatch(id -> id.startsWith("skin65_")),
+                            "Generic skins6.5 portraits must not leak into dedicated cultural pools: " + nation);
+                }
+            }
+        }
+        java.util.Random skins65Random = new java.util.Random(6501L);
+        java.util.Set<String> skins65CleanPool = new java.util.HashSet<>();
+        for (int i = 0; i < 2_000; i++) {
+            skins65CleanPool.add(PortraitData.random(PoliticalData.Nation.GERMANY, PoliticalData.Gender.MALE, 65, skins65Random));
+        }
+        check(skins65CleanPool.contains("skin65_male60_70_04"),
+                "The clean-shaven senior skins6.5 portrait should be eligible for generated politicians");
+        for (String id : java.util.List.of("skin65_female30_50_01", "skin65_female60_70_01",
+                "skin65_female60_70_02", "skin65_female60_70_03", "skin65_female60_70_04",
+                "skin65_male30_50_01", "skin65_male60_70_01", "skin65_male60_70_02",
+                "skin65_male60_70_03", "skin65_male60_70_04")) {
+            check(java.nio.file.Files.isRegularFile(portraitDir.resolve(id + ".png")),
+                    "Missing skins6.5 portrait texture: " + id);
+        }
         for (PoliticalData.Nation nation : PoliticalData.Nation.values()) {
             for (PoliticalData.Gender gender : PoliticalData.Gender.values()) {
                 for (int age : new int[]{35, 45, 65}) {

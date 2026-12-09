@@ -20,8 +20,8 @@ class WorldCalendarSaveCompatibilityTest {
         assertEquals("01.01.2000", calendar.formattedDate());
         assertEquals(5, calendar.speed());
         CompoundTag saved = calendar.save(new CompoundTag());
-        assertEquals(22, saved.getInt("calendarVersion"));
-        assertEquals(19, saved.getInt("dayTicks"));
+        assertEquals(23, saved.getInt("calendarVersion"));
+        assertEquals(199, saved.getInt("dayTicks"));
         assertEquals("2010-01-01", saved.getString("nextPartyFormationCheckDate"));
     }
 
