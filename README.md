@@ -1,22 +1,24 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.7.1` (development).
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.7.2` (source update).
 
+## Update 0.7.2 — three-round debates, election start choices and portrait controls
 
-## Update 0.7.1 — creator controls, campaign setup and responsive election UI
+- Debates now last nine minutes: three rounds of three minutes. Each round alternates four opponent questions (two from each opponent) with the player's counter-questions. Every response shifts audience support; the support percentages and trend chart are displayed in the debate screen. Evasive or unanswered turns close the topic for the rest of that round.
+- Escape closes the debate screen without declining the debate. An active debate continues and can be reopened from the Parties item.
+- Debate winners gain 5 political points and opponents lose 5; a player who loses loses 5 and opponents gain 5. Player-owned opponents also have their rating adjusted when challenged.
+- The third game-setup screen offers immediate or delayed first elections. Immediate mode registers the player and opens a 10-second registration window. Delayed mode announces the initial 2000 incumbent/result and schedules the next executive election using the country's leadership term.
+- Added Standard calendar speed at 0.9 simulated days per real second.
+- Name, surname, ideology, portrait, birthday day/month and party-colour labels are no longer interactive widgets; only adjacent arrows change the selection. Player skins render as head-only portraits across the main election, party and autonomy interfaces.
+- Save schema is version 23; older calendar progress values are migrated.
 
-- Added previous/next arrows for given name, surname, ideology, portrait, birthday day and birthday month. Dedicated country portrait variants are shuffled into the final part of the selector. Added a live portrait preview and a button to use the local player's Minecraft skin; connected candidates' skins resolve through the multiplayer player list.
-- Moved the NPC and AI-voting settings into a third game-setup screen. Added a configurable party count from 2 to 20 (the U.S. remains a two-party system) and an option to enable or disable signature collection.
-- Added signature thresholds of 30,000 / 50,000 / 100,000 based on country-size groups. Signature progress depends on the player's political rating. When signatures are disabled and more than 12 parties are configured, the ballot is limited to 4–8 candidates while preserving human players and a small number of low-support candidates.
-- The initial presidential/prime-ministerial registration period now opens immediately for 10 seconds. Subsequent executive election dates use each nation's configured leadership term; parliamentary cycles use the nation's configured parliamentary term. The country presets now have explicit cycles for every selectable nation.
-- Expanded debate topics to eight. Esc now hides the debate without declining it or resetting the round; opening it from the Parties screen returns to the Debates tab after closing. Coalition partners cannot challenge one another; coalitions gain relations when formed and can break before or after elections using separate probabilities.
-- Added a compact party-colour swatch in character creation. Party colours are reserved per country, with a 24-colour palette. U.S. Democratic parties use blue and Republican parties use red. Existing U.S. saves are normalized to remove duplicate NPC party camps while keeping player-created parties.
-- Improved the autonomy-election view and compact layouts for GUI scales 2–4. New Life seat setup can be cancelled with Esc. Lower-rated parties now provide a small number of weaker candidates, and the generated roster aims for roughly half of candidates to be 48 or younger.
-- Save-data schema is version 22; older saves migrate forward. The compatibility test now expects schema version 22.
+### 0.7.2 validation boundary
 
-### 0.7.1 validation boundary
+Pure-Java rate/debate smoke tests and locale JSON parsing pass. All seven locale files contain 904 matching keys. Full ForgeGradle/JUnit and in-game testing are unverified because Gradle 8.8 could not resolve `services.gradle.org` in this environment. No `.jar` is included.
 
-Standalone Java checks for election profiles, political data, palette uniqueness and portrait ordering/resources pass. All seven locale JSON files parse and contain the same 866 keys. A full ForgeGradle build and in-game GUI test could not be run in this environment because the Gradle 8.8 distribution host (`services.gradle.org`) could not be resolved. The base repository contains no U.S. city catalogue to trim; that performance request remains unimplemented until the relevant regional/map data is identified.
+### Requests reserved for a follow-up stage
+
+Mayoral elections, election promises and regional mobilization, election-result appeals/protests, full coalition joint candidate slates and naming consent, post-victory coalition negotiations, internal party leadership succession/second-term choices, simultaneous player-vs-player debate turns, and trimming the separate U.S. regional city marker catalogue are not complete in this update.
 
 ## Update 0.7.0 — election pacing, debate events, international news and political identity
 
@@ -73,7 +75,7 @@ Java 17 compilation and executable smoke tests for the standalone political data
 
 ## Version history
 
-The mod version sequence started at `0.1.0`; the current source update is `0.7.1` (development). The Gradle archive version and generated mod metadata use this value.
+The mod version sequence started at `0.1.0`; the current source update is `0.7.2` (development). The Gradle archive version and generated mod metadata use this value.
 
 ## Build
 
@@ -121,7 +123,7 @@ Older saves remain compatible: existing nation IDs are unchanged, while newly ad
 
 The original portrait pack is included under `textures/gui/portraits/` and normalized to 210×210 RGBA textures. The 0.6.4 update adds 13 Caucasus portraits from the newly supplied pack, with mixed Caucasus and white male pools for Georgia, Armenia, Azerbaijan, and selected Russian profiles. The character creator lets the player cycle through portraits that match gender, available age group, and the supported country-specific portrait pools. The selected portrait is validated on the server and synchronized to election screens, parliament results, the political directory, and the player HUD. Existing saves are migrated by assigning an eligible portrait when one is missing.
 
-The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 866 translation keys, including the 0.7.1 gameplay messages. A small number of identical spellings are intentional country names and international loanwords.
+The portrait selector label and legacy UI, news, and publicity text have been localized across the seven locale files. Each file contains the same 866 translation keys, including the 0.7.2 gameplay messages. A small number of identical spellings are intentional country names and international loanwords.
 
 `PortraitDataTest`, `PoliticalDataTest`, `VoteMathTest`, and `ParliamentMathTest` pass when compiled with the JDK. All 210 portrait textures, all 95 flag textures, and all locale JSON files were validated. The complete Forge build and in-game smoke test remain pending because Gradle 8.8 cannot be downloaded in the current environment.
 
