@@ -116,6 +116,15 @@ public final class PoliticalDataTest {
             if (parts.length >= 2 && (caucasusGivenNames.contains(parts[0]) || caucasusSurnames.contains(parts[1]))) caucasusNameCount++;
         }
         if (caucasusNameCount > 300) throw new AssertionError("Caucasus-origin Russian NPC names should remain rare; got " + caucasusNameCount);
+        java.util.Set<String> jewishGivenNames = java.util.Set.copyOf(JewishNameData.names(PoliticalData.Nation.RUSSIA, PoliticalData.Gender.MALE));
+        java.util.Set<String> jewishSurnames = java.util.Set.copyOf(JewishNameData.surnames(PoliticalData.Nation.RUSSIA));
+        int jewishNameCount = 0;
+        java.util.Random jewishNameRandom = new java.util.Random(0x4D4F4953L);
+        for (int i = 0; i < 10_000; i++) {
+            String[] parts = PoliticalData.randomName(PoliticalData.Nation.RUSSIA, PoliticalData.Gender.MALE, jewishNameRandom).split(" ");
+            if (parts.length >= 2 && (jewishGivenNames.contains(parts[0]) || jewishSurnames.contains(parts[1]))) jewishNameCount++;
+        }
+        if (jewishNameCount > 300) throw new AssertionError("Jewish-origin Russian NPC names should remain rare; got " + jewishNameCount);
         if (!PoliticalData.surnames(PoliticalData.Nation.UKRAINE, PoliticalData.Gender.MALE).contains("Шелемаха"))
             throw new AssertionError("Ukraine surname pool must include Шелемаха");
         java.util.Random random = new java.util.Random(12345L);

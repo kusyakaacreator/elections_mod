@@ -7,8 +7,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class PublicityDataTest {
     @Test
     void containsFiftyDailyAndThirtyCampaignActions() {
-        assertEquals(50, PublicityData.size(false));
+        assertEquals(74, PublicityData.size(false));
         assertEquals(30, PublicityData.size(true));
+        assertEquals("daily", PublicityData.category(false, 0));
+        assertEquals("promises", PublicityData.category(false, 50));
+        assertEquals("initiatives", PublicityData.category(false, 62));
+        assertEquals("campaign", PublicityData.category(true, 0));
     }
 
     @Test
@@ -25,7 +29,7 @@ class PublicityDataTest {
 
     @Test
     void invalidActionIndicesAreRejected() {
-        assertThrows(IndexOutOfBoundsException.class, () -> PublicityData.get(false, 50));
+        assertThrows(IndexOutOfBoundsException.class, () -> PublicityData.get(false, 74));
         assertThrows(IndexOutOfBoundsException.class, () -> PublicityData.get(true, 30));
         assertThrows(IndexOutOfBoundsException.class, () -> PublicityData.get(false, -1));
     }
