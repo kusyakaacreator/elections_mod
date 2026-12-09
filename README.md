@@ -1,15 +1,28 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.7.2` (source update).
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.7.3` (source update).
 
-## Update 0.7.2 — three-round debates, election start choices and portrait controls
+## Update 0.7.3 — debate flow, political diversity and daily publicity
 
-- Debates now last nine minutes: three rounds of three minutes. Each round alternates four opponent questions (two from each opponent) with the player's counter-questions. Every response shifts audience support; the support percentages and trend chart are displayed in the debate screen. Evasive or unanswered turns close the topic for the rest of that round.
-- Escape closes the debate screen without declining the debate. An active debate continues and can be reopened from the Parties item.
-- Debate winners gain 5 political points and opponents lose 5; a player who loses loses 5 and opponents gain 5. Player-owned opponents also have their rating adjusted when challenged.
+- Character-creator value fields are ordinary, hoverable grey buttons matching the arrow controls. Clicking a displayed name, surname, date, ideology, portrait or party colour does nothing; only the arrows change those selections. Party-colour arrows remain beside the value and the preview swatch follows the selected colour.
+- Reworked debates into a single-opponent format lasting exactly three minutes: three rounds of one minute each. Each round contains two different opponent questions. For each question, the player selects an answer and then asks a counter-question; the opponent's rebuttal varies with the quality of the player's answer/question. The second question has its own answer and counter-question choices rather than repeating the first set.
+- Every answer and counter-question can move audience support. The debate screen shows both participants' initials and support percentages at the upper left and a live two-line support graph at the upper right. Evasive answers or an evasive opponent reply close that topic for the rest of the round; unanswered turns also close the topic.
+- Escape closes the debate window without declining or cancelling the event. The active debate remains saved and can be reopened from the Parties item. The invitation text distinguishes a player-issued challenge from an invitation received from an opponent; only the initiator and the selected opponent are shown in the debate.
+- Added two daily-publicity sections: campaign promises and public initiatives, each with 12 selectable actions. They use the existing server-side daily publicity cooldown and update political approval/news through the normal publicity handler.
+- NPC names are generated independently of the player's chosen name/surname. Country name pools remain regional; Russian NPC pools filter minority-specific Caucasus/Jewish entries from the ordinary pool and only draw them through rare branches. NPC ideology selection balances broad political families instead of copying the player's ideology.
+- In larger election fields, low-appeal parties with a non-zero appeal retain approximately 2–5% of simulated votes instead of disappearing. Candidate party-colour squares use one fixed vertical marker column across the election rows.
+- All seven locale files contain 1,016 matching keys, including the distinct second-question answer/counter-question text and the new publicity sections. Calendar save schema remains version 23; no additional persistent schema fields were introduced.
+
+### 0.7.3 validation boundary
+
+Executable data checks passed for political names and nation election presets, portrait resource coverage, parliament colours, and a pure-Java smoke harness for the three-minute debate timing, vote-share floor, and publicity catalog indices. Java delimiter checks and locale JSON/key-set checks also passed. A full ForgeGradle build, JUnit suite and in-game test remain unverified because the Gradle 8.8 distribution host (`services.gradle.org`) could not be resolved in this environment. No `.jar` is included.
+
+## Update 0.7.2 — election start choices and portrait controls
+
 - The third game-setup screen offers immediate or delayed first elections. Immediate mode registers the player and opens a 10-second registration window. Delayed mode announces the initial 2000 incumbent/result and schedules the next executive election using the country's leadership term.
 - Added Standard calendar speed at 0.9 simulated days per real second.
-- Name, surname, ideology, portrait, birthday day/month and party-colour labels are no longer interactive widgets; only adjacent arrows change the selection. Player skins render as head-only portraits across the main election, party and autonomy interfaces.
+- Character creation received selectors for name, surname, ideology, portrait, birthday day/month and party colour, plus a head-only player-skin portrait option.
+- The initial debate timing/flow from 0.7.2 was corrected in 0.7.3: debates now last three minutes total, use one opponent, and contain two question-and-counter-question exchanges per round.
 - Save schema is version 23; older calendar progress values are migrated.
 
 ### 0.7.2 validation boundary
@@ -75,7 +88,7 @@ Java 17 compilation and executable smoke tests for the standalone political data
 
 ## Version history
 
-The mod version sequence started at `0.1.0`; the current source update is `0.7.2` (development). The Gradle archive version and generated mod metadata use this value.
+The mod version sequence started at `0.1.0`; the current source update is `0.7.3` (development). The Gradle archive version and generated mod metadata use this value.
 
 ## Build
 
