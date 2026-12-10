@@ -1,7 +1,6 @@
 package dev.kusyaka.elections_mod.client;
 
 import dev.kusyaka.elections_mod.data.PoliticalData;
-import dev.kusyaka.elections_mod.data.NationRegions;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -12,9 +11,7 @@ import java.util.List;
 
 /** Region-based nation picker with mouse-wheel scrolling for long regional lists. */
 public final class NationSelectionScreen extends Screen {
-    private static final List<String> REGIONS = List.of(
-            "europe", "asia", "africa", "middle_east", "caribbean",
-            "central_america", "south_america", "north_america", "oceania", "autonomies");
+    private static final List<String> REGIONS = List.of("all");
 
     private final CharacterCreatorScreen parent;
     private final PoliticalData.Nation selected;
@@ -36,7 +33,7 @@ public final class NationSelectionScreen extends Screen {
         super(Component.translatable("screen.elections_mod.nation_select"));
         this.parent = parent;
         this.selected = selected;
-        this.selectedRegion = regionFor(selected);
+        this.selectedRegion = "all";
     }
 
     @Override
@@ -101,11 +98,11 @@ public final class NationSelectionScreen extends Screen {
 
     private List<PoliticalData.Nation> nationsFor(String region) {
         return PoliticalData.selectableNations(ClientEvents.yugoslaviaSplit, java.util.Set.copyOf(ClientEvents.independentRegions))
-                .stream().filter(nation -> regionFor(nation).equals(region)).toList();
-    }
-
-    private static String regionFor(PoliticalData.Nation nation) {
-        return NationRegions.forNation(nation).key();
+                .stream()
+                .sorted(java.util.Comparator.comparing(
+                        nation -> Component.translatable("nation.elections_mod." + nation.name().toLowerCase(java.util.Locale.ROOT))
+                                .getString().toLowerCase(java.util.Locale.getDefault())))
+                .toList();
     }
 
     @Override

@@ -738,10 +738,15 @@ public final class ModNetwork {
 
     public record OpenPublicityS2CPacket(boolean dailyAvailable, boolean campaignAvailable,
                                          boolean dailyWindowOpen, boolean campaignWindowOpen,
-                                         long daysUntilDaily, long daysUntilCampaign, int rating) {
+                                         long daysUntilDaily, long daysUntilCampaign, int rating,
+                                         boolean promisesAvailable, boolean initiativesAvailable,
+                                         boolean promisesWindowOpen, boolean initiativesWindowOpen,
+                                         long daysUntilPromises, long daysUntilInitiatives) {
         public OpenPublicityS2CPacket(FriendlyByteBuf buffer) {
             this(buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(),
-                    buffer.readVarLong(), buffer.readVarLong(), buffer.readVarInt());
+                    buffer.readVarLong(), buffer.readVarLong(), buffer.readVarInt(),
+                    buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(),
+                    buffer.readVarLong(), buffer.readVarLong());
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeBoolean(dailyAvailable);
@@ -751,6 +756,12 @@ public final class ModNetwork {
             buffer.writeVarLong(daysUntilDaily);
             buffer.writeVarLong(daysUntilCampaign);
             buffer.writeVarInt(rating);
+            buffer.writeBoolean(promisesAvailable);
+            buffer.writeBoolean(initiativesAvailable);
+            buffer.writeBoolean(promisesWindowOpen);
+            buffer.writeBoolean(initiativesWindowOpen);
+            buffer.writeVarLong(daysUntilPromises);
+            buffer.writeVarLong(daysUntilInitiatives);
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             dev.kusyaka.elections_mod.client.ClientEvents.updatePublicityMenu(this);

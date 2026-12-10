@@ -1014,5 +1014,7 @@
   "debate.elections_mod.counter.followup.7.0": "How quickly will regions receive resources after an emergency is declared?",
   "debate.elections_mod.counter.followup.7.1": "Who verifies the accuracy of official updates?",
   "debate.elections_mod.counter.followup.7.2": "How will the state help families who lose homes or income?",
-  "debate.elections_mod.counter_saved": "Your counter-question has been sent. The opponent will respond in this round."
+  "debate.elections_mod.counter_saved": "Your counter-question has been sent. The opponent will respond in this round.",
+  "nation_region.elections_mod.all": "All countries",
+  "publicity.elections_mod.promises_window_wait": "Campaign promises unlock 60 days before the next election (%s days remaining)."
 }

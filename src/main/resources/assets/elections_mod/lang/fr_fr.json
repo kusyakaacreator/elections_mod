@@ -1014,5 +1014,7 @@
   "debate.elections_mod.counter.followup.7.0": "À quelle vitesse les régions recevront-elles des moyens après l’alerte ?",
   "debate.elections_mod.counter.followup.7.1": "Qui contrôlera la fiabilité des communications officielles ?",
   "debate.elections_mod.counter.followup.7.2": "Comment aiderez-vous les familles ayant perdu leur logement ou leurs revenus ?",
-  "debate.elections_mod.counter_saved": "Votre contre-question a été envoyée. Votre adversaire répondra pendant ce tour."
+  "debate.elections_mod.counter_saved": "Votre contre-question a été envoyée. Votre adversaire répondra pendant ce tour.",
+  "nation_region.elections_mod.all": "Tous les pays",
+  "publicity.elections_mod.promises_window_wait": "Les promesses de campagne sont disponibles 60 jours avant les prochaines élections (encore %s jours)."
 }

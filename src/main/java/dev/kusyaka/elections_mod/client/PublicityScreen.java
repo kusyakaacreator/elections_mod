@@ -26,7 +26,32 @@ public class PublicityScreen extends Screen {
     private boolean campaign() { return section == 3; }
     private String category() { return switch (section) { case 1 -> "promises"; case 2 -> "initiatives"; case 3 -> "campaign"; default -> "daily"; }; }
     private int networkIndex() { return switch (section) { case 1 -> 50 + selectedAction; case 2 -> 62 + selectedAction; default -> selectedAction; }; }
-    private boolean sectionAvailable() { return campaign() ? ClientEvents.campaignPublicityAvailable : ClientEvents.dailyPublicityAvailable; }
+    private boolean sectionAvailable() {
+        return switch (section) {
+            case 1 -> ClientEvents.promisesAvailable;
+            case 2 -> ClientEvents.initiativesAvailable;
+            case 3 -> ClientEvents.campaignPublicityAvailable;
+            default -> ClientEvents.dailyPublicityAvailable;
+        };
+    }
+
+    private boolean sectionWindowOpen() {
+        return switch (section) {
+            case 1 -> ClientEvents.promisesWindowOpen;
+            case 2 -> ClientEvents.initiativesWindowOpen;
+            case 3 -> ClientEvents.campaignPublicityWindowOpen;
+            default -> ClientEvents.dailyPublicityWindowOpen;
+        };
+    }
+
+    private long daysUntilSectionAvailable() {
+        return switch (section) {
+            case 1 -> ClientEvents.daysUntilPromises;
+            case 2 -> ClientEvents.daysUntilInitiatives;
+            case 3 -> ClientEvents.daysUntilCampaignPublicity;
+            default -> ClientEvents.daysUntilDailyPublicity;
+        };
+    }
     private String tabKey(int index) { return switch (index) {
         case 1 -> "publicity.elections_mod.promises_tab";
         case 2 -> "publicity.elections_mod.initiatives_tab";
@@ -101,11 +126,15 @@ public class PublicityScreen extends Screen {
         graphics.drawString(font, Component.translatable("screen.elections_mod.rating_value", ClientEvents.publicityRating),
                 panelLeft + 12, panelTop + 81, 0xFF8FD3B0, false);
         boolean available = sectionAvailable();
-        long wait = campaign() ? ClientEvents.daysUntilCampaignPublicity : ClientEvents.daysUntilDailyPublicity;
+        long wait = daysUntilSectionAvailable();
         Component status = available ? Component.translatable("publicity.elections_mod.available")
-                : campaign() && !ClientEvents.campaignPublicityWindowOpen
+                : !sectionWindowOpen() && section == 1
+                ? Component.translatable("publicity.elections_mod.promises_window_wait", wait)
+                : !sectionWindowOpen() && section == 2
+                ? Component.translatable("publicity.elections_mod.daily_window_closed")
+                : !sectionWindowOpen() && section == 3
                 ? Component.translatable("publicity.elections_mod.campaign_window_wait", wait)
-                : !campaign() && !ClientEvents.dailyPublicityWindowOpen
+                : !sectionWindowOpen() && section == 0
                 ? Component.translatable("publicity.elections_mod.daily_window_closed")
                 : Component.translatable("publicity.elections_mod.wait", wait);
         graphics.drawWordWrap(font, status, panelLeft + 130, panelTop + 82, panelWidth - 142, available ? 0xFF8FD3B0 : 0xFFE5C879);

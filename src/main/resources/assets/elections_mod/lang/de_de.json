@@ -1014,5 +1014,7 @@
   "debate.elections_mod.counter.followup.7.0": "Wie schnell erhalten Regionen nach dem Notruf zusätzliche Mittel?",
   "debate.elections_mod.counter.followup.7.1": "Wer prüft die Richtigkeit offizieller Lageberichte?",
   "debate.elections_mod.counter.followup.7.2": "Wie hilft der Staat Familien, die Wohnung oder Einkommen verlieren?",
-  "debate.elections_mod.counter_saved": "Ihre Gegenfrage wurde gesendet. Der Gegner antwortet noch in dieser Runde."
+  "debate.elections_mod.counter_saved": "Ihre Gegenfrage wurde gesendet. Der Gegner antwortet noch in dieser Runde.",
+  "nation_region.elections_mod.all": "Alle Länder",
+  "publicity.elections_mod.promises_window_wait": "Wahlversprechen werden 60 Tage vor der nächsten Wahl freigeschaltet (noch %s Tage)."
 }

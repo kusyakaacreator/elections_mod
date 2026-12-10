@@ -1014,5 +1014,7 @@
   "debate.elections_mod.counter.followup.7.0": "¿Cuándo recibirán recursos las regiones tras declararse la emergencia?",
   "debate.elections_mod.counter.followup.7.1": "¿Quién comprobará la veracidad de los comunicados oficiales?",
   "debate.elections_mod.counter.followup.7.2": "¿Cómo ayudará el Estado a familias que pierdan vivienda o ingresos?",
-  "debate.elections_mod.counter_saved": "La contrapregunta fue enviada. El oponente responderá en esta ronda."
+  "debate.elections_mod.counter_saved": "La contrapregunta fue enviada. El oponente responderá en esta ronda.",
+  "nation_region.elections_mod.all": "Todos los países",
+  "publicity.elections_mod.promises_window_wait": "Las promesas electorales se habilitan 60 días antes de las próximas elecciones (faltan %s días)."
 }

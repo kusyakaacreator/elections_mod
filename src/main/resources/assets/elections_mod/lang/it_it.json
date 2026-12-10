@@ -1014,5 +1014,7 @@
   "debate.elections_mod.counter.followup.7.0": "Quanto rapidamente arriveranno risorse alle regioni dopo l’allarme?",
   "debate.elections_mod.counter.followup.7.1": "Chi verificherà l’attendibilità degli aggiornamenti ufficiali?",
   "debate.elections_mod.counter.followup.7.2": "Come aiuterete le famiglie che perdono casa o reddito?",
-  "debate.elections_mod.counter_saved": "La controdomanda è stata inviata. L’avversario risponderà in questo round."
+  "debate.elections_mod.counter_saved": "La controdomanda è stata inviata. L’avversario risponderà in questo round.",
+  "nation_region.elections_mod.all": "Tutti i paesi",
+  "publicity.elections_mod.promises_window_wait": "Le promesse elettorali si sbloccano 60 giorni prima delle prossime elezioni (mancano %s giorni)."
 }

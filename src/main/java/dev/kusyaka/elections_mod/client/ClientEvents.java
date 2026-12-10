@@ -98,8 +98,14 @@ public class ClientEvents {
     public static volatile boolean campaignPublicityAvailable;
     public static volatile boolean dailyPublicityWindowOpen;
     public static volatile boolean campaignPublicityWindowOpen;
+    public static volatile boolean promisesAvailable;
+    public static volatile boolean initiativesAvailable;
+    public static volatile boolean promisesWindowOpen;
+    public static volatile boolean initiativesWindowOpen;
     public static volatile long daysUntilDailyPublicity;
     public static volatile long daysUntilCampaignPublicity;
+    public static volatile long daysUntilPromises;
+    public static volatile long daysUntilInitiatives;
     public static volatile int publicityRating = 50;
     public static volatile boolean yugoslaviaSplit;
     public static volatile String autonomyRegion = "";
@@ -237,8 +243,14 @@ public class ClientEvents {
         campaignPublicityAvailable = packet.campaignAvailable();
         dailyPublicityWindowOpen = packet.dailyWindowOpen();
         campaignPublicityWindowOpen = packet.campaignWindowOpen();
+        promisesAvailable = packet.promisesAvailable();
+        initiativesAvailable = packet.initiativesAvailable();
+        promisesWindowOpen = packet.promisesWindowOpen();
+        initiativesWindowOpen = packet.initiativesWindowOpen();
         daysUntilDailyPublicity = Math.max(0, packet.daysUntilDaily());
         daysUntilCampaignPublicity = Math.max(0, packet.daysUntilCampaign());
+        daysUntilPromises = Math.max(0, packet.daysUntilPromises());
+        daysUntilInitiatives = Math.max(0, packet.daysUntilInitiatives());
         publicityRating = Math.max(0, Math.min(100, packet.rating()));
         pendingScreen = "publicity";
     }
@@ -382,8 +394,14 @@ public class ClientEvents {
         campaignPublicityAvailable = false;
         dailyPublicityWindowOpen = false;
         campaignPublicityWindowOpen = false;
+        promisesAvailable = false;
+        initiativesAvailable = false;
+        promisesWindowOpen = false;
+        initiativesWindowOpen = false;
         daysUntilDailyPublicity = 0;
         daysUntilCampaignPublicity = 0;
+        daysUntilPromises = 0;
+        daysUntilInitiatives = 0;
         publicityRating = 50;
         parliamentaryElectionActive = false;
         parliamentaryElectionPending = false;

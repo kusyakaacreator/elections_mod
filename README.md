@@ -1,6 +1,25 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.7.3` (source update).
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.7.4` (source update).
+
+## Update 0.7.4 — election balance, names and publicity windows
+
+- Removed the translucent separator stripe from the executive-election candidate list, made its panel opaque, and removed the compact party-colour swatches/side markers from the parliamentary screen. The chamber seat markers are neutral grey, without party-colour squares.
+- Added 30 surnames for each of the Eastern European, Central European and U.S. supplemental pools, 15 male and 15 female first names per group, and ten additional common Russian surnames including Медведев.
+- Candidate incident/death events are rolled once per executive election at 1.5% overall, not once per candidate; the chance therefore does not grow with ballot size.
+- First-election candidate appeal is less dominated by the current ruling party's rating. Personal appeal and campaign variation can allow a challenger to start ahead.
+- Party ratings now receive a monthly political-mood change. The ruling party has additional governing-fatigue risk but may also gain from successful reforms; all parties remain within 0–100 and player-party values are synced to the owner's profile.
+- The nation picker now lists all available countries alphabetically by their translated display names.
+- Campaign promises unlock 60 days before the next executive or parliamentary election and remain available during the election. Public initiatives have an independent 120 in-game-day cooldown. Daily publicity and campaign actions keep their separate cooldowns.
+- If no player registers during the 10-second window, the NPC ballot starts anyway. Players in that nation can follow the live election, vote as citizens, and see the result without being candidates.
+- Debate support labels now use first-initial + surname format (for example, М.Николенко).
+- Network protocol version increased to 23 for the expanded publicity-menu packet. The saved calendar schema remains version 23 because no new calendar-level fields were introduced.
+
+### 0.7.4 validation boundary
+
+The data package and pure-Java election, publicity and rating helpers compile with Java 21. A smoke harness confirmed 35 supplemental first names per gender for Russia, Germany and the U.S., 1.482% observed candidate-incident rate over 200,000 deterministic trials, the 60-day promise window, and the 120-day initiative cooldown. All seven locale files parse and contain the same 1,018 keys. The full ForgeGradle build and JUnit suite could not run because `services.gradle.org` cannot be resolved from this environment.
+
+**Separate regional-map add-on boundary:** U.S. state-level partisan colouring, removing neutral map regions, and expanding U.S. city markers belong to `kusyakaacreator/elections_regional_ADDON`, not this base-mod repository. The add-on currently contains 102 U.S. city points across 56 regions, with five U.S. territories lacking city points; those map-data changes are not included in this 0.7.4 base-mod archive.
 
 ## Update 0.7.3 — debate flow, political diversity and daily publicity
 

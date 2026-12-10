@@ -18,7 +18,7 @@ public final class SupplementalNameData {
             case RUSSIA -> p(
                 "Аким,Альберт,Анатолий,Валентин,Валерий,Виталий,Герман,Данила,Егор,Захар,Илья,Лев,Марк,Назар,Платон,Родион,Савелий,Филипп,Эмиль,Ян",
                 "Агата,Адель,Аксинья,Алёна,Арина,Василиса,Ева,Злата,Инга,Кира,Лилия,Майя,Мирослава,Таисия,Устинья,Эвелина,Яна,Есения,Ника,Амина",
-                "Агапов,Анисимов,Беляков,Буров,Власов,Горбачёв,Гордеев,Дементьев,Дьяков,Ершов,Жданов,Зимин,Калашников,Котов,Крюков,Лапин,Маслов,Носов,Рябинин,Трофимов");
+                "Агапов,Анисимов,Беляков,Буров,Власов,Горбачёв,Гордеев,Дементьев,Дьяков,Ершов,Жданов,Зимин,Калашников,Котов,Крюков,Лапин,Маслов,Носов,Рябинин,Трофимов,Медведев,Соловьёв,Назаров,Калинин,Максимов,Кузьмин,Филиппов,Егоров,Князев,Бобров");
             case BELARUS -> p(
                 "Аляксей,Валер,Васіль,Вітаўт,Зміцер,Кастусь,Леанід,Мікола,Павел,Раман,Сцяпан,Тарас,Уладзіслаў,Фёдар,Ягор,Якуб,Арцём,Барыс,Лукаш,Мацвей",
                 "Аксана,Алеся,Валянціна,Вераніка,Вольга,Галіна,Дар'я,Злата,Ілона,Кацярына,Карына,Любава,Марына,Надзея,Паліна,Святлана,Таісія,Яна,Яўгенія,Зарына",
@@ -83,11 +83,59 @@ public final class SupplementalNameData {
         };
     }
 
+    private static List<String> merge(List<String> base, List<String> additions) {
+        java.util.ArrayList<String> result = new java.util.ArrayList<>(base);
+        for (String value : additions) if (!result.contains(value)) result.add(value);
+        return List.copyOf(result);
+    }
+
+    private static boolean easternEurope(PoliticalData.Nation nation) {
+        return switch (nation) {
+            case RUSSIA, BELARUS, UKRAINE, POLAND, HUNGARY, ROMANIA, MOLDOVA, CZECHIA, SLOVAKIA,
+                    SERBIA, CROATIA, BOSNIA_HERZEGOVINA, SLOVENIA, BULGARIA, ALBANIA, MACEDONIA,
+                    MONTENEGRO, YUGOSLAVIA, LATVIA, LITHUANIA, ESTONIA -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean centralEurope(PoliticalData.Nation nation) {
+        return switch (nation) {
+            case GERMANY, AUSTRIA, SWITZERLAND_GERMAN, SWITZERLAND_FRENCH,
+                    BELGIUM_GERMAN, BELGIUM_FRENCH, LUXEMBOURG_GERMAN, LUXEMBOURG_FRENCH -> true;
+            default -> false;
+        };
+    }
+
+    private static List<String> regionalMaleNames(PoliticalData.Nation nation) {
+        if (easternEurope(nation)) return words("Бронислав,Венцеслав,Генрик,Емельян,Исидор,Климент,Мирослав,Радослав,Святополк,Тадеуш,Фабиан,Яромир,Всеволод,Богуслав,Лешек");
+        if (centralEurope(nation)) return words("Alwin,Anselm,Bernd,Bodo,Carsten,Detlef,Egon,Ernst,Heiko,Holger,Joachim,Klaus,Lothar,Reinhold,Volker");
+        if (nation == PoliticalData.Nation.USA) return words("Austin,Blake,Chase,Derek,Dylan,Gavin,Hunter,Isaiah,Jayden,Justin,Keith,Landon,Malcolm,Preston,Trevor");
+        return List.of();
+    }
+
+    private static List<String> regionalFemaleNames(PoliticalData.Nation nation) {
+        if (easternEurope(nation)) return words("Аделина,Бронислава,Влада,Гражина,Доминика,Звенислава,Илона,Лидия,Милена,Надежда,Олеся,Рената,Станислава,Ядвига,Зоряна");
+        if (centralEurope(nation)) return words("Anke,Brigitte,Elke,Franziska,Gerda,Gisela,Heike,Ingrid,Irmgard,Marianne,Petra,Ruth,Ute,Waltraud,Annelore");
+        if (nation == PoliticalData.Nation.USA) return words("Aubrey,Bailey,Claire,Dakota,Emily,Gabriella,Hannah,Isabella,Jade,Kelsey,Lauren,Melanie,Payton,Reagan,Whitney");
+        return List.of();
+    }
+
+    private static List<String> regionalSurnames(PoliticalData.Nation nation) {
+        if (easternEurope(nation)) return words("Архипов,Баженов,Бурцев,Веденин,Гайдук,Гончаров,Гордеенко,Демьянов,Емельянов,Жилин,Зорин,Кабанов,Косарев,Кондратов,Коновалов,Львов,Кудряшов,Лихачёв,Лукин,Макеев,Мартынов,Миронов,Панфилов,Прокофьев,Родионов,Сафонов,Селезнёв,Суханов,Тихонов,Шестаков");
+        if (centralEurope(nation)) return words("Albers,Altmann,Bender,Berg,Beutel,Brinkmann,Buschmann,Dietz,Franke,Fritsch,Geisler,Henning,Hesse,Hoff,Jung,Kaufmann,Kluge,Kühn,Lindner,Mertens,Mohr,Nowak,Paulsen,Reimann,Schilling,Schreiber,Stahl,Thiele,Vogt,Wolff");
+        if (nation == PoliticalData.Nation.USA) return words("Abbott,Atwood,Blackwell,Atkins,Boone,Bowman,Calhoun,Callahan,Carson,Dalton,Clayton,Compton,Conrad,Donahue,Drake,Ellison,Fletcher,Fowler,Garrison,Gibbs,Hardy,Hawkins,Holland,McCoy,Mullins,Nichols,Payne,Quincy,Randolph,Whitmore");
+        return List.of();
+    }
+
     public static List<String> extraNames(PoliticalData.Nation nation, PoliticalData.Gender gender) {
         Pool pool = forNation(nation);
-        return gender == PoliticalData.Gender.MALE ? pool.male() : pool.female();
+        List<String> base = gender == PoliticalData.Gender.MALE ? pool.male() : pool.female();
+        List<String> regional = gender == PoliticalData.Gender.MALE
+                ? regionalMaleNames(nation) : regionalFemaleNames(nation);
+        return merge(base, regional);
     }
+
     public static List<String> extraSurnames(PoliticalData.Nation nation) {
-        return forNation(nation).surnames();
+        return merge(forNation(nation).surnames(), regionalSurnames(nation));
     }
 }

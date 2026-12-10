@@ -1,7 +1,6 @@
 package dev.kusyaka.elections_mod.client;
 
 import dev.kusyaka.elections_mod.network.ModNetwork.ParliamentPartyState;
-import dev.kusyaka.elections_mod.data.ParliamentColors;
 import dev.kusyaka.elections_mod.network.ModNetwork;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.GuiGraphics;
@@ -31,7 +30,7 @@ public class ParliamentElectionScreen extends Screen {
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         int w = width, h = height;
-        g.fill(0, 0, w, h, 0xF00C1219);
+        g.fill(0, 0, w, h, 0xFF0C1219);
         g.fill(0, 0, w, 28, 0xF0182634);
         g.fill(0, 28, w, 30, 0xFF67C6D9);
         g.drawCenteredString(font, title, w / 2, 8, 0xFFF1F5F7);
@@ -39,12 +38,7 @@ public class ParliamentElectionScreen extends Screen {
         if (colorButton != null) {
             colorButton.active = ClientEvents.parliamentaryElectionActive
                     && ClientEvents.parliamentParties.stream().anyMatch(ParliamentPartyState::playerParty);
-            int playerColor = ClientEvents.parliamentParties.stream().filter(ParliamentPartyState::playerParty)
-                    .mapToInt(ParliamentPartyState::colorIndex).findFirst().orElse(0);
             colorButton.setMessage(Component.translatable("parliament.elections_mod.change_color"));
-            g.fill(123, 37, 135, 49, ParliamentColors.color(playerColor));
-            g.fill(122, 36, 136, 50, 0xFF101A24);
-            g.fill(124, 38, 134, 48, ParliamentColors.color(playerColor));
         }
 
         List<ParliamentPartyState> parties = new ArrayList<>(ClientEvents.parliamentParties);
@@ -80,9 +74,7 @@ public class ParliamentElectionScreen extends Screen {
         for (int i = from; i < to; i++) {
             ParliamentPartyState party = parties.get(i);
             int rowY = y + (i - from) * rowHeight;
-            int color = ParliamentColors.color(party.colorIndex());
-            g.fill(x, rowY, x + width, rowY + rowHeight - 2, 0xCC1B2A36);
-            g.fill(x, rowY, x + 2, rowY + rowHeight - 2, color);
+            g.fill(x, rowY, x + width, rowY + rowHeight - 2, 0xFF1B2A36);
             // Keep the parliamentary chart text-first. Portraits consumed too much
             // horizontal space and obscured the vote percentage / seat count.
             int textX = x + 7;
@@ -92,7 +84,7 @@ public class ParliamentElectionScreen extends Screen {
             int pct = Math.round(party.support() * 100);
             String detail = Component.translatable("parliament.elections_mod.party_seats_detail",
                     partyName(party.partyId()), pct, party.seats()).getString();
-            g.drawString(font, font.plainSubstrByWidth(detail, textWidth), textX, rowY + 14, color, false);
+            g.drawString(font, font.plainSubstrByWidth(detail, textWidth), textX, rowY + 14, 0xFFB4C4CC, false);
         }
     }
 
@@ -107,16 +99,8 @@ public class ParliamentElectionScreen extends Screen {
         int rows = (totalSeats + cols - 1) / cols;
         int pitchY = Math.max(4, Math.min(6, (height - 8) / Math.max(1, rows)));
         int index = 0;
-        for (int p = 0; p < parties.size(); p++) {
-            ParliamentPartyState party = parties.get(p);
-            int color = ParliamentColors.color(party.colorIndex());
-            for (int seat = 0; seat < party.seats() && index < totalSeats; seat++, index++) {
-                int dx = x + 6 + (index % cols) * pitchX;
-                int dy = y + 4 + (index / cols) * pitchY;
-                g.fill(dx, dy, dx + 3, dy + 3, color);
-            }
-        }
-        // Before final seat allocation, still show a full chamber based on current polling shares.
+        // Keep each seat marker neutral: party colours are already shown in the
+        // labels and should not appear as tiny swatches throughout the screen.
         while (index < totalSeats) {
             int dx = x + 6 + (index % cols) * pitchX;
             int dy = y + 4 + (index / cols) * pitchY;

@@ -178,12 +178,13 @@ public final class DebateScreen extends Screen {
         drawTrend(graphics, parseTrend(ClientEvents.debateOpponentTrend), chartX, chartY, chartW, chartH, 0xFFE59B9B);
     }
 
+    /** Displays a compact first-initial + surname label, e.g. "М.Николенко". */
     private static String initials(String name) {
         if (name == null || name.isBlank()) return "?";
         String[] parts = name.trim().split("\\s+");
-        StringBuilder result = new StringBuilder();
-        for (String part : parts) if (!part.isBlank() && result.length() < 2) result.append(part.charAt(0));
-        return result.toString().toUpperCase(java.util.Locale.ROOT);
+        String first = parts[0];
+        String surname = parts.length > 1 ? parts[parts.length - 1] : first;
+        return first.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + "." + surname;
     }
 
     private static List<Integer> parseTrend(String raw) {
