@@ -1014,5 +1014,7 @@
   "debate.elections_mod.counter.followup.7.0": "Jak szybko regiony otrzymają środki po ogłoszeniu alarmu?",
   "debate.elections_mod.counter.followup.7.1": "Kto sprawdzi wiarygodność oficjalnych komunikatów?",
   "debate.elections_mod.counter.followup.7.2": "Jak państwo pomoże rodzinom, które stracą dom lub dochód?",
-  "debate.elections_mod.counter_saved": "Pytanie zwrotne zostało wysłane. Przeciwnik odpowie w tej rundzie."
+  "debate.elections_mod.counter_saved": "Pytanie zwrotne zostało wysłane. Przeciwnik odpowie w tej rundzie.",
+  "nation_region.elections_mod.all": "Wszystkie kraje",
+  "publicity.elections_mod.promises_window_wait": "Obietnice wyborcze odblokują się 60 dni przed następnymi wyborami (pozostało %s dni)."
 }

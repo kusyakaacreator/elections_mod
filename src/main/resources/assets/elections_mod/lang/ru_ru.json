@@ -1014,5 +1014,7 @@
   "debate.elections_mod.counter.followup.7.0": "Как быстро регионы получат ресурсы после объявления чрезвычайной ситуации?",
   "debate.elections_mod.counter.followup.7.1": "Кто будет проверять достоверность официальных сообщений?",
   "debate.elections_mod.counter.followup.7.2": "Как государство поможет семьям, потерявшим жильё или доход?",
-  "debate.elections_mod.counter_saved": "Встречный вопрос отправлен. Оппонент ответит в этом же раунде."
+  "debate.elections_mod.counter_saved": "Встречный вопрос отправлен. Оппонент ответит в этом же раунде.",
+  "nation_region.elections_mod.all": "Все страны",
+  "publicity.elections_mod.promises_window_wait": "Предвыборные обещания открываются за 60 дней до следующих выборов (осталось %s дн.)."
 }
