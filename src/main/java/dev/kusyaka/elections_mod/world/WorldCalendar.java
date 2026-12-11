@@ -654,6 +654,15 @@ public class WorldCalendar extends SavedData {
 
     private boolean migrateSavedProfiles() {
         boolean changed = false;
+        // The per-country calendar key is authoritative. Older releases sometimes stored
+        // mixed-case or whitespace-padded nation IDs and silently migrated them to Russia.
+        PoliticalData.Nation authoritativeNation = parseNationId(calendarNationKey);
+        PoliticalData.Nation rosterNation = authoritativeNation != null
+                ? authoritativeNation : parseNationId(politicalRosterNation);
+        if (rosterNation != null && !rosterNation.name().equals(politicalRosterNation)) {
+            politicalRosterNation = rosterNation.name();
+            changed = true;
+        }
         // NPC leaders are also aged by the world calendar. Repair their dates and age
         // bounds before the first server tick so a damaged/legacy save cannot crash it.
         for (CompoundTag leader : botLeaders) {
@@ -670,11 +679,22 @@ public class WorldCalendar extends SavedData {
                 leader.putString("nextBirthday", date.plusYears(1).toString());
                 changed = true;
             }
-            PoliticalData.Nation leaderNation;
-            try {
-                leaderNation = PoliticalData.Nation.valueOf(leader.getString("nation"));
-            } catch (IllegalArgumentException exception) {
+            PoliticalData.Nation storedLeaderNation = parseNationId(leader.getString("nation"));
+            boolean belongsToDifferentCountryCalendar = authoritativeNation != null
+                    && storedLeaderNation != authoritativeNation;
+            PoliticalData.Nation leaderNation = belongsToDifferentCountryCalendar
+                    ? authoritativeNation
+                    : (storedLeaderNation != null ? storedLeaderNation : rosterNation);
+            if (leaderNation == null) {
+                // Only truly unassigned legacy calendars have no country context to repair from.
+                LOGGER.warn("NPC leader '{}' has an unknown nation '{}' in an unassigned calendar; using the legacy default",
+                        leader.getString("name"), leader.getString("nation"));
                 leaderNation = PoliticalData.Nation.RUSSIA;
+            }
+            if (belongsToDifferentCountryCalendar || storedLeaderNation == null) {
+                repairSavedNpcLeader(leader, leaderNation);
+                changed = true;
+            } else if (!leaderNation.name().equals(leader.getString("nation"))) {
                 leader.putString("nation", leaderNation.name());
                 changed = true;
             }
@@ -685,11 +705,18 @@ public class WorldCalendar extends SavedData {
         }
         for (CompoundTag profile : playerProfiles.values()) {
             if (!profile.getBoolean("complete")) continue;
-            PoliticalData.Nation nation;
-            try {
-                nation = PoliticalData.Nation.valueOf(profile.getString("nation"));
-            } catch (IllegalArgumentException exception) {
-                nation = PoliticalData.Nation.RUSSIA;
+            PoliticalData.Nation storedProfileNation = parseNationId(profile.getString("nation"));
+            PoliticalData.Nation nation = authoritativeNation != null
+                    ? authoritativeNation
+                    : (storedProfileNation != null ? storedProfileNation : rosterNation);
+            if (nation == null) {
+                LOGGER.warn("Skipping profile with unknown nation '{}' in an unassigned legacy calendar",
+                        profile.getString("nation"));
+                profile.putBoolean("complete", false);
+                changed = true;
+                continue;
+            }
+            if (!nation.name().equals(profile.getString("nation"))) {
                 profile.putString("nation", nation.name());
                 changed = true;
             }
@@ -785,9 +812,57 @@ public class WorldCalendar extends SavedData {
         }
     }
 
+    /** Parse a saved country ID tolerantly: old profile values may be lowercase or padded. */
+    private static PoliticalData.Nation parseNationId(String value) {
+        try {
+            String normalized = NationCalendarKey.normalizeNation(value);
+            if ("UNASSIGNED".equals(normalized)) return null;
+            return PoliticalData.Nation.valueOf(normalized);
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
     private static PoliticalData.Nation parseNation(String value) {
-        try { return PoliticalData.Nation.valueOf(value); }
-        catch (IllegalArgumentException exception) { return PoliticalData.Nation.RUSSIA; }
+        PoliticalData.Nation parsed = parseNationId(value);
+        if (parsed != null) return parsed;
+        LOGGER.warn("Unknown saved nation '{}'; using Russia only as the legacy fallback", value);
+        return PoliticalData.Nation.RUSSIA;
+    }
+
+    /** Repair NPCs that an older save already mislabeled as Russian inside another country's calendar. */
+    private void repairSavedNpcLeader(CompoundTag leader, PoliticalData.Nation nation) {
+        String oldName = leader.getString("name");
+        String partyId = leader.getString("party");
+        PoliticalData.Gender gender = leader.getBoolean("female")
+                ? PoliticalData.Gender.FEMALE : PoliticalData.Gender.MALE;
+        long seed = date.toEpochDay() ^ politicalGenerationId.hashCode()
+                ^ partyId.hashCode() ^ nation.name().hashCode();
+        String replacementName = PoliticalData.randomName(nation, gender, new Random(seed));
+        leader.putString("nation", nation.name());
+        leader.putString("name", replacementName);
+
+        if (leader.hasUUID("id")) {
+            UUID leaderId = leader.getUUID("id");
+            for (Candidate candidate : candidates) {
+                if (candidate.id().equals(leaderId)) candidate.setName(replacementName);
+            }
+        }
+
+        for (CompoundTag party : politicalParties) {
+            if (!party.getString("id").equals(partyId)) continue;
+            party.putString("leader", replacementName);
+            if (party.getString("founder").equals(oldName)) party.putString("founder", replacementName);
+            String foundingMembers = party.getString("foundingMembers");
+            if (!foundingMembers.isBlank()) {
+                String[] members = foundingMembers.split("\\s*,\\s*");
+                for (int i = 0; i < members.length; i++) {
+                    if (members[i].equals(oldName)) members[i] = replacementName;
+                }
+                party.putString("foundingMembers", String.join(", ", members));
+            }
+            break;
+        }
     }
 
     @Override
@@ -1944,11 +2019,13 @@ public class WorldCalendar extends SavedData {
     }
 
     private NationElectionData.Profile currentElectionProfile() {
-        try {
-            return NationElectionData.forNation(PoliticalData.Nation.valueOf(politicalRosterNation));
-        } catch (IllegalArgumentException | NullPointerException exception) {
-            return NationElectionData.forNation(PoliticalData.Nation.RUSSIA);
+        PoliticalData.Nation nation = parseNationId(politicalRosterNation);
+        if (nation == null) {
+            LOGGER.warn("Missing or invalid political roster nation '{}'; using Russia as a legacy profile fallback",
+                    politicalRosterNation);
+            nation = PoliticalData.Nation.RUSSIA;
         }
+        return NationElectionData.forNation(nation);
     }
 
     private int leadershipTermYears() { return currentElectionProfile().leadershipTermYears(); }
@@ -1960,13 +2037,14 @@ public class WorldCalendar extends SavedData {
         politicalRosterNation = playerProfile.getString("nation");
         politicalGenerationId = UUID.randomUUID().toString();
         nextPartyFormationCheckDate = date.plusYears(10 + random.nextInt(4));
-        PoliticalData.Nation nation;
-        try {
-            nation = PoliticalData.Nation.valueOf(politicalRosterNation);
-        } catch (IllegalArgumentException exception) {
-            nation = PoliticalData.Nation.RUSSIA;
-            politicalRosterNation = nation.name();
+        PoliticalData.Nation nation = parseNationId(playerProfile.getString("nation"));
+        if (nation == null) {
+            LOGGER.error("Refusing to generate a political roster for invalid country ID '{}'",
+                    playerProfile.getString("nation"));
+            politicalRosterNation = "";
+            return;
         }
+        politicalRosterNation = nation.name();
 
         NationElectionData.Profile electionProfile = NationElectionData.forNation(nation);
         targetPartyCount = nation == PoliticalData.Nation.USA ? 2
@@ -3717,12 +3795,8 @@ public class WorldCalendar extends SavedData {
                             && saved.getString("nation").equals(politicalRosterNation))
                     .findFirst().orElse(new CompoundTag())
                 : playerProfile(registeredCandidates.iterator().next());
-        PoliticalData.Nation nation;
-        try {
-            nation = PoliticalData.Nation.valueOf(politicalRosterNation);
-        } catch (IllegalArgumentException exception) {
-            nation = parseNation(profile.getString("nation"));
-        }
+        PoliticalData.Nation nation = parseNationId(politicalRosterNation);
+        if (nation == null) nation = parseNation(profile.getString("nation"));
         final PoliticalData.Nation candidateNation = nation;
         Random random = new Random(date.toEpochDay() ^ player.getUUID().getLeastSignificantBits());
         if (candidateNation == PoliticalData.Nation.USA) {
@@ -3865,7 +3939,7 @@ public class WorldCalendar extends SavedData {
     }
 
     private void replaceBotLeader(CompoundTag leader, Random random) {
-        PoliticalData.Nation nation = PoliticalData.Nation.valueOf(leader.getString("nation"));
+        PoliticalData.Nation nation = parseNation(leader.getString("nation"));
         PoliticalData.Gender gender = PoliticalDemographics.randomPoliticianGender(random);
         leader.putUUID("id", UUID.randomUUID());
         leader.putString("name", PoliticalData.randomName(nation, gender, random));
@@ -4959,6 +5033,7 @@ public class WorldCalendar extends SavedData {
             this.portrait = portrait == null ? "" : portrait;
         }
         public String name() { return name; }
+        private void setName(String name) { this.name = name == null ? "" : name; }
         public UUID id() { return id; }
         public String ideology() { return ideology; }
         public String party() { return party; }
