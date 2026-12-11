@@ -183,6 +183,37 @@ class WorldCalendarSaveCompatibilityTest {
     }
 
 
+
+    @Test
+    void legacyCountryRosterRepairsRussianNpcWithoutCalendarNationKey() {
+        PoliticalData.Nation country = PoliticalData.Nation.ALBANIA;
+        CompoundTag legacy = new CompoundTag();
+        legacy.putString("date", "2024-01-01");
+        // Older saves may not have calendarNationKey, but still have the roster country.
+        legacy.putString("politicalRosterNation", " albania ");
+
+        CompoundTag leader = new CompoundTag();
+        leader.putUUID("id", UUID.nameUUIDFromBytes("legacy-albanian-npc".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        leader.putString("nation", PoliticalData.Nation.RUSSIA.name());
+        leader.putString("name", "Иван Иванов");
+        leader.putString("ideology", PoliticalData.ideologies(country).get(0));
+        leader.putString("party", "legacy_albanian_party");
+        leader.putBoolean("female", false);
+        leader.putInt("age", 42);
+        net.minecraft.nbt.ListTag leaders = new net.minecraft.nbt.ListTag();
+        leaders.add(leader);
+        legacy.put("botLeaders", leaders);
+
+        CompoundTag saved = WorldCalendar.load(legacy).save(new CompoundTag());
+        CompoundTag repaired = saved.getList("botLeaders", 10).getCompound(0);
+        assertEquals(country.name(), saved.getString("politicalRosterNation"));
+        assertEquals(country.name(), repaired.getString("nation"));
+        String[] parts = repaired.getString("name").split(" ", 2);
+        assertEquals(2, parts.length);
+        assertTrue(PoliticalData.names(country, PoliticalData.Gender.MALE).contains(parts[0]));
+        assertTrue(PoliticalData.surnames(country, PoliticalData.Gender.MALE).contains(parts[1]));
+    }
+
     @Test
     void pendingRunoffAndInaugurationDatesSurviveWorldSave() {
         CompoundTag tag = new CompoundTag();
