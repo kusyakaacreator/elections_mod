@@ -659,6 +659,10 @@ public class WorldCalendar extends SavedData {
         PoliticalData.Nation authoritativeNation = parseNationId(calendarNationKey);
         PoliticalData.Nation rosterNation = authoritativeNation != null
                 ? authoritativeNation : parseNationId(politicalRosterNation);
+        // If this is an older country calendar without calendarNationKey, its roster
+        // country still provides the authoritative context for repairing NPCs/profiles.
+        PoliticalData.Nation countryContext = authoritativeNation != null
+                ? authoritativeNation : rosterNation;
         if (rosterNation != null && !rosterNation.name().equals(politicalRosterNation)) {
             politicalRosterNation = rosterNation.name();
             changed = true;
@@ -680,11 +684,11 @@ public class WorldCalendar extends SavedData {
                 changed = true;
             }
             PoliticalData.Nation storedLeaderNation = parseNationId(leader.getString("nation"));
-            boolean belongsToDifferentCountryCalendar = authoritativeNation != null
-                    && storedLeaderNation != authoritativeNation;
+            boolean belongsToDifferentCountryCalendar = countryContext != null
+                    && storedLeaderNation != countryContext;
             PoliticalData.Nation leaderNation = belongsToDifferentCountryCalendar
-                    ? authoritativeNation
-                    : (storedLeaderNation != null ? storedLeaderNation : rosterNation);
+                    ? countryContext
+                    : (storedLeaderNation != null ? storedLeaderNation : countryContext);
             if (leaderNation == null) {
                 // Only truly unassigned legacy calendars have no country context to repair from.
                 LOGGER.warn("NPC leader '{}' has an unknown nation '{}' in an unassigned calendar; using the legacy default",
@@ -706,8 +710,8 @@ public class WorldCalendar extends SavedData {
         for (CompoundTag profile : playerProfiles.values()) {
             if (!profile.getBoolean("complete")) continue;
             PoliticalData.Nation storedProfileNation = parseNationId(profile.getString("nation"));
-            PoliticalData.Nation nation = authoritativeNation != null
-                    ? authoritativeNation
+            PoliticalData.Nation nation = countryContext != null
+                    ? countryContext
                     : (storedProfileNation != null ? storedProfileNation : rosterNation);
             if (nation == null) {
                 LOGGER.warn("Skipping profile with unknown nation '{}' in an unassigned legacy calendar",
