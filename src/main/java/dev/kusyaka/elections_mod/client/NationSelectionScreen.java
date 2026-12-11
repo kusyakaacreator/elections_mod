@@ -1,17 +1,25 @@
 package dev.kusyaka.elections_mod.client;
 
 import dev.kusyaka.elections_mod.data.PoliticalData;
+import dev.kusyaka.elections_mod.data.NationRegions;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /** Region-based nation picker with mouse-wheel scrolling for long regional lists. */
 public final class NationSelectionScreen extends Screen {
-    private static final List<String> REGIONS = List.of("all");
+    // Keep the existing left-side region-tab column; each tab contains its own A–Я list.
+    private static final List<String> REGIONS = java.util.stream.Stream.concat(
+            java.util.stream.Stream.of("all"),
+            java.util.Arrays.stream(NationRegions.Region.values()).map(NationRegions.Region::key)
+    ).toList();
 
     private final CharacterCreatorScreen parent;
     private final PoliticalData.Nation selected;
@@ -53,10 +61,14 @@ public final class NationSelectionScreen extends Screen {
         int columnGap = 7;
         columnWidth = Math.max(96, (gridWidth - columnGap * (columns - 1)) / columns);
 
-        int regionY = 58;
-        int regionHeight = 22;
-        for (String region : REGIONS) {
-            if (region.equals("autonomies") && nationsFor(region).isEmpty()) continue;
+        List<String> visibleRegions = REGIONS.stream()
+                .filter(region -> !region.equals("autonomies") || !nationsFor(region).isEmpty())
+                .toList();
+        int regionSlot = Math.max(18, Math.min(25,
+                (gridBottom - gridTop) / Math.max(1, visibleRegions.size())));
+        int regionHeight = Math.max(16, regionSlot - 3);
+        int regionY = gridTop;
+        for (String region : visibleRegions) {
             Button button = addRenderableWidget(Button.builder(regionLabel(region), b -> {
                 selectedRegion = region;
                 scrollRows = 0;
@@ -64,7 +76,7 @@ public final class NationSelectionScreen extends Screen {
             }).bounds(sideLeft, regionY, sideWidth, regionHeight).build());
             button.active = !region.equals(selectedRegion);
             regionButtons.add(button);
-            regionY += 25;
+            regionY += regionSlot;
         }
 
         List<PoliticalData.Nation> nations = nationsFor(selectedRegion);
@@ -97,11 +109,24 @@ public final class NationSelectionScreen extends Screen {
     }
 
     private List<PoliticalData.Nation> nationsFor(String region) {
-        return PoliticalData.selectableNations(ClientEvents.yugoslaviaSplit, java.util.Set.copyOf(ClientEvents.independentRegions))
-                .stream()
-                .sorted(java.util.Comparator.comparing(
-                        nation -> Component.translatable("nation.elections_mod." + nation.name().toLowerCase(java.util.Locale.ROOT))
-                                .getString().toLowerCase(java.util.Locale.getDefault())))
+        List<PoliticalData.Nation> available = PoliticalData.selectableNations(
+                ClientEvents.yugoslaviaSplit, java.util.Set.copyOf(ClientEvents.independentRegions));
+        String language = minecraft == null ? "en_us" : minecraft.getLanguageManager().getSelected();
+        Locale sortLocale = Locale.forLanguageTag(language.replace('_', '-'));
+        Collator collator = Collator.getInstance(sortLocale);
+        collator.setStrength(Collator.PRIMARY);
+        List<PoliticalData.Nation> grouped;
+        if (region.equals("all")) grouped = available;
+        else {
+            NationRegions.Region selectedGroup = java.util.Arrays.stream(NationRegions.Region.values())
+                    .filter(candidate -> candidate.key().equals(region)).findFirst().orElse(NationRegions.Region.EUROPE);
+            grouped = NationRegions.nationsInRegion(selectedGroup, ClientEvents.yugoslaviaSplit,
+                    java.util.Set.copyOf(ClientEvents.independentRegions));
+        }
+        return grouped.stream()
+                .sorted(Comparator.comparing(
+                        nation -> Component.translatable("nation.elections_mod." + nation.name().toLowerCase(Locale.ROOT))
+                                .getString(), collator))
                 .toList();
     }
 

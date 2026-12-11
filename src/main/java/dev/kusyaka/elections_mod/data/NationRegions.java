@@ -14,6 +14,15 @@ public final class NationRegions {
         public String key() { return key; }
     }
 
+    /** Returns the selectable nations belonging to one existing geographic tab. */
+    public static java.util.List<PoliticalData.Nation> nationsInRegion(
+            Region region, boolean yugoslaviaSplit, java.util.Set<String> independentRegions) {
+        if (region == null) throw new IllegalArgumentException("region must not be null");
+        return PoliticalData.selectableNations(yugoslaviaSplit, independentRegions).stream()
+                .filter(nation -> forNation(nation) == region)
+                .toList();
+    }
+
     public static Region forNation(PoliticalData.Nation nation) {
         if (nation == null) throw new IllegalArgumentException("nation must not be null");
         return switch (nation) {

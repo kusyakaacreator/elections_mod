@@ -86,12 +86,9 @@ public final class PoliticalData {
         if (nation == Nation.CRIMEA) return baseNames(Nation.UKRAINE, gender);
         if (nation == Nation.GAGAUZIA) return baseNames(Nation.MOLDOVA, gender);
         if (nation == Nation.VOJVODINA) return baseNames(Nation.SERBIA, gender);
-        if (nation == Nation.BELARUS) return append(baseNames(Nation.RUSSIA, gender), gender == Gender.MALE
-                ? List.of("Аляксандр", "Алесь", "Андрэй", "Арцём", "Барыс", "Вадзім", "Валерый", "Віктар", "Дзмітрый", "Ігар")
-                : List.of("Алена", "Анастасія", "Вольга", "Ганна", "Кацярына", "Ірына", "Ларыса", "Людміла", "Марыя", "Наталля"));
-        if (nation == Nation.UKRAINE) return append(baseNames(Nation.RUSSIA, gender), gender == Gender.MALE
-                ? List.of("Андрій", "Богдан", "Володимир", "Віталій", "Дмитро", "Іван", "Ігор", "Максим", "Михайло", "Олександр", "Мирослав")
-                : List.of("Анастасія", "Валентина", "Ганна", "Дарина", "Катерина", "Леся", "Людмила", "Марія", "Наталія", "Оксана", "Зоряна", "Соломія"));
+        // Belarus and Ukraine have dedicated native-language base pools in NationNameData.
+        // Do not start from the Russian list: it made Russian names dominate neighbouring countries.
+        if (nation == Nation.BELARUS || nation == Nation.UKRAINE) return NationNameData.names(nation, gender);
         if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return baseNames(Nation.USA, gender);
         if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return baseNames(Nation.FRANCE, gender);
         if (nation != Nation.RUSSIA && nation != Nation.USA && nation != Nation.FRANCE) return NationNameData.names(nation, gender);
@@ -133,12 +130,8 @@ public final class PoliticalData {
         if (nation == Nation.CRIMEA) return baseSurnames(Nation.UKRAINE, gender);
         if (nation == Nation.GAGAUZIA) return baseSurnames(Nation.MOLDOVA, gender);
         if (nation == Nation.VOJVODINA) return baseSurnames(Nation.SERBIA, gender);
-        if (nation == Nation.BELARUS) return append(baseSurnames(Nation.RUSSIA, gender), gender == Gender.MALE
-                ? List.of("Іваноў", "Каваленка", "Сідарэнка", "Краўчанка", "Ганчар", "Бяляеў", "Казлоў", "Мельнік", "Пятроў", "Мароз", "Жукоўскі", "Савіцкі", "Бандарэнка", "Лук'янаў", "Кісялёў", "Навіцкі", "Раманоўскі", "Шаўчэнка", "Ярмоленка", "Кавальчук")
-                : List.of("Іванова", "Каваленка", "Сідарэнка", "Краўчанка", "Ганчар", "Бяляева", "Казлова", "Мельнік", "Пятрова", "Мароз", "Жукоўская", "Савіцкая", "Бандарэнка", "Лук'янава", "Кісялёва", "Навіцкая", "Раманоўская", "Шаўчэнка", "Ярмоленка", "Кавальчук"));
-        if (nation == Nation.UKRAINE) return append(baseSurnames(Nation.RUSSIA, gender), List.of(
-                "Шевченко", "Коваленко", "Бондаренко", "Бойко", "Ткаченко", "Кравченко", "Мельник", "Ковальчук", "Поліщук", "Мороз",
-                "Савченко", "Петренко", "Гриценко", "Лисенко", "Романюк", "Олійник", "Павлюк", "Козак", "Сидоренко", "Мазур", "Шелемаха"));
+        // Use the separate Belarusian and Ukrainian surname pools instead of Russian surnames.
+        if (nation == Nation.BELARUS || nation == Nation.UKRAINE) return NationNameData.surnames(nation, gender);
         if (nation == Nation.AUSTRALIA || nation == Nation.CANADA || nation == Nation.NEW_ZEALAND || nation == Nation.UNITED_KINGDOM) return baseSurnames(Nation.USA, gender);
         if (nation == Nation.SWITZERLAND_FRENCH || nation == Nation.BELGIUM_FRENCH || nation == Nation.LUXEMBOURG_FRENCH) return baseSurnames(Nation.FRANCE, gender);
         if (nation != Nation.RUSSIA && nation != Nation.USA && nation != Nation.FRANCE) return NationNameData.surnames(nation, gender);
