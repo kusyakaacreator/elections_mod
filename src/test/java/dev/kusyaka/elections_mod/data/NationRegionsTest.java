@@ -31,4 +31,18 @@ class NationRegionsTest {
             assertEquals(NationRegions.Region.AFRICA, NationRegions.forNation(nation), nation.name());
         }
     }
+    @Test
+    void geographicTabsPartitionCountriesWithoutChangingTheirOrderOrMembership() {
+        Set<PoliticalData.Nation> all = Set.copyOf(PoliticalData.selectableNations(true, Set.of()));
+        Set<PoliticalData.Nation> grouped = java.util.Arrays.stream(NationRegions.Region.values())
+                .flatMap(region -> NationRegions.nationsInRegion(region, true, Set.of()).stream())
+                .collect(Collectors.toSet());
+        assertEquals(all, grouped);
+        assertEquals(all.size(), grouped.size(), "A country must appear in exactly one regional tab");
+        assertTrue(NationRegions.nationsInRegion(NationRegions.Region.SOUTH_AMERICA, true, Set.of())
+                .contains(PoliticalData.Nation.BRAZIL));
+        assertFalse(NationRegions.nationsInRegion(NationRegions.Region.SOUTH_AMERICA, true, Set.of())
+                .contains(PoliticalData.Nation.RUSSIA));
+    }
+
 }

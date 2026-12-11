@@ -127,6 +127,28 @@ public final class PoliticalDataTest {
         if (jewishNameCount > 300) throw new AssertionError("Jewish-origin Russian NPC names should remain rare; got " + jewishNameCount);
         if (!PoliticalData.surnames(PoliticalData.Nation.UKRAINE, PoliticalData.Gender.MALE).contains("Шелемаха"))
             throw new AssertionError("Ukraine surname pool must include Шелемаха");
+
+        if (!SupplementalNameData.extraNames(PoliticalData.Nation.RUSSIA, PoliticalData.Gender.MALE).contains("Емельян")
+                || !SupplementalNameData.extraSurnames(PoliticalData.Nation.RUSSIA).contains("Гончаров")) {
+            throw new AssertionError("Russia must retain its Russian supplemental name pool");
+        }
+        for (PoliticalData.Nation nation : new PoliticalData.Nation[]{PoliticalData.Nation.BELARUS,
+                PoliticalData.Nation.UKRAINE, PoliticalData.Nation.POLAND, PoliticalData.Nation.HUNGARY,
+                PoliticalData.Nation.ROMANIA, PoliticalData.Nation.MOLDOVA}) {
+            if (SupplementalNameData.extraNames(nation, PoliticalData.Gender.MALE).contains("Емельян")
+                    || SupplementalNameData.extraSurnames(nation).contains("Гончаров")) {
+                throw new AssertionError("Russian-only supplemental names leaked into " + nation);
+            }
+        }
+        if (!PoliticalData.names(PoliticalData.Nation.BELARUS, PoliticalData.Gender.MALE).contains("Зміцер")
+                || !PoliticalData.surnames(PoliticalData.Nation.BELARUS, PoliticalData.Gender.MALE).contains("Каваленка")) {
+            throw new AssertionError("Belarus must use its own Belarusian name and surname pools");
+        }
+        if (!PoliticalData.names(PoliticalData.Nation.UKRAINE, PoliticalData.Gender.MALE).contains("Олександр")
+                || !PoliticalData.surnames(PoliticalData.Nation.UKRAINE, PoliticalData.Gender.MALE).contains("Шелемаха")) {
+            throw new AssertionError("Ukraine must use its own Ukrainian name and surname pools");
+        }
+
         java.util.Random random = new java.util.Random(12345L);
         java.util.Set<String> variations = new java.util.HashSet<>();
         for (int i = 0; i < 1000; i++) variations.add(PoliticalData.randomParty("liberalism", random));
