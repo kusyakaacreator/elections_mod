@@ -1,6 +1,19 @@
 # elections_mod
 
-Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.7.4` (source update).
+Minecraft Java Edition 1.20.1 / Forge 47.2.0. Mod ID: `elections_mod`; project version: `0.7.5` (source update).
+
+## Update 0.7.5 — regional country sorting, national name pools and publicity availability
+
+- Restored the continent/region tabs in the nation picker at the existing left-side position: All, Europe, Asia, Africa, Middle East, Caribbean, Central America, South America, North America, Oceania and Autonomies (shown when available).
+- Countries inside every tab are sorted A–Я using the translated country name and the active Minecraft language's collation rules. The tabs stay in their existing column; this does not flatten the country list or move the selector layout.
+- Belarusian and Ukrainian names/surnames now use dedicated national base pools rather than inheriting Russia's full base lists. Added extra local given names and surnames so the pools remain large after removing Russian inheritance.
+- Russian Cyrillic supplemental names/surnames from the shared Eastern-European set are now exclusive to Russia. Poland, Hungary, Romania, Moldova, Ukraine and Belarus retain their own country-specific name pools; Central-European and U.S. supplemental pools remain separate.
+- Ordinary daily publicity is now usable during an active election as well as outside the campaign window. Its own 60-day cooldown still applies. Election promises and campaign actions keep their election-window rules, while public initiatives retain their independent 120-day cooldown.
+- Save schema and network packet format are unchanged; the update only changes selection, generation and publicity availability rules.
+
+### 0.7.5 validation boundary
+
+The data package compiled with Java 21. `PoliticalDataTest` passed, including country-pool size/uniqueness and checks that Russia-only supplemental names do not leak into neighbouring European pools. A pure-Java smoke test confirmed that the ten regional tabs partition all 102 selectable nations (post-Yugoslavia split) without duplicates and that daily publicity availability follows its own cooldown while the election window is active. All seven locale files parse and have identical key sets. The full ForgeGradle/JUnit build remains unverified because `services.gradle.org` cannot be resolved from this environment; no JAR is included.
 
 ## Update 0.7.4 — election balance, names and publicity windows
 
