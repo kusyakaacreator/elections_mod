@@ -51,14 +51,13 @@ public class StartMenuScreen extends Screen {
             }
             if (startButton != null) startButton.active = seatsConfirmed;
         }).bounds(width / 2 + 2, height / 2 + 16, 82, 20).build());
-        startButton = addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.start"), button -> {
-            if (!seatsConfirmed) {
-                seatsError = Component.translatable("screen.elections_mod.parliament_seats_required").getString();
-                return;
-            }
+        Component startLabel=Component.translatable(newLifeMode?"button.elections_mod.start":"button.elections_mod.create_country");
+        startButton=addRenderableWidget(Button.builder(startLabel,button->{
+            if(!seatsConfirmed){seatsError=Component.translatable("screen.elections_mod.parliament_seats_required").getString();return;}
             minecraft.setScreen(new CharacterCreatorScreen(!newLifeMode));
-        }).bounds(width / 2 - 78, height / 2 + 55, 156, 28).build());
-        startButton.active = seatsConfirmed;
+        }).bounds(width/2-94,height/2+55,188,26).build());
+        startButton.active=seatsConfirmed;
+        if(!newLifeMode)addRenderableWidget(Button.builder(Component.translatable("button.elections_mod.join_country"),b->ModNetwork.requestJoinableCountries()).bounds(width/2-94,height/2+87,188,26).build());
     }
 
     @Override

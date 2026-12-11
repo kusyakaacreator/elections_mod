@@ -98,7 +98,7 @@ public final class GameSettingsScreen extends Screen {
         ModNetwork.sendToServer(new ModNetwork.SetupC2SPacket(character.nation(), character.gender(),
                 character.given(), character.family(), character.age(), character.birthdayDay(), character.birthdayMonth(),
                 character.ideology(), character.party(), character.governmentSystem(), character.portrait(),
-                npcsEnabled, aiVotesEnabled, character.parliamentSeats(), partyCount, signaturesRequired, color, electionsImmediately, newLife));
+                npcsEnabled, aiVotesEnabled, character.parliamentSeats(), partyCount, signaturesRequired, color, electionsImmediately, newLife, false));
         minecraft.setScreen(null);
     }
 

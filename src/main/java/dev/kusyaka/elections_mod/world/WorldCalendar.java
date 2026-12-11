@@ -264,6 +264,32 @@ public class WorldCalendar extends SavedData {
         return calendars;
     }
 
+    public boolean isJoinableCountry() {
+        return !calendarNationKey.isBlank() && !"UNASSIGNED".equals(calendarNationKey)
+                && calendarNationKey.equals(politicalRosterNation)
+                && playerProfiles.values().stream().anyMatch(profile -> profile.getBoolean("complete")
+                && calendarNationKey.equals(profile.getString("nation")));
+    }
+    public static List<JoinableCountry> joinableCountries(Level level) {
+        WorldCalendar legacy=get(level); PoliticalData.Nation legacyNation=parseNationId(legacy.politicalRosterNation);
+        if(legacyNation!=null&&!legacy.politicalParties.isEmpty()&&legacy.playerProfiles.values().stream()
+                .anyMatch(profile->profile.getBoolean("complete")&&legacyNation.name().equals(profile.getString("nation"))))
+            get(level,legacyNation.name());
+        return getAll(level).stream().filter(WorldCalendar::isJoinableCountry)
+                .map(cal->new JoinableCountry(cal.calendarNationKey,cal.countryGovernmentSystem()))
+                .sorted(Comparator.comparing(JoinableCountry::nation)).toList();
+    }
+    public String countryGovernmentSystem() {
+        String saved=playerProfiles.entrySet().stream().filter(e->e.getValue().getBoolean("complete")
+                &&calendarNationKey.equals(e.getValue().getString("nation")))
+                .sorted(Comparator.comparing(e->e.getKey().toString())).map(e->e.getValue().getString("governmentSystem"))
+                .filter(v->"presidential_parliamentary".equals(v)||"parliamentary_presidential".equals(v)).findFirst().orElse("");
+        return saved.isBlank()?NationElectionData.forNation(parseNation(calendarNationKey)).defaultGovernmentSystem():saved;
+    }
+    public int targetPartyCount(){return targetPartyCount;}
+    public boolean signaturesRequired(){return signaturesRequired;}
+    public record JoinableCountry(String nation,String governmentSystem){}
+
     private void copyClockFrom(WorldCalendar source) {
         this.date = source.date;
         this.speed = source.speed;

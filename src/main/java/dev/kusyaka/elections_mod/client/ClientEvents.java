@@ -3,6 +3,7 @@ package dev.kusyaka.elections_mod.client;
 import dev.kusyaka.elections_mod.data.ParliamentColors;
 
 import dev.kusyaka.elections_mod.network.ModNetwork.CandidateState;
+import dev.kusyaka.elections_mod.world.WorldCalendar;
 import dev.kusyaka.elections_mod.network.ModNetwork.ElectionWatchEntry;
 import dev.kusyaka.elections_mod.network.ModNetwork.ElectionWatchListS2CPacket;
 import dev.kusyaka.elections_mod.network.ModNetwork.SpectatorElectionS2CPacket;
@@ -91,6 +92,7 @@ public class ClientEvents {
     public static volatile boolean spectatingElection;
     public static volatile String spectatorNation = "";
     public static volatile List<ElectionWatchEntry> electionWatchEntries = List.of();
+    public static volatile List<WorldCalendar.JoinableCountry> joinableCountries = List.of();
     public static volatile CompoundTag partyDirectory = new CompoundTag();
     public static volatile CompoundTag newsDirectory = new CompoundTag();
     public static volatile boolean newsNotificationsEnabled = true;
@@ -124,6 +126,9 @@ public class ClientEvents {
     public static void requestScreen(String screen) {
         if (screen.equals("setup") || screen.equals("newlife_setup") || screen.equals("creator")) pendingDecisions.clear();
         pendingScreen = screen;
+    }
+    public static void requestJoinableCountries(List<WorldCalendar.JoinableCountry> countries) {
+        joinableCountries=countries==null?List.of():List.copyOf(countries);pendingScreen="join_countries";
     }
     public static void requestElectionMenu(String presidentialDate, long daysUntilPresidential,
                                            boolean presidentialActive, boolean presidentialRegistrationOpen,
@@ -345,6 +350,7 @@ public class ClientEvents {
     public void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         pendingScreen = "";
         pendingDecisions.clear();
+        joinableCountries=List.of();
         pendingReferendumRegion = "";
         autonomyRegion = "";
         autonomyNextDate = "";
@@ -426,6 +432,7 @@ public class ClientEvents {
         pendingScreen = "";
         switch (screen) {
             case "setup" -> minecraft.setScreen(new StartMenuScreen());
+            case "join_countries" -> minecraft.setScreen(new JoinCountrySelectionScreen());
             case "newlife_setup" -> minecraft.setScreen(new StartMenuScreen(true));
             case "creator" -> minecraft.setScreen(new CharacterCreatorScreen(false));
             case "election" -> minecraft.setScreen(new ElectionScreen());

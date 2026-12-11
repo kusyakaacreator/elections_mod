@@ -23,7 +23,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "23";
+    private static final String PROTOCOL = "24";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new net.minecraft.resources.ResourceLocation(ElectionsMod.MOD_ID, "main"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -32,6 +32,10 @@ public final class ModNetwork {
     private ModNetwork() {}
 
     public static void register() {
+        CHANNEL.messageBuilder(RequestJoinableCountriesC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m,b)->{}).decoder(b->new RequestJoinableCountriesC2SPacket()).consumerMainThread(RequestJoinableCountriesC2SPacket::handle).add();
+        CHANNEL.messageBuilder(JoinableCountriesS2CPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(JoinableCountriesS2CPacket::encode).decoder(JoinableCountriesS2CPacket::new).consumerMainThread(JoinableCountriesS2CPacket::handle).add();
         CHANNEL.messageBuilder(SetupC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(SetupC2SPacket::encode).decoder(SetupC2SPacket::new).consumerMainThread(SetupC2SPacket::handle).add();
         CHANNEL.messageBuilder(SetSpeedC2SPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
@@ -150,16 +154,28 @@ public final class ModNetwork {
         CHANNEL.sendToServer(message);
     }
 
+    public static void requestJoinableCountries(){sendToServer(new RequestJoinableCountriesC2SPacket());}
+    public record RequestJoinableCountriesC2SPacket(){
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> ctx){ServerPlayer p=ctx.get().getSender();if(p!=null)sendToPlayer(p,new JoinableCountriesS2CPacket(WorldCalendar.joinableCountries(p.level())));}
+    }
+    public record JoinableCountriesS2CPacket(List<WorldCalendar.JoinableCountry> countries){
+        public JoinableCountriesS2CPacket{countries=countries==null?List.of():List.copyOf(countries);}
+        public JoinableCountriesS2CPacket(FriendlyByteBuf b){this(read(b));}
+        private static List<WorldCalendar.JoinableCountry> read(FriendlyByteBuf b){int n=Math.max(0,Math.min(b.readVarInt(),PoliticalData.Nation.values().length));List<WorldCalendar.JoinableCountry> out=new ArrayList<>(n);for(int i=0;i<n;i++)out.add(new WorldCalendar.JoinableCountry(b.readUtf(40),b.readUtf(32)));return out;}
+        public void encode(FriendlyByteBuf b){b.writeVarInt(countries.size());for(var c:countries){b.writeUtf(c.nation(),40);b.writeUtf(c.governmentSystem(),32);}}
+        public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> ctx){dev.kusyaka.elections_mod.client.ClientEvents.requestJoinableCountries(countries);}
+    }
+
     public record SetupC2SPacket(String nation, String gender, String given, String family, int age,
                                  int birthdayDay, int birthdayMonth, String ideology, String party,
                                  String governmentSystem, String portrait, boolean npcsEnabled, boolean aiVotesEnabled,
                                  int parliamentSeats, int partyCount, boolean signaturesRequired,
-                                 int partyColor, boolean electionsImmediately, boolean newLife) {
+                                 int partyColor, boolean electionsImmediately, boolean newLife, boolean joinExisting) {
         public SetupC2SPacket(FriendlyByteBuf buffer) {
             this(buffer.readUtf(40), buffer.readUtf(8), buffer.readUtf(64), buffer.readUtf(64), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readUtf(64), buffer.readUtf(64),
                     buffer.readUtf(32), buffer.readUtf(48), buffer.readBoolean(), buffer.readBoolean(),
-                    buffer.readVarInt(), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean());
+                    buffer.readVarInt(), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean());
         }
         public void encode(FriendlyByteBuf buffer) {
             buffer.writeUtf(nation, 40); buffer.writeUtf(gender, 8); buffer.writeUtf(given, 64);
@@ -170,7 +186,7 @@ public final class ModNetwork {
             buffer.writeVarInt(Math.max(40, Math.min(650, parliamentSeats)));
             buffer.writeVarInt(Math.max(2, Math.min(20, partyCount)));
             buffer.writeBoolean(signaturesRequired); buffer.writeVarInt(Math.max(0, Math.min(ParliamentColors.size() - 1, partyColor)));
-            buffer.writeBoolean(electionsImmediately); buffer.writeBoolean(newLife);
+            buffer.writeBoolean(electionsImmediately); buffer.writeBoolean(newLife); buffer.writeBoolean(joinExisting);
         }
         public void handle(Supplier<net.minecraftforge.network.NetworkEvent.Context> contextSupplier) {
             ServerPlayer player = contextSupplier.get().getSender();
@@ -182,8 +198,13 @@ public final class ModNetwork {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("message.elections_mod.invalid_setup"));
                 return;
             }
-            WorldCalendar previousCalendar = WorldCalendar.getForPlayer(player);
-            WorldCalendar calendar = WorldCalendar.get(player.level(), parsedNation.name());
+            CompoundTag currentProfile=player.getPersistentData().getCompound("elections_mod_profile");
+            WorldCalendar previousCalendar=WorldCalendar.getForPlayer(player);
+            WorldCalendar calendar=WorldCalendar.get(player.level(),parsedNation.name());
+            boolean exists=calendar.isJoinableCountry();
+            if((joinExisting&&(newLife||currentProfile.getBoolean("complete")||!exists))||(!joinExisting&&!newLife&&exists)){
+                player.sendSystemMessage(Component.translatable(joinExisting?"message.elections_mod.join_country_unavailable":"message.elections_mod.country_already_exists_join_instead"));return;
+            }
             if (!calendar.isSelectableNation(parsedNation)) {
                 // Do not trust the client nation picker: locked autonomies must remain unplayable
                 // until their independence is recorded in the authoritative world save.
@@ -239,6 +260,12 @@ public final class ModNetwork {
                     ? (ideology.startsWith("republican") ? 1 : 0) : Math.max(0, Math.min(ParliamentColors.size() - 1, partyColor)));
             int signatureTarget = WorldCalendar.signatureThresholdForNation(parsedNation);
             profile.putInt("signatureProgress", signatureTarget / 2);
+            if(joinExisting){
+                profile.putBoolean("npcsEnabled",calendar.npcsEnabled());profile.putBoolean("aiVotesEnabled",calendar.aiVotesEnabled());
+                profile.putInt("parliamentSeats",calendar.parliamentSeatCount());profile.putInt("targetPartyCount",calendar.targetPartyCount());
+                profile.putBoolean("signaturesRequired",calendar.signaturesRequired());profile.putBoolean("electionsImmediately",false);
+                profile.putString("governmentSystem",calendar.countryGovernmentSystem());profile.putInt("parliamentColor",-1);
+            }
             profile.putBoolean("complete", true);
             if (previousCalendar != calendar) {
                 previousCalendar.removePlayerProfileForCountryMove(player.getUUID());
