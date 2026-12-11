@@ -21,4 +21,13 @@ class PublicityScheduleMathTest {
         assertEquals(0, PublicityScheduleMath.cooldownRemaining(120, 120));
         assertTrue(PublicityScheduleMath.cooldownExpired(Long.MAX_VALUE, 120));
     }
+    @Test
+    void dailyPublicityUsesItsOwnCooldownDuringElectionsToo() {
+        assertTrue(PublicityScheduleMath.dailyPublicityAvailable(Long.MAX_VALUE));
+        assertFalse(PublicityScheduleMath.dailyPublicityAvailable(59));
+        assertTrue(PublicityScheduleMath.dailyPublicityAvailable(60));
+        assertEquals(59, PublicityScheduleMath.daysUntilDailyPublicity(1));
+        assertEquals(0, PublicityScheduleMath.daysUntilDailyPublicity(Long.MAX_VALUE));
+    }
+
 }
