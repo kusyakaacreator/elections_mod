@@ -5007,7 +5007,7 @@ public class WorldCalendar extends SavedData {
 
     public static final class Candidate {
         private UUID id = UUID.randomUUID();
-        private final String name;
+        private String name;
         private final String ideology;
         private final String party;
         private final boolean female;
