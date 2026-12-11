@@ -88,6 +88,101 @@ class WorldCalendarSaveCompatibilityTest {
         assertEquals(77, saved.getCompound("playerProfiles").getCompound(playerId.toString()).getInt("rating"));
     }
 
+
+    @Test
+    void countryCalendarsRepairNpcLeadersPreviouslyMislabeledAsRussian() {
+        PoliticalData.Nation[] countries = {
+                PoliticalData.Nation.ALBANIA, PoliticalData.Nation.BULGARIA,
+                PoliticalData.Nation.ROMANIA, PoliticalData.Nation.HUNGARY,
+                PoliticalData.Nation.CZECHIA, PoliticalData.Nation.SLOVAKIA,
+                PoliticalData.Nation.POLAND, PoliticalData.Nation.SERBIA
+        };
+        for (PoliticalData.Nation country : countries) {
+            String oldName = "Иван Иванов";
+            String partyId = "legacy_party:" + country.name().toLowerCase(java.util.Locale.ROOT);
+            UUID leaderId = UUID.nameUUIDFromBytes(partyId.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            UUID playerId = UUID.nameUUIDFromBytes(("player:" + partyId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            CompoundTag legacy = new CompoundTag();
+            legacy.putString("calendarNationKey", country.name());
+            legacy.putString("politicalRosterNation", country.name().toLowerCase(java.util.Locale.ROOT));
+
+            CompoundTag profile = new CompoundTag();
+            profile.putBoolean("complete", true);
+            profile.putString("nation", " " + country.name().toLowerCase(java.util.Locale.ROOT) + " ");
+            profile.putBoolean("female", false);
+            profile.putInt("age", 35);
+            profile.putInt("rating", 50);
+            profile.putString("ideology", PoliticalData.ideologies(country).get(0));
+            CompoundTag profiles = new CompoundTag();
+            profiles.put(playerId.toString(), profile);
+            legacy.put("playerProfiles", profiles);
+
+            CompoundTag leader = new CompoundTag();
+            leader.putUUID("id", leaderId);
+            leader.putString("nation", PoliticalData.Nation.RUSSIA.name());
+            leader.putString("name", oldName);
+            leader.putString("ideology", PoliticalData.ideologies(country).get(0));
+            leader.putString("party", partyId);
+            leader.putBoolean("female", false);
+            leader.putInt("age", 42);
+            leader.putInt("retirementAge", 68);
+            leader.putString("nextBirthday", "2027-01-01");
+            net.minecraft.nbt.ListTag leaders = new net.minecraft.nbt.ListTag();
+            leaders.add(leader);
+            legacy.put("botLeaders", leaders);
+
+            CompoundTag party = new CompoundTag();
+            party.putString("id", partyId);
+            party.putString("leader", oldName);
+            party.putString("founder", oldName);
+            party.putString("foundingMembers", oldName + ", Another Person");
+            party.putString("leaderPortrait", "");
+            party.putBoolean("leaderFemale", false);
+            party.putInt("leaderAge", 42);
+            party.putBoolean("playerParty", false);
+            party.putInt("parliamentColor", 0);
+            net.minecraft.nbt.ListTag parties = new net.minecraft.nbt.ListTag();
+            parties.add(party);
+            legacy.put("politicalParties", parties);
+
+            CompoundTag candidate = new CompoundTag();
+            candidate.putUUID("id", leaderId);
+            candidate.putString("name", oldName);
+            candidate.putString("ideology", PoliticalData.ideologies(country).get(0));
+            candidate.putString("party", partyId);
+            candidate.putBoolean("female", false);
+            candidate.putInt("age", 42);
+            candidate.putDouble("support", 0);
+            candidate.putDouble("appeal", 1);
+            candidate.putBoolean("player", false);
+            candidate.putString("playerUuid", "");
+            candidate.putString("portrait", "");
+            net.minecraft.nbt.ListTag candidates = new net.minecraft.nbt.ListTag();
+            candidates.add(candidate);
+            legacy.put("candidates", candidates);
+
+            CompoundTag saved = WorldCalendar.load(legacy).save(new CompoundTag());
+            assertEquals(country.name(), saved.getString("politicalRosterNation"), country.name());
+            CompoundTag migratedProfile = saved.getCompound("playerProfiles").getCompound(playerId.toString());
+            assertEquals(country.name(), migratedProfile.getString("nation"), country.name());
+
+            CompoundTag migratedLeader = saved.getList("botLeaders", 10).getCompound(0);
+            assertEquals(country.name(), migratedLeader.getString("nation"), country.name());
+            String[] nameParts = migratedLeader.getString("name").split(" ", 2);
+            assertEquals(2, nameParts.length, country.name() + " NPC name should contain given name and surname");
+            assertTrue(PoliticalData.names(country, PoliticalData.Gender.MALE).contains(nameParts[0]),
+                    country.name() + " NPC given name must come from its national pool: " + migratedLeader.getString("name"));
+            assertTrue(PoliticalData.surnames(country, PoliticalData.Gender.MALE).contains(nameParts[1]),
+                    country.name() + " NPC surname must come from its national pool: " + migratedLeader.getString("name"));
+
+            CompoundTag migratedParty = saved.getList("politicalParties", 10).getCompound(0);
+            assertEquals(migratedLeader.getString("name"), migratedParty.getString("leader"));
+            assertEquals(migratedLeader.getString("name"), migratedParty.getString("founder"));
+            assertEquals(migratedLeader.getString("name"), saved.getList("candidates", 10).getCompound(0).getString("name"));
+        }
+    }
+
+
     @Test
     void pendingRunoffAndInaugurationDatesSurviveWorldSave() {
         CompoundTag tag = new CompoundTag();
