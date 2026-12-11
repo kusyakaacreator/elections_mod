@@ -27,4 +27,13 @@ public final class PublicityScheduleMath {
     public static boolean cooldownExpired(long daysSinceLastUse, int cooldownDays) {
         return cooldownRemaining(daysSinceLastUse, cooldownDays) == 0;
     }
+
+    /** Daily publicity is governed only by its own cooldown, not by an active election window. */
+    public static boolean dailyPublicityAvailable(long daysSinceLastUse) {
+        return cooldownExpired(daysSinceLastUse, DAILY_COOLDOWN_DAYS);
+    }
+
+    public static long daysUntilDailyPublicity(long daysSinceLastUse) {
+        return cooldownRemaining(daysSinceLastUse, DAILY_COOLDOWN_DAYS);
+    }
 }

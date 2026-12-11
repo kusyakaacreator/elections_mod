@@ -20,13 +20,13 @@ public final class SupplementalNameData {
                 "Агата,Адель,Аксинья,Алёна,Арина,Василиса,Ева,Злата,Инга,Кира,Лилия,Майя,Мирослава,Таисия,Устинья,Эвелина,Яна,Есения,Ника,Амина",
                 "Агапов,Анисимов,Беляков,Буров,Власов,Горбачёв,Гордеев,Дементьев,Дьяков,Ершов,Жданов,Зимин,Калашников,Котов,Крюков,Лапин,Маслов,Носов,Рябинин,Трофимов,Медведев,Соловьёв,Назаров,Калинин,Максимов,Кузьмин,Филиппов,Егоров,Князев,Бобров");
             case BELARUS -> p(
-                "Аляксей,Валер,Васіль,Вітаўт,Зміцер,Кастусь,Леанід,Мікола,Павел,Раман,Сцяпан,Тарас,Уладзіслаў,Фёдар,Ягор,Якуб,Арцём,Барыс,Лукаш,Мацвей",
-                "Аксана,Алеся,Валянціна,Вераніка,Вольга,Галіна,Дар'я,Злата,Ілона,Кацярына,Карына,Любава,Марына,Надзея,Паліна,Святлана,Таісія,Яна,Яўгенія,Зарына",
-                "Аўтухоў,Бараноўскі,Белякевіч,Бераснеў,Богуш,Васілеўскі,Гарбуноў,Глебаў,Даніловіч,Дуброўскі,Ждановіч,Завадскі,Каваль,Каменскі,Лазоўскі,Марціновіч,Новак,Радзівонаў,Савіцкі,Шыманскі");
+                "Аляксей,Валер,Васіль,Вітаўт,Зміцер,Кастусь,Леанід,Мікола,Павел,Раман,Сцяпан,Тарас,Уладзіслаў,Фёдар,Ягор,Якуб,Арцём,Барыс,Лукаш,Мацвей,Альгерд,Аўгуст,Бажан,Генадзь,Дамінік,Еўсцігней,Захар,Ігнат,Клімент,Міраслаў,Радзім,Рыгор,Станіслаў,Фелікс,Хведар,Янка,Ярома,Яўхім",
+                "Аксана,Алеся,Валянціна,Вераніка,Вольга,Галіна,Дар'я,Злата,Ілона,Кацярына,Карына,Любава,Марына,Надзея,Паліна,Святлана,Таісія,Яна,Яўгенія,Зарына,Агата,Анісія,Бажэна,Віёлетта,Гражына,Еўфрасіння,Зінаіда,Інга,Каміла,Ксенія,Лія,Магдалена,Ніка,Рэгіна,Роксана,Станіслава,Тамара,Эльвіра,Ядвіга",
+                "Аўтухоў,Бараноўскі,Белякевіч,Бераснеў,Богуш,Васілеўскі,Гарбуноў,Глебаў,Даніловіч,Дуброўскі,Ждановіч,Завадскі,Каваль,Каменскі,Лазоўскі,Марціновіч,Новак,Радзівонаў,Савіцкі,Шыманскі,Кісялёў,Паўлючэнка,Рамановіч,Сцяпанаў,Чарняўскі,Апанасевіч,Багдановіч,Барановіч,Барысенка,Валадзько,Гапоненка,Журавель,Каспяровіч,Лісоўскі,Марцінкевіч,Паляшчук,Радзівіл,Старшынскі,Тумар,Фядосаў,Якубоўскі,Яноўскі");
             case UKRAINE -> p(
-                "Арсен,Вадим,Василь,Владислав,Григорий,Данило,Захар,Лев,Любомир,Марко,Назар,Остап,Павло,Ростислав,Святослав,Тарас,Юрий,Ярема,Ярослав,Роман",
-                "Богдана,Вікторія,Галина,Дарина,Єва,Злата,Іванна,Кіра,Лада,Марта,Мирослава,Орися,Софія,Стефанія,Тамара,Уляна,Христина,Ярина,Емілія,Яна",
-                "Бабенко,Білик,Вакарчук,Гаврилюк,Гнатюк,Гордієнко,Данилюк,Захарченко,Клименко,Кучер,Левченко,Мартинюк,Остапенко,Руденко,Стеценко,Федорчук,Чумак,Яценко,Яремчук,Козуб");
+                "Арсен,Вадим,Василь,Владислав,Григорий,Данило,Захар,Лев,Любомир,Марко,Назар,Остап,Павло,Ростислав,Святослав,Тарас,Юрий,Ярема,Ярослав,Роман,Анатолій,Борислав,Василько,Всеволод,Гордій,Дем'ян,Євген,Ілля,Клим,Корній,Лука,Микита,Омелян,Прокіп,Ратибор,Семен,Тимофій,Федір,Хома,Юхим",
+                "Богдана,Вікторія,Галина,Дарина,Єва,Злата,Іванна,Кіра,Лада,Марта,Мирослава,Орися,Софія,Стефанія,Тамара,Уляна,Христина,Ярина,Емілія,Яна,Ангеліна,Божена,Віра,Дарія,Євгенія,Зореслава,Іларія,Калина,Лукерія,Меланія,Надія,Одарка,Параска,Роксолана,Сніжана,Теодозія,Феодосія,Юстина,Ясміна",
+                "Бабенко,Білик,Вакарчук,Гаврилюк,Гнатюк,Гордієнко,Данилюк,Захарченко,Клименко,Кучер,Левченко,Мартинюк,Остапенко,Руденко,Стеценко,Федорчук,Чумак,Яценко,Яремчук,Козуб,Білоус,Вербицький,Гуменюк,Дорошенко,Кравець,Абрамчук,Бабич,Барабаш,Барановський,Бондар,Ващук,Величко,Вишневський,Гайдук,Горбунов,Григорчук,Данченко,Дяченко,Жук,Заболотний,Капустін,Карпенко,Кириленко,Коваль,Костенко,Кучма,Литвин,Лозовий,Мироненко,Морозюк,Онищенко,Панченко,Рибак,Семенюк,Терещенко");
             case POLAND -> p(
                 "Błażej,Bogumił,Bruno,Dominik,Gracjan,Henryk,Hubert,Iwo,Kacper,Kornel,Marcel,Miłosz,Oskar,Patryk,Radomir,Szymon,Tymon,Witold,Zbigniew,Żak",
                 "Antonina,Blanka,Cecylia,Danuta,Elwira,Franciszka,Halina,Iga,Jadwiga,Lidia,Mariola,Milena,Oliwia,Renata,Róża,Stanisława,Teresa,Urszula,Wanda,Żaneta",
@@ -89,15 +89,6 @@ public final class SupplementalNameData {
         return List.copyOf(result);
     }
 
-    private static boolean easternEurope(PoliticalData.Nation nation) {
-        return switch (nation) {
-            case RUSSIA, BELARUS, UKRAINE, POLAND, HUNGARY, ROMANIA, MOLDOVA, CZECHIA, SLOVAKIA,
-                    SERBIA, CROATIA, BOSNIA_HERZEGOVINA, SLOVENIA, BULGARIA, ALBANIA, MACEDONIA,
-                    MONTENEGRO, YUGOSLAVIA, LATVIA, LITHUANIA, ESTONIA -> true;
-            default -> false;
-        };
-    }
-
     private static boolean centralEurope(PoliticalData.Nation nation) {
         return switch (nation) {
             case GERMANY, AUSTRIA, SWITZERLAND_GERMAN, SWITZERLAND_FRENCH,
@@ -107,21 +98,23 @@ public final class SupplementalNameData {
     }
 
     private static List<String> regionalMaleNames(PoliticalData.Nation nation) {
-        if (easternEurope(nation)) return words("Бронислав,Венцеслав,Генрик,Емельян,Исидор,Климент,Мирослав,Радослав,Святополк,Тадеуш,Фабиан,Яромир,Всеволод,Богуслав,Лешек");
+        // Cyrillic Russian supplemental names are reserved for Russia; other eastern-European
+        // countries use their own country-specific NationNameData/SupplementalNameData pools.
+        if (nation == PoliticalData.Nation.RUSSIA) return words("Бронислав,Венцеслав,Генрик,Емельян,Исидор,Климент,Мирослав,Радослав,Святополк,Тадеуш,Фабиан,Яромир,Всеволод,Богуслав,Лешек");
         if (centralEurope(nation)) return words("Alwin,Anselm,Bernd,Bodo,Carsten,Detlef,Egon,Ernst,Heiko,Holger,Joachim,Klaus,Lothar,Reinhold,Volker");
         if (nation == PoliticalData.Nation.USA) return words("Austin,Blake,Chase,Derek,Dylan,Gavin,Hunter,Isaiah,Jayden,Justin,Keith,Landon,Malcolm,Preston,Trevor");
         return List.of();
     }
 
     private static List<String> regionalFemaleNames(PoliticalData.Nation nation) {
-        if (easternEurope(nation)) return words("Аделина,Бронислава,Влада,Гражина,Доминика,Звенислава,Илона,Лидия,Милена,Надежда,Олеся,Рената,Станислава,Ядвига,Зоряна");
+        if (nation == PoliticalData.Nation.RUSSIA) return words("Аделина,Бронислава,Влада,Гражина,Доминика,Звенислава,Илона,Лидия,Милена,Надежда,Олеся,Рената,Станислава,Ядвига,Зоряна");
         if (centralEurope(nation)) return words("Anke,Brigitte,Elke,Franziska,Gerda,Gisela,Heike,Ingrid,Irmgard,Marianne,Petra,Ruth,Ute,Waltraud,Annelore");
         if (nation == PoliticalData.Nation.USA) return words("Aubrey,Bailey,Claire,Dakota,Emily,Gabriella,Hannah,Isabella,Jade,Kelsey,Lauren,Melanie,Payton,Reagan,Whitney");
         return List.of();
     }
 
     private static List<String> regionalSurnames(PoliticalData.Nation nation) {
-        if (easternEurope(nation)) return words("Архипов,Баженов,Бурцев,Веденин,Гайдук,Гончаров,Гордеенко,Демьянов,Емельянов,Жилин,Зорин,Кабанов,Косарев,Кондратов,Коновалов,Львов,Кудряшов,Лихачёв,Лукин,Макеев,Мартынов,Миронов,Панфилов,Прокофьев,Родионов,Сафонов,Селезнёв,Суханов,Тихонов,Шестаков");
+        if (nation == PoliticalData.Nation.RUSSIA) return words("Архипов,Баженов,Бурцев,Веденин,Гайдук,Гончаров,Гордеенко,Демьянов,Емельянов,Жилин,Зорин,Кабанов,Косарев,Кондратов,Коновалов,Львов,Кудряшов,Лихачёв,Лукин,Макеев,Мартынов,Миронов,Панфилов,Прокофьев,Родионов,Сафонов,Селезнёв,Суханов,Тихонов,Шестаков");
         if (centralEurope(nation)) return words("Albers,Altmann,Bender,Berg,Beutel,Brinkmann,Buschmann,Dietz,Franke,Fritsch,Geisler,Henning,Hesse,Hoff,Jung,Kaufmann,Kluge,Kühn,Lindner,Mertens,Mohr,Nowak,Paulsen,Reimann,Schilling,Schreiber,Stahl,Thiele,Vogt,Wolff");
         if (nation == PoliticalData.Nation.USA) return words("Abbott,Atwood,Blackwell,Atkins,Boone,Bowman,Calhoun,Callahan,Carson,Dalton,Clayton,Compton,Conrad,Donahue,Drake,Ellison,Fletcher,Fowler,Garrison,Gibbs,Hardy,Hawkins,Holland,McCoy,Mullins,Nichols,Payne,Quincy,Randolph,Whitmore");
         return List.of();

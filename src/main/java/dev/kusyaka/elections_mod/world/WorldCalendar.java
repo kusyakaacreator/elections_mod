@@ -1523,7 +1523,7 @@ public class WorldCalendar extends SavedData {
         boolean electionWindow = electionPublicityWindowOpen();
         return new ModNetwork.OpenPublicityS2CPacket(
                 dailyPublicityAvailable(profile), electionPublicityAvailable(profile),
-                !electionWindow, electionWindow,
+                true, electionWindow,
                 daysUntilDailyPublicity(profile), daysUntilElectionPublicity(profile),
                 Math.max(0, Math.min(100, profile.getInt("rating"))),
                 promisesPublicityAvailable(profile), initiativesPublicityAvailable(profile),
@@ -1599,8 +1599,10 @@ public class WorldCalendar extends SavedData {
     }
 
     private boolean dailyPublicityAvailable(CompoundTag profile) {
-        return !electionPublicityWindowOpen() && PublicityScheduleMath.cooldownExpired(
-                daysSince(profile.getString("lastDailyPrDate")), PublicityScheduleMath.DAILY_COOLDOWN_DAYS);
+        // Ordinary daily PR remains usable during the election period as well.
+        // Its cooldown is independent from the election-only promises/campaign tabs.
+        return PublicityScheduleMath.dailyPublicityAvailable(
+                daysSince(profile.getString("lastDailyPrDate")));
     }
 
     private boolean electionPublicityAvailable(CompoundTag profile) {
@@ -1619,9 +1621,8 @@ public class WorldCalendar extends SavedData {
     }
 
     private long daysUntilDailyPublicity(CompoundTag profile) {
-        if (electionPublicityWindowOpen()) return daysUntilElectionWindowOpens();
-        return PublicityScheduleMath.cooldownRemaining(
-                daysSince(profile.getString("lastDailyPrDate")), PublicityScheduleMath.DAILY_COOLDOWN_DAYS);
+        return PublicityScheduleMath.daysUntilDailyPublicity(
+                daysSince(profile.getString("lastDailyPrDate")));
     }
 
     private long daysUntilElectionPublicity(CompoundTag profile) {
