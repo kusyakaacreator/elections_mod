@@ -10,7 +10,9 @@ class SupplementalNameDataTest {
         assertTrue(SupplementalNameData.extraSurnames(PoliticalData.Nation.RUSSIA).contains("Шестаков"));
         assertTrue(SupplementalNameData.extraSurnames(PoliticalData.Nation.GERMANY).contains("Schilling"));
         assertTrue(SupplementalNameData.extraSurnames(PoliticalData.Nation.USA).contains("Whitmore"));
-        assertTrue(SupplementalNameData.extraSurnames(PoliticalData.Nation.POLAND).contains("Архипов"));
+        var polishSurnames = SupplementalNameData.extraSurnames(PoliticalData.Nation.POLAND);
+        assertTrue(polishSurnames.contains("Błaszczyk"));
+        assertFalse(polishSurnames.contains("Архипов"), "Russian supplemental surnames must stay in the Russian pool");
     }
 
     @Test
